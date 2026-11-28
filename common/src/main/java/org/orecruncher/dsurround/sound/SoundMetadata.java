@@ -8,6 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
+import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.config.data.SoundMetadataConfig;
 
 import java.util.ArrayList;
@@ -21,6 +22,8 @@ public final class SoundMetadata {
     private final Component subTitle;
     private final List<Credit> credits;
     private final SoundSource category;
+    // The category volume it belongs to (ds_volume_category), or null for none or an unknown name
+    private final @Nullable VolumeCategory volumeCategory;
     private final boolean isDefault;
 
     /**
@@ -42,6 +45,7 @@ public final class SoundMetadata {
         this.subTitle = Component.empty();
         this.credits = ImmutableList.of();
         this.category = category;
+        this.volumeCategory = null;
         this.isDefault = isDefault;
     }
 
@@ -69,6 +73,7 @@ public final class SoundMetadata {
         }
 
         this.category = cfg.category().orElseGet(() -> estimateSoundSource(location));
+        this.volumeCategory = cfg.volumeCategory().map(VolumeCategory::byName).orElse(null);
     }
 
     public boolean isDefault() {
@@ -141,5 +146,12 @@ public final class SoundMetadata {
      */
     public SoundSource getCategory() {
         return this.category;
+    }
+
+    /**
+     * The category volume the sound belongs to (ds_volume_category), or null for none
+     */
+    public @Nullable VolumeCategory getVolumeCategory() {
+        return this.volumeCategory;
     }
 }

@@ -1739,6 +1739,7 @@
 		]
 	},
 	"footsteps.water_through": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.water_through",
 		"ds_credits": [
@@ -1764,6 +1765,7 @@
 		]
 	},
 	"footsteps.floor_squeak": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.floor_squeak",
 		"ds_credits": [
@@ -1790,6 +1792,7 @@
 		]
 	},
 	"footsteps.brush_through": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.brush_through",
 		"ds_credits": [
@@ -1815,6 +1818,7 @@
 		]
 	},
 	"footsteps.leaves_through": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.leaves_through",
 		"ds_credits": [
@@ -1836,6 +1840,7 @@
 		]
 	},
 	"footsteps.bluntwood": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.bluntwood",
 		"ds_credits": [
@@ -1861,6 +1866,7 @@
 		]
 	},
 	"footsteps.dirt": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.dirt",
 		"ds_credits": [
@@ -1886,6 +1892,7 @@
 		]
 	},
 	"footsteps.grass": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.grass",
 		"ds_credits": [
@@ -1910,6 +1917,7 @@
 		]
 	},
 	"footsteps.gravel": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.gravel",
 		"ds_credits": [
@@ -1935,6 +1943,7 @@
 		]
 	},
 	"footsteps.mud": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.mud",
 		"ds_credits": [
@@ -1955,6 +1964,7 @@
 		]
 	},
 	"footsteps.muffledice": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.muffledice",
 		"ds_credits": [
@@ -1979,6 +1989,7 @@
 		]
 	},
 	"footsteps.organic": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.organic",
 		"ds_credits": [
@@ -1997,6 +2008,7 @@
 		]
 	},
 	"footsteps.sand": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.sand",
 		"ds_credits": [
@@ -2022,6 +2034,7 @@
 		]
 	},
 	"footsteps.snow": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.snow",
 		"ds_credits": [
@@ -2047,6 +2060,7 @@
 		]
 	},
 	"footsteps.stone": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.stone",
 		"ds_credits": [
@@ -2072,6 +2086,7 @@
 		]
 	},
 	"footsteps.wood": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.wood",
 		"ds_credits": [
@@ -2097,6 +2112,7 @@
 		]
 	},
 	"footsteps.log": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.log",
 		"ds_credits": [
@@ -2122,6 +2138,7 @@
 		]
 	},
 	"footsteps.metalbox": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.metalbox",
 		"ds_credits": [
@@ -2145,6 +2162,7 @@
 		]
 	},
 	"footsteps.metalbar": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.metalbar",
 		"ds_credits": [
@@ -2170,6 +2188,7 @@
 		]
 	},
 	"footsteps.rug": {
+		"ds_volume_category": "footsteps",
 		"ds_category": "player",
 		"subtitle": "dsurround.sound.caption.footsteps.rug",
 		"ds_credits": [

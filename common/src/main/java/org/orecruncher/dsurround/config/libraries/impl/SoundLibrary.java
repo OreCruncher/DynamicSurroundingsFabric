@@ -12,6 +12,14 @@ import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.UnboundedMapCodec;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -45,19 +53,12 @@ import org.orecruncher.dsurround.lib.platform.IMinecraftDirectories;
 import org.orecruncher.dsurround.lib.registry.Comparers;
 import org.orecruncher.dsurround.lib.resources.DiscoveredResource;
 import org.orecruncher.dsurround.lib.resources.ResourceUtilities;
+import org.orecruncher.dsurround.sound.FootstepSounds;
+import org.orecruncher.dsurround.sound.VolumeCategory;
 import org.orecruncher.dsurround.sound.ISoundFactory;
 import org.orecruncher.dsurround.sound.SoundFactory;
 import org.orecruncher.dsurround.sound.SoundFactoryBuilder;
 import org.orecruncher.dsurround.sound.SoundMetadata;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static java.nio.file.StandardOpenOption.*;
 
@@ -144,6 +145,13 @@ public final class SoundLibrary implements ISoundLibrary {
         // sounds to be added client side.
         var soundFiles = resourceUtilities.findResources(SOUND_FILE_CODEC, SOUNDS_JSON);
         soundFiles.forEach(this::registerSoundFile);
+
+        // The footsteps for the Footsteps volume: every block's step sound, once every mod's blocks are registered,
+        // and the sounds sounds.json files put in it
+        FootstepSounds.rebuild(this.soundMetadata.entrySet().stream()
+                .filter(e -> e.getValue().getVolumeCategory() == VolumeCategory.FOOTSTEPS)
+                .map(Map.Entry::getKey)
+                .toList());
 
         // Gather the sound factory definitions. We scan the local data directory as well.
         var findResults = resourceUtilities.findModResources(FACTORY_FILE_CODEC, FACTORY_JSON);
@@ -338,6 +346,9 @@ public final class SoundLibrary implements ISoundLibrary {
             if (!value.isDefault()) {
                 final SoundMetadata data = new SoundMetadata(loc, value);
                 this.soundMetadata.put(loc, data);
+                value.volumeCategory()
+                        .filter(name -> data.getVolumeCategory() == null)
+                        .ifPresent(name -> this.logger.warn("Sound %s: unknown ds_volume_category '%s'", loc, name));
             }
         });
         this.logger.debug("Registered %d sounds for namespace %s", soundFile.resourceContent().size(), soundFile.namespace());

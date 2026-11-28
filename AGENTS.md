@@ -462,6 +462,15 @@ is known of 26.4.
   there, from the 1.12.2 line (its 20ab33f7, where a 5x5 patch went from 17 dB of swing to 3).
   `/dsdump blocks` gives each block's sound type and rain surface with what sorted it (a `rain_on_*` tag, the sound
   type, or neither), for fitting a pack's blocks: a metal block that sounds like stone needs `rain_on_metal`.
+- Category volumes (`soundOptions.categoryVolumes`, `sound/VolumeCategory`): groups of sounds the game's sliders don't
+  set apart, each a 0-400% volume multiplying the sliders a sound already has, applied in
+  `SoundVolumeEvaluator.scaleGain` (which runs as a sound starts, every tick for a ticking one, and as a slider moves).
+  Footsteps so far (`sound/FootstepSounds`): every block's step sound (gathered in `SoundLibrary.reload`),
+  `entity.*.step`, sounds a `sounds.json` gives `"ds_volume_category": "footsteps"`, and the accents
+  `StepAccentGenerator` marks (armor accents play equip sounds). Each has a slider on the game's Music & Sounds page
+  (`MixinSoundOptionsScreen`). No `SoundSource` constant: the class tweaker's `extend-enum` works on Fabric only, as
+  NeoForge's `SoundSource` isn't an `IExtensibleEnum`. `ds_category` in `sounds.json` doesn't decide how a sound plays
+  (its factory's `category` does): only the sound settings screen's label and preview read it.
 - Simple Voice Chat (`runtime/audio/voicechat`): voices play in its own OpenAL context, so they get their own `Efx`
   (made in its `CreateOpenALContextEvent`). `VoiceSounds` keeps the channels (tested with a fake `Backend`);
   `OpenALBackend` does the OpenAL side. `VoiceChatPlugin` is the only class using its API (compile-only; loaded by the

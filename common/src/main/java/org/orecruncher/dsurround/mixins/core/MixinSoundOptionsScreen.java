@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.mixins.core;
 
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -14,12 +15,18 @@ import net.minecraft.client.gui.screens.options.SoundOptionsScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.gui.credits.CreditsScreen;
 import org.orecruncher.dsurround.gui.sound.IndividualSoundControlScreen;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
+import org.orecruncher.dsurround.mixinutils.MixinHelpers;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SoundOptionsScreen.class)
 public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
@@ -29,6 +36,31 @@ public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
 
     public MixinSoundOptionsScreen(Screen screen, Options options, Component component) {
         super(screen, options, component);
+    }
+
+    /**
+     * The mod's category volumes (Footsteps so far) as sliders of their own, after the game's: each multiplies the
+     * sliders a sound already has. Saved in the mod's configuration when a slider is let go.
+     */
+    @Inject(method = "addOptions()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/OptionsList;addSmall([Lnet/minecraft/client/OptionInstance;)V", ordinal = 0, shift = At.Shift.AFTER))
+    private void dsurround$addCategoryVolumes(CallbackInfo ci) {
+        if (this.list == null)
+            return;
+        var volumes = MixinHelpers.soundOptions.categoryVolumes;
+        var footsteps = new OptionInstance<>(
+                "dsurround.config.soundOptions.categoryVolumes.footsteps",
+                OptionInstance.cachedConstantTooltip(Component.translatable("dsurround.config.soundOptions.categoryVolumes.footsteps.tooltip")),
+                // Gold, as the mod's buttons below are, to set it apart from the game's sliders
+                (caption, value) -> (value == 0
+                        ? Component.translatable("options.generic_value", caption, CommonComponents.OPTION_OFF)
+                        : Component.translatable("options.percent_value", caption, value)).withStyle(dsurround$STYLE),
+                new OptionInstance.IntRange(0, 400, false),
+                volumes.footsteps,
+                value -> {
+                    volumes.footsteps = value;
+                    ContainerManager.resolve(Configuration.class).save();
+                });
+        this.list.addSmall(footsteps);
     }
 
     @Override

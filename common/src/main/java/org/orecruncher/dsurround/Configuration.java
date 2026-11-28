@@ -250,6 +250,18 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Enables sound remapping when sounds are played")
         public boolean remapSounds = true;
+
+        @Property
+        @Comment("Volumes for groups of sounds the game's own sliders don't set apart, each multiplying the sliders a sound already has")
+        public final CategoryVolumes categoryVolumes = new CategoryVolumes();
+    }
+
+    public static class CategoryVolumes {
+
+        @Property
+        @Slider(min = 0, max = 400)
+        @Comment("Volume of footsteps, in percent: every step sound, the game's, the mod's and other mods', and the mod's footstep accents. 100 plays them as they are; it multiplies the Players, Hostile and Friendly sliders. Also on the game's Music & Sounds screen")
+        public int footsteps = 100;
     }
 
     public static class ScaryContent {
