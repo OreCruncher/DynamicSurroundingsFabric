@@ -474,6 +474,12 @@ is known of 26.4.
   (`MixinSoundOptionsScreen`). No `SoundSource` constant: the class tweaker's `extend-enum` works on Fabric only, as
   NeoForge's `SoundSource` isn't an `IExtensibleEnum`. `ds_category` in `sounds.json` doesn't decide how a sound plays
   (its factory's `category` does): only the sound settings screen's label and preview read it.
+- Record ducking (`sound/RecordDucking`, `processing/RecordDuckingHandler`, `soundOptions.recordDucking`): while a jukebox
+  record plays nearby, Biomes, Animals and the mod's weather sounds (its own, and the game's rain while its storm
+  sounds play it) drop to the setting, music to its square; whole within 8 blocks, none at 64, times the game's Records
+  slider (not Master, which lowers the record and the ducked sounds alike), in over 1 s, out over 3 s. The records come from `LevelEventHandler.playingJukeboxSongs` (accessors `MixinClientLevelAccessor`,
+  `MixinLevelEventHandlerAccessor`); applied in `scaleGain`, music refreshed while it moves (it doesn't tick). Vanilla
+  26.3 doesn't stop music for a record. `scripts/bench/record-ducking.json` is a jukebox in a forest to listen to.
 - Simple Voice Chat (`runtime/audio/voicechat`): voices play in its own OpenAL context, so they get their own `Efx`
   (made in its `CreateOpenALContextEvent`). `VoiceSounds` keeps the channels (tested with a fake `Backend`);
   `OpenALBackend` does the OpenAL side. `VoiceChatPlugin` is the only class using its API (compile-only; loaded by the

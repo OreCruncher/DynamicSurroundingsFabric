@@ -252,6 +252,11 @@ public class Configuration extends ConfigurationData {
         public boolean remapSounds = true;
 
         @Property
+        @Slider(min = 0, max = 100)
+        @Comment("While a jukebox plays a record nearby, the mod's biome ambience, animal calls and weather sounds play at this volume, in percent, and music lower still (its square: 30 leaves music at 9). Whole within 8 blocks of the record, easing to none at 64, and less as the game's Jukebox/Note Blocks slider turns records down. 100 turns it off")
+        public int recordDucking = 30;
+
+        @Property
         @Comment("Volumes for groups of sounds the game's own sliders don't set apart, each multiplying the sliders a sound already has")
         public final CategoryVolumes categoryVolumes = new CategoryVolumes();
     }

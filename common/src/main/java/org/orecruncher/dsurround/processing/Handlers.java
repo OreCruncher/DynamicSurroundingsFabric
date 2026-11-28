@@ -60,6 +60,7 @@ public class Handlers {
         this.register(Scanners.class);           // Must be first
         this.register(EntityEffectHandler.class);
         this.register(BiomeSoundHandler.class);
+        this.register(RecordDuckingHandler.class);
         this.register(AreaBlockEffects.class);
         this.register(StepAccentGenerator.class);
         this.register(FootprintHandler.class);

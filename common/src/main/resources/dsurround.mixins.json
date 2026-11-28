@@ -42,6 +42,8 @@
     "core.MixinWeatherEffectRenderer",
     "core.MixinRainSplashParticle",
     "core.MixinWaterDropParticle",
+    "core.MixinClientLevelAccessor",
+    "core.MixinLevelEventHandlerAccessor",
     "core.MixinLivingEntityAccessor",
     "core.MixinSoundOptionsScreen",
     "core.MixinCreditsAndAttributionScreen",

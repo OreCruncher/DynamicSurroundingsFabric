@@ -41,8 +41,8 @@ public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
 
     /**
      * The mod's category volumes (Footsteps, Biomes, Animals: {@link VolumeCategory}) as sliders of their own, after
-     * the game's: each multiplies the sliders a sound already has. Saved in the mod's configuration when a slider is
-     * let go; looping sounds (the biome loops) follow it on their next tick.
+     * the game's, each multiplying the sliders a sound already has, then the volume under a record. Saved in the mod's
+     * configuration when a slider is let go; looping sounds (the biome loops) follow on their next tick.
      */
     @Inject(method = "addOptions()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/OptionsList;addSmall([Lnet/minecraft/client/OptionInstance;)V", ordinal = 0, shift = At.Shift.AFTER))
     private void dsurround$addCategoryVolumes(CallbackInfo ci) {
@@ -50,7 +50,7 @@ public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
             return;
         var volumes = MixinHelpers.soundOptions.categoryVolumes;
         var categories = VolumeCategory.values();
-        var sliders = new OptionInstance<?>[categories.length];
+        var sliders = new OptionInstance<?>[categories.length + 1];
         for (int i = 0; i < categories.length; i++) {
             var category = categories[i];
             sliders[i] = new OptionInstance<>(
@@ -67,6 +67,19 @@ public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
                         ContainerManager.resolve(Configuration.class).save();
                     });
         }
+        // The volume those sounds fall to under a record (see RecordDucking): 0 to 100, where 100 doesn't duck at all,
+        // so a short caption of its own says what the percentage is
+        var soundOptions = MixinHelpers.soundOptions;
+        sliders[categories.length] = new OptionInstance<>(
+                "dsurround.config.soundOptions.recordDucking.short",
+                OptionInstance.cachedConstantTooltip(Component.translatable("dsurround.config.soundOptions.recordDucking.tooltip")),
+                (caption, value) -> Component.translatable("options.percent_value", caption, value).withStyle(dsurround$STYLE),
+                new OptionInstance.IntRange(0, 100, false),
+                soundOptions.recordDucking,
+                value -> {
+                    soundOptions.recordDucking = value;
+                    ContainerManager.resolve(Configuration.class).save();
+                });
         this.list.addSmall(sliders);
     }
 
