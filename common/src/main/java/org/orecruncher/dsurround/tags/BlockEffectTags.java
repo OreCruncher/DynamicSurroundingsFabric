@@ -49,6 +49,10 @@ public class BlockEffectTags {
     // Canopies ground fog lies under, not on: leaves, huge mushrooms' caps, giant flowers' heads. The fog looks down
     // through them, and the air beneath, for the ground
     public static final TagKey<Block> FOG_CANOPY = of("fog_canopy");
+    // What overhead doesn't make a roof (see Roofs): not at all (leaves, fences, walls), or only not for being inside
+    // (glass: a roof for the weather, but the biome is still heard)
+    public static final TagKey<Block> NOT_ROOFS = of("not_roofs");
+    public static final TagKey<Block> OPEN_ROOFS = of("open_roofs");
     public static final TagKey<Block> WINDOWS = of("windows");
     public static final TagKey<Block> FROSTED_WINDOWS = of("frosted_windows");
     // Blocks feet leave prints in, besides those that sound like sand, gravel, snow or mud underfoot

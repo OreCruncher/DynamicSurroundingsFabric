@@ -6,7 +6,6 @@ package org.orecruncher.dsurround.runtime.weather;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -14,13 +13,16 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.Test;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.tags.BlockEffectTags;
 import org.orecruncher.dsurround.testing.Fakes;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,15 +37,14 @@ public class ShelterTests {
         Bootstrap.bootStrap();
     }
 
-    // The game's tags aren't bound in tests: the blocks Roofs leaves out, by their kind
-    private static final Map<TagKey<Block>, Class<?>> KINDS = Map.of(
-            BlockTags.LEAVES, LeavesBlock.class,
-            BlockTags.FENCES, FenceBlock.class,
-            BlockTags.FENCE_GATES, FenceGateBlock.class,
-            BlockTags.WALLS, WallBlock.class);
+    // The tags aren't bound in tests: the blocks Roofs sets apart, by their kind, as the shipped not_roofs and
+    // open_roofs tags list them
+    private static final Map<TagKey<Block>, List<Class<?>>> KINDS = Map.of(
+            BlockEffectTags.NOT_ROOFS, List.of(LeavesBlock.class, FenceBlock.class, FenceGateBlock.class, WallBlock.class),
+            BlockEffectTags.OPEN_ROOFS, List.of(TransparentBlock.class));
     private static final ITagLibrary TAGS = Fakes.of(ITagLibrary.class, Map.of("is", args -> {
-        var kind = KINDS.get(args[0]);
-        return kind != null && args[1] instanceof BlockState state && kind.isInstance(state.getBlock());
+        var kinds = KINDS.get(args[0]);
+        return kinds != null && args[1] instanceof BlockState state && kinds.stream().anyMatch(k -> k.isInstance(state.getBlock()));
     }));
 
     @Test

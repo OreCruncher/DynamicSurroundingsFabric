@@ -578,6 +578,10 @@ is known of 26.4.
     230 blocks at 25% (seen in game, 2026-11-08).
   - `WindService` ticks `Wind` and publishes it via static `SceneWind` for particles to drift; `WindSounds` scales
     sound factories marked `followsWind`. `DustStorms` decides where storms raise dust.
+  - Roofs (`runtime/weather/Roofs`): one shape test for the weather (`isRoof`, used by `Shelter`) and for being inside
+    (`makesInside`, the ceiling scanner), with two block tags: `effects/not_roofs` (neither: leaves, fences, fence gates,
+    walls) and `effects/open_roofs` (a roof for the weather, not for being inside: `#c:glass_blocks`, so a glass dome
+    keeps the biome's ambience; 1.12.2's #547). A block in both is a roof for the weather.
   - `Shelter.exposure` is how open to the weather a place is (sky light, and a roof from the `MOTION_BLOCKING`
     heightmap: glass counts, leaves and fluids don't). Wind, wind sounds, the weather's fog and ground fog all use it;
     don't gate weather on sky light alone, which leaks through windows and glass roofs.

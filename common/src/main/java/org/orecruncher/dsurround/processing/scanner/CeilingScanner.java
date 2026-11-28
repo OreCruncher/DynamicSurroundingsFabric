@@ -146,7 +146,7 @@ public final class CeilingScanner extends AbstractScanner {
     }
 
     private boolean actsAsCeiling(final Level world, final BlockPos pos, final BlockState state) {
-        // The same roofs as the weather's shelter, so the two agree about a building
-        return Roofs.isRoof(world, pos, state, this.tagLibrary);
+        // The weather's roofs, less the open ones (glass, see Roofs), so the two agree about a building
+        return Roofs.makesInside(world, pos, state, this.tagLibrary);
     }
 }
