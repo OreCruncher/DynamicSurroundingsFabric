@@ -21,6 +21,7 @@ import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
+import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.IndividualSoundConfigEntry;
 import org.orecruncher.dsurround.config.SoundConfigDefaults;
 import org.orecruncher.dsurround.config.SoundAction;
@@ -33,6 +34,7 @@ import org.orecruncher.dsurround.lib.gui.TextWidget;
 import org.orecruncher.dsurround.lib.platform.ModInformation;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 import org.orecruncher.dsurround.sound.SoundMetadata;
+import org.orecruncher.dsurround.sound.VolumeCategories;
 
 import java.util.*;
 
@@ -45,12 +47,14 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
 
     private static final ISoundLibrary SOUND_LIBRARY = ContainerManager.resolve(ISoundLibrary.class);
     private static final IAudioPlayer AUDIO_PLAYER = ContainerManager.resolve(IAudioPlayer.class);
+    private static final Configuration.SoundOptions SOUND_OPTIONS = ContainerManager.resolve(Configuration.SoundOptions.class);
 
     private static final int TOOLTIP_WIDTH = 300;
 
     private static final Style STYLE_MOD_NAME = Style.EMPTY.withColor(ColorPalette.GOLD);
     private static final Style STYLE_ID = Style.EMPTY.withColor(ColorPalette.SLATEGRAY);
     private static final Style STYLE_CATEGORY = Style.EMPTY.withColor(ColorPalette.FRESH_AIR);
+    private static final Style STYLE_VOLUME_CATEGORY = Style.EMPTY.withColor(ColorPalette.GOLD);
     private static final Style STYLE_SUBTITLE = Style.EMPTY.withColor(ColorPalette.APRICOT).withItalic(true);
     private static final Style STYLE_CREDIT_NAME = Style.EMPTY.withColor(ColorPalette.GREEN);
     private static final Style STYLE_CREDIT_AUTHOR = Style.EMPTY.withColor(ColorPalette.WHITE);
@@ -307,6 +311,14 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
                 .append(" (" + volumePercent + "%)")
                 .withStyle(STYLE_CATEGORY)
                 .getVisualOrderText());
+
+        // The mod's category volume it belongs to (Footsteps, Biomes, Animals), in gold as its slider is
+        var volumeCategory = VolumeCategories.of(id);
+        if (volumeCategory != null)
+            lines.add(Component.translatable(volumeCategory.translationKey())
+                    .append(" (" + volumeCategory.percent(SOUND_OPTIONS.categoryVolumes) + "%)")
+                    .withStyle(STYLE_VOLUME_CATEGORY)
+                    .getVisualOrderText());
 
         if (metadata.hasSubTitle())
             lines.add(metadata.getSubTitle().copy().withStyle(STYLE_SUBTITLE).getVisualOrderText());

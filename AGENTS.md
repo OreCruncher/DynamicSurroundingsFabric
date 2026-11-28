@@ -465,7 +465,10 @@ is known of 26.4.
 - Category volumes (`soundOptions.categoryVolumes`, `sound/VolumeCategory`): groups of sounds the game's sliders don't
   set apart, each a 0-400% volume multiplying the sliders a sound already has, applied in
   `SoundVolumeEvaluator.scaleGain` (which runs as a sound starts, every tick for a ticking one, and as a slider moves).
-  Footsteps so far (`sound/FootstepSounds`): every block's step sound (gathered in `SoundLibrary.reload`),
+  Footsteps, Biomes and Animals (the enum's order is the sliders'). A sound's category is its `sounds.json` tag
+  (`sound/VolumeCategories`); every sound `biomes.json` plays has one (a test checks), the player's own aside, which
+  play on the Players slider (their factories). At 0, `BiomeSoundHandler` doesn't play a category's loops and calls at all
+  (`VolumeCategories.isSilenced`), as footstep accents aren't worked out. Footsteps also gather untagged steps (`sound/FootstepSounds`): every block's step sound (gathered in `SoundLibrary.reload`),
   `entity.*.step`, sounds a `sounds.json` gives `"ds_volume_category": "footsteps"`, and the accents
   `StepAccentGenerator` marks (armor accents play equip sounds). Each has a slider on the game's Music & Sounds page
   (`MixinSoundOptionsScreen`). No `SoundSource` constant: the class tweaker's `extend-enum` works on Fabric only, as

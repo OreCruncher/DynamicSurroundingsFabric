@@ -116,7 +116,8 @@ public class FootstepSoundsTests {
     void volumeCategoriesAreFoundByNameIgnoringCase() {
         assertEquals(VolumeCategory.FOOTSTEPS, VolumeCategory.byName("footsteps"));
         assertEquals(VolumeCategory.FOOTSTEPS, VolumeCategory.byName("Footsteps"));
-        assertNull(VolumeCategory.byName("biomes"));
+        assertEquals(VolumeCategory.BIOMES, VolumeCategory.byName("Biomes"));
+        assertNull(VolumeCategory.byName("weather"));
     }
 
     @Test
@@ -147,17 +148,17 @@ public class FootstepSoundsTests {
         var volumes = new Configuration.CategoryVolumes();
         var step = play(SoundEvents.STONE_STEP);
         var breaking = play(SoundEvents.STONE_BREAK);
-        assertEquals(1F, FootstepSounds.volumeScale(step, volumes));
+        assertEquals(1F, VolumeCategories.scale(step, volumes));
         volumes.footsteps = 250;
-        assertEquals(2.5F, FootstepSounds.volumeScale(step, volumes), 1.0E-6F);
-        assertEquals(1F, FootstepSounds.volumeScale(breaking, volumes));
+        assertEquals(2.5F, VolumeCategories.scale(step, volumes), 1.0E-6F);
+        assertEquals(1F, VolumeCategories.scale(breaking, volumes));
         volumes.footsteps = 0;
-        assertEquals(0F, FootstepSounds.volumeScale(step, volumes));
+        assertEquals(0F, VolumeCategories.scale(step, volumes));
         // An accent the mod played counts whatever its sound (armor accents play equip sounds)
         var accent = play(SoundEvents.ARMOR_EQUIP_IRON.value());
-        assertEquals(1F, FootstepSounds.volumeScale(accent, volumes));
+        assertEquals(1F, VolumeCategories.scale(accent, volumes));
         FootstepSounds.markStep(accent);
-        assertEquals(0F, FootstepSounds.volumeScale(accent, volumes));
+        assertEquals(0F, VolumeCategories.scale(accent, volumes));
     }
 
     @Test

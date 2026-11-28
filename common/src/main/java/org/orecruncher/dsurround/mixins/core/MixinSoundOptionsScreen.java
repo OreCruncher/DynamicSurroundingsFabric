@@ -22,6 +22,7 @@ import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.mixinutils.MixinHelpers;
+import org.orecruncher.dsurround.sound.VolumeCategory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -39,28 +40,34 @@ public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
     }
 
     /**
-     * The mod's category volumes (Footsteps so far) as sliders of their own, after the game's: each multiplies the
-     * sliders a sound already has. Saved in the mod's configuration when a slider is let go.
+     * The mod's category volumes (Footsteps, Biomes, Animals: {@link VolumeCategory}) as sliders of their own, after
+     * the game's: each multiplies the sliders a sound already has. Saved in the mod's configuration when a slider is
+     * let go; looping sounds (the biome loops) follow it on their next tick.
      */
     @Inject(method = "addOptions()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/OptionsList;addSmall([Lnet/minecraft/client/OptionInstance;)V", ordinal = 0, shift = At.Shift.AFTER))
     private void dsurround$addCategoryVolumes(CallbackInfo ci) {
         if (this.list == null)
             return;
         var volumes = MixinHelpers.soundOptions.categoryVolumes;
-        var footsteps = new OptionInstance<>(
-                "dsurround.config.soundOptions.categoryVolumes.footsteps",
-                OptionInstance.cachedConstantTooltip(Component.translatable("dsurround.config.soundOptions.categoryVolumes.footsteps.tooltip")),
-                // Gold, as the mod's buttons below are, to set it apart from the game's sliders
-                (caption, value) -> (value == 0
-                        ? Component.translatable("options.generic_value", caption, CommonComponents.OPTION_OFF)
-                        : Component.translatable("options.percent_value", caption, value)).withStyle(dsurround$STYLE),
-                new OptionInstance.IntRange(0, 400, false),
-                volumes.footsteps,
-                value -> {
-                    volumes.footsteps = value;
-                    ContainerManager.resolve(Configuration.class).save();
-                });
-        this.list.addSmall(footsteps);
+        var categories = VolumeCategory.values();
+        var sliders = new OptionInstance<?>[categories.length];
+        for (int i = 0; i < categories.length; i++) {
+            var category = categories[i];
+            sliders[i] = new OptionInstance<>(
+                    category.translationKey(),
+                    OptionInstance.cachedConstantTooltip(Component.translatable(category.translationKey() + ".tooltip")),
+                    // Gold, as the mod's buttons below are, to set it apart from the game's sliders
+                    (caption, value) -> (value == 0
+                            ? Component.translatable("options.generic_value", caption, CommonComponents.OPTION_OFF)
+                            : Component.translatable("options.percent_value", caption, value)).withStyle(dsurround$STYLE),
+                    new OptionInstance.IntRange(0, 400, false),
+                    category.percent(volumes),
+                    value -> {
+                        category.setPercent(volumes, value);
+                        ContainerManager.resolve(Configuration.class).save();
+                    });
+        }
+        this.list.addSmall(sliders);
     }
 
     @Override

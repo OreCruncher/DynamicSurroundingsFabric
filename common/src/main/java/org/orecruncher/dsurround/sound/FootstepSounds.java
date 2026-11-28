@@ -69,6 +69,14 @@ public final class FootstepSounds {
     }
 
     /**
+     * Whether a sound, by its id, is a footstep: a block's, a mob's or a tagged one (not an accent, which only its
+     * instance can tell)
+     */
+    public static boolean isStep(Identifier id) {
+        return isStep(id, steps);
+    }
+
+    /**
      * Whether a sound, by its id, is a footstep, given the block step sounds and the tagged ones
      */
     static boolean isStep(Identifier id, Set<Identifier> steps) {
@@ -80,16 +88,6 @@ public final class FootstepSounds {
      */
     static Set<Identifier> steps() {
         return steps;
-    }
-
-    /**
-     * The scale the category volumes give a sound: the Footsteps volume for a footstep, 1 for anything else
-     */
-    public static float volumeScale(SoundInstance sound, Configuration.CategoryVolumes volumes) {
-        var footsteps = VolumeCategory.FOOTSTEPS.percent(volumes);
-        if (footsteps == 100)
-            return 1F;
-        return isStep(sound) ? footsteps / 100F : 1F;
     }
 
     /**

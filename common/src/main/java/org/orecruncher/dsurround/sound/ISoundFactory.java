@@ -7,6 +7,7 @@ import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.Music;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -21,6 +22,11 @@ public interface ISoundFactory {
      * Gets the resource location of this sound factory instance.
      */
     Identifier getLocation();
+
+    /**
+     * The sound event it plays
+     */
+    SoundEvent soundEvent();
 
     /**
      * Creates an attenuated sound instance that is attached to the entity and will move as

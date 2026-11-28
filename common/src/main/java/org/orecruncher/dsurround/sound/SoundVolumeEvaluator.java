@@ -19,8 +19,8 @@ import org.orecruncher.dsurround.lib.di.ContainerManager;
  * based on configuration information.  This allows tuning of sound volumes on a per-sound
  * basis.
  * <p>
- * The configured scale is the sound's own (the individual sound settings) times its category volume (the Footsteps
- * volume for a step, see {@link FootstepSounds}). It scales the game's gain for a sound everywhere the game works one out: when it starts, every tick for a ticking
+ * The configured scale is the sound's own (the individual sound settings) times its category volume (Footsteps, Biomes,
+ * Animals: see {@link VolumeCategories}). It scales the game's gain for a sound everywhere the game works one out: when it starts, every tick for a ticking
  * sound (the mod's own loops among them), and for every playing sound when a volume slider moves. The game's gain
  * already holds the master and category sliders and a category's fade (the music's), so only the configured scale is
  * applied here.
@@ -56,7 +56,7 @@ public final class SoundVolumeEvaluator {
         // Config sounds are played from the config menu: their volume already carries the slider's scale, so the
         // configured one isn't applied again.
         var volumeScale = sound instanceof ConfigSoundInstance ? 1F : Holder.SOUND_LIBRARY.getVolumeScale(category, sound.getIdentifier())
-                * FootstepSounds.volumeScale(sound, Holder.SOUND_OPTIONS.categoryVolumes);
+                * VolumeCategories.scale(sound, Holder.SOUND_OPTIONS.categoryVolumes);
         return gain(gameGain, volumeScale);
     }
 

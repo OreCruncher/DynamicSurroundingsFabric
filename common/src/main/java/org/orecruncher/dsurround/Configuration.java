@@ -262,6 +262,16 @@ public class Configuration extends ConfigurationData {
         @Slider(min = 0, max = 400)
         @Comment("Volume of footsteps, in percent: every step sound, the game's, the mod's and other mods', and the mod's footstep accents. 100 plays them as they are; it multiplies the Players, Hostile and Friendly sliders. Also on the game's Music & Sounds screen")
         public int footsteps = 100;
+
+        @Property
+        @Slider(min = 0, max = 400)
+        @Comment("Volume of the mod's biome ambience, in percent: forests, oceans, rivers, wind, caves, crickets, villages. 100 plays it as it is; it multiplies the Ambient slider. Also on the game's Music & Sounds screen")
+        public int biomes = 100;
+
+        @Property
+        @Slider(min = 0, max = 400)
+        @Comment("Volume of the animal calls the mod plays now and then: birds, owls, wolves, coyotes, seagulls, whales. 100 plays them as they are; it multiplies the Ambient slider. Also on the game's Music & Sounds screen")
+        public int animals = 100;
     }
 
     public static class ScaryContent {

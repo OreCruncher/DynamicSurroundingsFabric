@@ -460,6 +460,16 @@
     }
   },
   {
+    "location": "dsurround:player.heartbeat",
+    "soundEvent": "dsurround:player.heartbeat",
+    "category": "PLAYER"
+  },
+  {
+    "location": "dsurround:player.tummy",
+    "soundEvent": "dsurround:player.tummy",
+    "category": "PLAYER"
+  },
+  {
     "location": "dsurround:player_jump",
     "soundEvent": "dsurround:player.jump",
     "pitch": {

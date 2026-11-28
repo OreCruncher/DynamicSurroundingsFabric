@@ -54,6 +54,7 @@ import org.orecruncher.dsurround.lib.registry.Comparers;
 import org.orecruncher.dsurround.lib.resources.DiscoveredResource;
 import org.orecruncher.dsurround.lib.resources.ResourceUtilities;
 import org.orecruncher.dsurround.sound.FootstepSounds;
+import org.orecruncher.dsurround.sound.VolumeCategories;
 import org.orecruncher.dsurround.sound.VolumeCategory;
 import org.orecruncher.dsurround.sound.ISoundFactory;
 import org.orecruncher.dsurround.sound.SoundFactory;
@@ -146,10 +147,16 @@ public final class SoundLibrary implements ISoundLibrary {
         var soundFiles = resourceUtilities.findResources(SOUND_FILE_CODEC, SOUNDS_JSON);
         soundFiles.forEach(this::registerSoundFile);
 
-        // The footsteps for the Footsteps volume: every block's step sound, once every mod's blocks are registered,
-        // and the sounds sounds.json files put in it
-        FootstepSounds.rebuild(this.soundMetadata.entrySet().stream()
-                .filter(e -> e.getValue().getVolumeCategory() == VolumeCategory.FOOTSTEPS)
+        // The category volumes' sounds: those sounds.json files tag, and for footsteps every block's step sound, once
+        // every mod's blocks are registered
+        var tagged = new HashMap<Identifier, VolumeCategory>();
+        this.soundMetadata.forEach((id, metadata) -> {
+            if (metadata.getVolumeCategory() != null)
+                tagged.put(id, metadata.getVolumeCategory());
+        });
+        VolumeCategories.rebuild(tagged);
+        FootstepSounds.rebuild(tagged.entrySet().stream()
+                .filter(e -> e.getValue() == VolumeCategory.FOOTSTEPS)
                 .map(Map.Entry::getKey)
                 .toList());
 

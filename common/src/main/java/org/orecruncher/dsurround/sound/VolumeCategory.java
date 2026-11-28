@@ -7,27 +7,32 @@ import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
 
 import java.util.Locale;
+import java.util.function.ObjIntConsumer;
 import java.util.function.ToIntFunction;
 
 /**
  * The mod's category volumes ({@link Configuration.CategoryVolumes}): groups of sounds the game's own sliders don't set
  * apart, each with a volume multiplying the sliders a sound already has. A sound joins one with
  * {@code "ds_volume_category"} in a {@code sounds.json}, by the name here; footsteps also gather the game's and other
- * mods' step sounds (see {@link FootstepSounds}).
+ * mods' step sounds (see {@link FootstepSounds}). Each has a slider on the game's Music & Sounds page, in this order.
  */
 public enum VolumeCategory {
-    FOOTSTEPS("footsteps", volumes -> volumes.footsteps);
+    FOOTSTEPS("footsteps", volumes -> volumes.footsteps, (volumes, value) -> volumes.footsteps = value),
+    BIOMES("biomes", volumes -> volumes.biomes, (volumes, value) -> volumes.biomes = value),
+    ANIMALS("animals", volumes -> volumes.animals, (volumes, value) -> volumes.animals = value);
 
     private final String name;
     private final ToIntFunction<Configuration.CategoryVolumes> percent;
+    private final ObjIntConsumer<Configuration.CategoryVolumes> setter;
 
-    VolumeCategory(String name, ToIntFunction<Configuration.CategoryVolumes> percent) {
+    VolumeCategory(String name, ToIntFunction<Configuration.CategoryVolumes> percent, ObjIntConsumer<Configuration.CategoryVolumes> setter) {
         this.name = name;
         this.percent = percent;
+        this.setter = setter;
     }
 
     /**
-     * The name a {@code sounds.json} gives it
+     * The name a {@code sounds.json} gives it, and its configuration property's
      */
     public String getName() {
         return this.name;
@@ -38,6 +43,17 @@ public enum VolumeCategory {
      */
     public int percent(Configuration.CategoryVolumes volumes) {
         return this.percent.applyAsInt(volumes);
+    }
+
+    public void setPercent(Configuration.CategoryVolumes volumes, int value) {
+        this.setter.accept(volumes, value);
+    }
+
+    /**
+     * The translation key of its name, its configuration property's
+     */
+    public String translationKey() {
+        return "dsurround.config.soundOptions.categoryVolumes." + this.name;
     }
 
     /**
