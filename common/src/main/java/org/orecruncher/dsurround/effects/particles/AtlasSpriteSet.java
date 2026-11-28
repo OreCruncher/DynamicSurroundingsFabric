@@ -39,6 +39,13 @@ public final class AtlasSpriteSet implements SpriteSet {
         return new AtlasSpriteSet(Arrays.stream(names).map(Constants::asId).toList());
     }
 
+    /**
+     * @param names sprite names under the game's own {@code textures/particle}, in animation order
+     */
+    public static AtlasSpriteSet ofVanilla(String... names) {
+        return new AtlasSpriteSet(Arrays.stream(names).map(Identifier::withDefaultNamespace).toList());
+    }
+
     public List<Identifier> ids() {
         return this.ids;
     }

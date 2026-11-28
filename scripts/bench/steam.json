@@ -1,0 +1,100 @@
+// Steam (SteamEffectSystem, SteamPuff), to look at both steam styles: Mist (soft puffs) and Vanilla (the game's smoke,
+// as the 1.12.2 line's steam, #737). A 5x5 pool over magma on a stone stage at y 200, over plains, 160 blocks north of
+// the scene's place ("offset"; east, west and south are taken there, see README.md). A stone ledge a block over the
+// pool's south half (the camera's right; it faces east) shows collision: the vanilla puffs stop under it, the mist
+// drifts through, fading where it meets it. Still air, then a strong wind blowing north (the direction given is where
+// it blows to), to the camera's left. Each run's screenshot is the thing to compare; the recordings give the steam's
+// cost by style.
+// See README.md for the format.
+{
+  "world": "bench",
+  "seed": 20261030,
+  "setup": [
+    "gamemode creative",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false"
+  ],
+  "video": {
+    "width": 1920,
+    "height": 1080,
+    "vsync": false,
+    "maxFps": 260
+  },
+  "warmup": 8,
+  "record": 10,
+  "repeats": 1,
+  "scenes": {
+    "vent-still": {
+      "biome": "minecraft:plains",
+      "yaw": -90,
+      "pitch": 25,
+      "offset": [0, -160],
+      "commands": [
+        "time set 6000",
+        "weather clear",
+        "dsweather wind speed 0",
+        "tp @s ~ 200 ~",
+        "fill ~-12 ~-3 ~-12 ~12 ~6 ~12 air",
+        "fill ~-12 ~-2 ~-12 ~12 ~-1 ~12 stone",
+        "fill ~5 ~-2 ~-2 ~9 ~-2 ~2 magma_block",
+        "fill ~5 ~-1 ~-2 ~9 ~-1 ~2 water",
+        "fill ~5 ~1 ~1 ~9 ~1 ~2 stone"
+      ],
+      "profile": "general"
+    },
+    "vent-wind": {
+      "biome": "minecraft:plains",
+      "yaw": -90,
+      "pitch": 25,
+      "offset": [0, -160],
+      "commands": [
+        "time set 6000",
+        "weather clear",
+        "dsweather wind direction N",
+        "dsweather wind speed 100",
+        "tp @s ~ 200 ~",
+        "fill ~-12 ~-3 ~-12 ~12 ~6 ~12 air",
+        "fill ~-12 ~-2 ~-12 ~12 ~-1 ~12 stone",
+        "fill ~5 ~-2 ~-2 ~9 ~-2 ~2 magma_block",
+        "fill ~5 ~-1 ~-2 ~9 ~-1 ~2 water",
+        "fill ~5 ~1 ~1 ~9 ~1 ~2 stone"
+      ],
+      "profile": "general"
+    }
+  },
+  "runs": [
+    {
+      "label": "mist still",
+      "caption": "Mist style, still air",
+      "scene": "vent-still",
+      "settings": {
+        "blockEffects.steamStyle": "MIST"
+      }
+    },
+    {
+      "label": "vanilla still",
+      "caption": "Vanilla style, still air",
+      "scene": "vent-still",
+      "settings": {
+        "blockEffects.steamStyle": "VANILLA"
+      }
+    },
+    {
+      "label": "mist wind",
+      "caption": "Mist style, north wind",
+      "scene": "vent-wind",
+      "settings": {
+        "blockEffects.steamStyle": "MIST"
+      }
+    },
+    {
+      "label": "vanilla wind",
+      "caption": "Vanilla style, north wind",
+      "scene": "vent-wind",
+      "settings": {
+        "blockEffects.steamStyle": "VANILLA"
+      }
+    }
+  ]
+}

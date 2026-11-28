@@ -15,7 +15,10 @@ public class DSurroundParticleSpritesTests {
 
     @Test
     void everySpriteHasATexture() {
-        for (var set : DSurroundParticleSprites.ALL) {
+        // The game's smoke as well, for the vanilla steam style: its frames could be renamed in a new version
+        var sets = new java.util.ArrayList<>(DSurroundParticleSprites.ALL);
+        sets.add(DSurroundParticleSprites.VANILLA_SMOKE);
+        for (var set : sets) {
             assertFalse(set.ids().isEmpty());
             for (var id : set.ids()) {
                 var path = "/assets/%s/textures/particle/%s.png".formatted(id.getNamespace(), id.getPath());

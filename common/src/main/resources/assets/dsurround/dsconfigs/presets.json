@@ -21,7 +21,7 @@
 // A test checks every path names a property and every value fits it.
 [
   {
-    // Sound polish only: the world sounds richer but looks like vanilla
+    // Sound polish only: the world sounds richer but looks like vanilla (steam stays, as the game's own smoke)
     "id": "vanillaPlus",
     "values": {
       "entityEffects.enableDamagePopoffs": false,
@@ -62,7 +62,8 @@
       "worldActorOptions.enableApparitions": false,
       "particleTweaks.windBlowsParticles": false,
 
-      "blockEffects.steamColumnEnabled": false,
+      "blockEffects.steamColumnEnabled": true,
+      "blockEffects.steamStyle": "VANILLA",
       "blockEffects.skullFlamesEnabled": false,
       "blockEffects.bubbleColumnEnabled": false,
       "blockEffects.waterRippleStyle": "NONE",
@@ -121,6 +122,7 @@
     "id": "world",
     "values": {
       "blockEffects.steamColumnEnabled": true,
+      "blockEffects.steamStyle": "MIST",
       "blockEffects.bubbleColumnEnabled": true,
       "flameJetOptions.enableFlameJets": true,
       "flameJetOptions.enableLight": true,
@@ -209,6 +211,7 @@
       "particleTweaks.windBlowsParticles": true,
 
       "blockEffects.steamColumnEnabled": true,
+      "blockEffects.steamStyle": "MIST",
       "blockEffects.skullFlamesEnabled": true,
       "blockEffects.bubbleColumnEnabled": true,
       "blockEffects.waterRippleStyle": "PIXELATED_CIRCLE",

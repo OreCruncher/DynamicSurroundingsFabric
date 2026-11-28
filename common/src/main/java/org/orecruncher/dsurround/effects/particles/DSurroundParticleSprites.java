@@ -28,6 +28,10 @@ public final class DSurroundParticleSprites {
     public static final AtlasSpriteSet DAMP_SPOT = AtlasSpriteSet.of("damp_spot");
     public static final AtlasSpriteSet DUST = AtlasSpriteSet.of("dust_0", "dust_1", "dust_2");
 
+    // The game's smoke, its fuller frames (as 1.12.2's frames 5 to 7 of particles.png): the vanilla steam style's.
+    // Not in ALL, which holds the mod's own textures.
+    public static final AtlasSpriteSet VANILLA_SMOKE = AtlasSpriteSet.ofVanilla("generic_5", "generic_6", "generic_7");
+
     static final List<AtlasSpriteSet> ALL = List.of(WATER_RIPPLE, WATER_RIPPLE_PIXELATED, WATERFALL_MIST, WATER_FOAM, FIREFLY_GLOW, DAMP_SPOT, DUST);
 
     private DSurroundParticleSprites() {

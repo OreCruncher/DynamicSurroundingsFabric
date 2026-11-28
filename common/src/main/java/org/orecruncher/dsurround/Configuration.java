@@ -14,6 +14,7 @@ import org.orecruncher.dsurround.config.LightLevelMode;
 import org.orecruncher.dsurround.config.MarginPosition;
 import org.orecruncher.dsurround.config.PocketWatchStyle;
 import org.orecruncher.dsurround.config.SkyStyle;
+import org.orecruncher.dsurround.config.SteamStyle;
 import org.orecruncher.dsurround.config.WaterRippleStyle;
 import org.orecruncher.dsurround.lib.config.Comment;
 import org.orecruncher.dsurround.lib.config.ConfigPlacement;
@@ -280,6 +281,10 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Enable/disable steam column effect when liquids are adjacent to hot sources, like lava and magma")
         public boolean steamColumnEnabled = true;
+
+        @Property
+        @Comment("How steam looks: MIST, soft puffs that fade into the blocks they meet, or VANILLA, puffs of the game's own smoke, white, that stop at blocks")
+        public SteamStyle steamStyle = SteamStyle.MIST;
 
         @Property
         @Comment("Enable/disable little flames burning in the eyes of skeleton skulls placed in the world (blue soul fire for wither skeleton skulls)")
