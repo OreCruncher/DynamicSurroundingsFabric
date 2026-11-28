@@ -456,6 +456,10 @@ is known of 26.4.
   Filters beat pitch by ear (2026-11-21): pitch past about 1.5 sounds sped up, and a roof's rain is already at the
   game's lowest pitch, 0.5. Each channel gets a fresh OpenAL source, so a filter never carries over to the next sound.
   `scripts/bench/rain-surfaces.json` is a stage of each material to listen to (run captions, music off).
+  Each rain sound plays where `RainSoundSpots` puts it, not on the rain tick's last splash: vanilla's spot is anywhere
+  in the Weather Radius square (3% within 2 blocks), so a few blocks of glass underfoot got few sounds and their own
+  rain came and went. Now it's `radius * roll^2` out, any way round (45% within 2), open or above decided again
+  there, from the 1.12.2 line (its 20ab33f7, where a 5x5 patch went from 17 dB of swing to 3).
   `/dsdump blocks` gives each block's sound type and rain surface with what sorted it (a `rain_on_*` tag, the sound
   type, or neither), for fitting a pack's blocks: a metal block that sounds like stone needs `rain_on_metal`.
 - Simple Voice Chat (`runtime/audio/voicechat`): voices play in its own OpenAL context, so they get their own `Efx`

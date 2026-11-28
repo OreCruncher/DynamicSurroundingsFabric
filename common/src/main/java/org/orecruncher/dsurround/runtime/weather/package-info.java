@@ -14,10 +14,14 @@
  *     <li>{@link org.orecruncher.dsurround.runtime.weather.Shelter}: how open to the weather a place is, from its sky
  *     light and any roof over it. The wind, its sounds, the weather's fog and the ground fog reach only as far.</li>
  *     <li>{@link org.orecruncher.dsurround.runtime.weather.DustStorms}: where storms raise dust instead of rain, and
- *     its colour.</li>
+ *     its color.</li>
  *     <li>{@link org.orecruncher.dsurround.runtime.weather.StormSounds} and
  *     {@link org.orecruncher.dsurround.runtime.weather.WindSounds}: how loud the rain, dust and wind sound for the
  *     weather there is.</li>
+ *     <li>{@link org.orecruncher.dsurround.runtime.weather.RainSurface},
+ *     {@link org.orecruncher.dsurround.runtime.weather.RainMix} and
+ *     {@link org.orecruncher.dsurround.runtime.weather.RainSoundSpots}: what a rain sound sounds like on the block it
+ *     plays on, and where around the player it plays (mostly near), for MixinClientLevel's rain sound.</li>
  * </ul>
  * The weather is drawn by {@code effects.precipitation}.
  */

@@ -10,6 +10,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -25,6 +26,7 @@ import org.orecruncher.dsurround.runtime.audio.EnhancedSoundProcessor;
 import org.orecruncher.dsurround.runtime.audio.FixedFilter;
 import org.orecruncher.dsurround.runtime.weather.RainMix;
 import org.orecruncher.dsurround.runtime.weather.RainSoundInstance;
+import org.orecruncher.dsurround.runtime.weather.RainSoundSpots;
 import org.orecruncher.dsurround.runtime.weather.RainSurface;
 import org.orecruncher.dsurround.runtime.weather.StormSounds;
 import org.spongepowered.asm.mixin.Mixin;
@@ -85,8 +87,8 @@ public class MixinClientLevel {
     /**
      * The rain sound, as 1.12.2 had it: the mod's calm rain, louder as the storm strengthens, with a medium rain
      * through middling storms and vanilla's heavier rain blended in from a moderate storm up. Both of the rain tick's sounds, the rain in the open and on a roof above,
-     * come through here (Level.playLocalSound at a BlockPos calls this); each keeps vanilla's volume and pitch for where
-     * it is, scaled. Only while vanilla's rain is ticked (see MixinHelpers.rainTickThread). With rain on surfaces, each
+     * come through here (Level.playLocalSound at a BlockPos calls this), and play mostly near the player (RainSoundSpots);
+     * each keeps vanilla's volume and pitch for where it is, scaled. Only while vanilla's rain is ticked (see MixinHelpers.rainTickThread). With rain on surfaces, each
      * sound sounds like the block it plays on (RainSurface): through its filter where enhanced sound processing can set
      * one, played as a RainSoundInstance that carries it, otherwise by volume and pitch alone. The mix follows how much
      * falls (a season's lighter rain is a calmer rain); Ecliptic Seasons has already turned the volume handed in down
@@ -111,6 +113,23 @@ public class MixinClientLevel {
                 var rainLevel = MixinHelpers.weatherSimulation().precipitationLevel(level.getRainLevel(1F));
                 calm = MixinHelpers.SOUND_LIBRARY.getSound(StormSounds.RAIN);
                 mediumRain = MixinHelpers.SOUND_LIBRARY.getSound(StormSounds.RAIN_MEDIUM);
+                // Mostly near the player rather than on the tick's last splash (see RainSoundSpots), in the open or
+                // on a roof above as vanilla decides it there; vanilla's spot if no column nearby will do
+                boolean cameAbove = sound == SoundEvents.WEATHER_RAIN_ABOVE;
+                if (cameAbove || sound == SoundEvents.WEATHER_RAIN) {
+                    var minecraft = Minecraft.getInstance();
+                    var camera = BlockPos.containing(minecraft.gameRenderer.mainCamera().position());
+                    var spot = RainSoundSpots.find(RainSoundSpots.Columns.of(level), camera,
+                            minecraft.options.weatherRadius().get(), Randomizer.forThisThread());
+                    if (spot != null) {
+                        x = spot.landing().getX() + 0.5D;
+                        y = spot.landing().getY() + 0.5D;
+                        z = spot.landing().getZ() + 0.5D;
+                        volume = RainSoundSpots.volume(spot.above(), cameAbove, volume);
+                        pitch = RainSoundSpots.pitch(spot.above(), cameAbove, pitch);
+                        sound = spot.above() ? SoundEvents.WEATHER_RAIN_ABOVE : SoundEvents.WEATHER_RAIN;
+                    }
+                }
                 // Vanilla plays it at the center of the block the rain lands on (see RainSurface)
                 RainSurface surface = null;
                 if (MixinHelpers.weatherOptions.storms.enableRainSurfaces) {

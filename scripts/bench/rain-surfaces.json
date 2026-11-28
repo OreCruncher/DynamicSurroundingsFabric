@@ -5,7 +5,9 @@
 // Each stage twice, Rain on surfaces on and then off; the run's name shows in chat and over the hotbar as it starts,
 // and its caption under the recording's line. The storm is held at 60% (calm and medium rain, a little heavy); the mod's
 // ambient sounds and the music are turned off. The water stage is a pool with a stone rim at 13 blocks, past the columns
-// sampled. Recordings are made but aren't the point.
+// sampled. The patch stages are a 5x5 square of glass or iron in grass, the player in its middle: rain sounds play
+// mostly near the player (RainSoundSpots), so the patch's own rain should hold steady rather than come and go.
+// Recordings are made but aren't the point.
 // See README.md for the format.
 {
   "world": "bench",
@@ -234,6 +236,39 @@
       ],
       "profile": "general"
     }
+ ,
+    "glass-patch": {
+      "biome": "minecraft:dark_forest",
+      "yaw": 0,
+      "pitch": 20,
+      "commands": [
+        "time set 6000",
+        "season set mid_spring",
+        "weather rain",
+        "dsweather strength 60",
+        "tp @s ~ 245 ~",
+        "fill ~-14 ~-3 ~-14 ~14 ~6 ~14 air",
+        "fill ~-12 ~-1 ~-12 ~12 ~-1 ~12 grass_block",
+        "fill ~-2 ~-1 ~-2 ~2 ~-1 ~2 glass"
+      ],
+      "profile": "general"
+    },
+    "metal-patch": {
+      "biome": "minecraft:dark_forest",
+      "yaw": 0,
+      "pitch": 20,
+      "commands": [
+        "time set 6000",
+        "season set mid_spring",
+        "weather rain",
+        "dsweather strength 60",
+        "tp @s ~ 245 ~",
+        "fill ~-14 ~-3 ~-14 ~14 ~6 ~14 air",
+        "fill ~-12 ~-1 ~-12 ~12 ~-1 ~12 grass_block",
+        "fill ~-2 ~-1 ~-2 ~2 ~-1 ~2 iron_block"
+      ],
+      "profile": "general"
+    }
   },
   "runs": [
     {
@@ -426,6 +461,36 @@
       "label": "leaf-canopy surfaces-off",
       "caption": "leaves, roof above, surface sounds off",
       "scene": "leaf-canopy",
+      "use": "quiet",
+      "settings": {
+        "weatherOptions.storms.enableRainSurfaces": false
+      }
+    },
+    {
+      "label": "glass-patch surfaces-on",
+      "caption": "glass, a 5x5 patch underfoot in grass, surface sounds on",
+      "scene": "glass-patch",
+      "use": "quiet"
+    },
+    {
+      "label": "glass-patch surfaces-off",
+      "caption": "glass, a 5x5 patch underfoot in grass, surface sounds off",
+      "scene": "glass-patch",
+      "use": "quiet",
+      "settings": {
+        "weatherOptions.storms.enableRainSurfaces": false
+      }
+    },
+    {
+      "label": "metal-patch surfaces-on",
+      "caption": "iron, a 5x5 patch underfoot in grass, surface sounds on",
+      "scene": "metal-patch",
+      "use": "quiet"
+    },
+    {
+      "label": "metal-patch surfaces-off",
+      "caption": "iron, a 5x5 patch underfoot in grass, surface sounds off",
+      "scene": "metal-patch",
       "use": "quiet",
       "settings": {
         "weatherOptions.storms.enableRainSurfaces": false
