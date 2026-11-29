@@ -89,7 +89,12 @@ public enum KnownMod {
      * Draws particle layers itself on the GPU, with copies of their pipelines and without what a soft pipeline needs
      * bound, so the mod's soft particles stand aside
      */
-    ASYNC_PARTICLES(true, "asyncparticles");
+    ASYNC_PARTICLES(true, "asyncparticles"),
+    /**
+     * Proximity voice chat; its voices get the mod's enhanced sound processing through
+     * {@code runtime.audio.voicechat.PlasmoVoiceAddon}, loaded only when it is installed
+     */
+    PLASMO_VOICE(true, "plasmovoice");
 
     private final boolean showInDiagnostics;
     private final List<String> ids;

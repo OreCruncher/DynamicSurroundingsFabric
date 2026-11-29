@@ -70,6 +70,7 @@ https://github.com/OreCruncher/DynamicSurroundingsDocs.
 * On Fabric, Mod Menu [(Modrinth)](https://modrinth.com/mod/modmenu) to get in-game mod configuration menu listings.
 * Presence Footsteps [(Modrinth)](https://modrinth.com/mod/presence-footsteps) for detailed footstep acoustics.
 * Simple Voice Chat [(CurseForge)](https://www.curseforge.com/minecraft/mc-mods/simple-voice-chat) or [(Modrinth)](https://modrinth.com/plugin/simple-voice-chat) to have nearby players' voices processed like other sounds (reverb, occlusion).
+* Plasmo Voice [(CurseForge)](https://www.curseforge.com/minecraft/mc-mods/plasmo-voice) or [(Modrinth)](https://modrinth.com/plugin/plasmo-voice), the same for its voices (26.3-5.3.0+).
 
 ## Videos
 * Steam, Fire Jets, and Waterfalls [(YouTube)](https://youtu.be/guMuLeG3lck)
@@ -140,6 +141,7 @@ https://github.com/OreCruncher/DynamicSurroundingsDocs.
   * Tracked footprints: feet carry snow, mud, sand and water onto hard ground, leaving colored prints that fade with each step (26.3-5.1.0+)
 * Enhanced Sound processing - sounds playing in 3d space will have a reverb effect based on the surrounding materials
   * Simple Voice Chat support (experimental) (1.21.1-0.4.7+) - nearby players' voices get the same reverb and occlusion
+  * Plasmo Voice support (26.3-5.3.0+) - the same for its voices
 * Individual Sound Control - Set a key bind and activate in-game
   * Use this feature to block, cull, and control the volume at which sounds play
   * Each sound's reset button puts it back as it was when the screen opened, or to the mod's defaults with Ctrl held (26.3-5.2.0+)

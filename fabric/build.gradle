@@ -67,6 +67,9 @@ dependencies {
     // Only when asked for (-PvoiceChat or dev.properties: voiceChatOf in the root build.gradle)
     if (!rootProject.hasProperty('pack') && project.ext.voiceChat)
         localRuntime "maven.modrinth:simple-voice-chat:${rootProject.voicechat_fabric_version}"
+    // Plasmo Voice, only when asked for (-PplasmoVoice or dev.properties: devFlagOf in the root build.gradle)
+    if (!rootProject.hasProperty('pack') && project.ext.plasmoVoice)
+        localRuntime "maven.modrinth:plasmo-voice:${rootProject.plasmovoice_fabric_version}"
 }
 
 processResources {

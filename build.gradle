@@ -242,6 +242,15 @@ configure(subprojects.findAll { it.name != 'processor' }) {
             url = "https://maven.maxhenkel.de/repository/public"
             content { includeGroup "de.maxhenkel.voicechat" }
         }
+        // Plasmo Voice's client addon API
+        maven {
+            url = "https://repo.plasmoverse.com/releases"
+            content {
+                includeGroup "su.plo.voice.api"
+                includeGroup "su.plo.voice"
+                includeGroup "su.plo.config"
+            }
+        }
         // CurseForge files by project and file id, for mods only released there (Twilight Forest)
         maven {
             url = "https://cursemaven.com"
@@ -301,6 +310,7 @@ configure(subprojects.findAll { it.name != 'processor' }) {
         // the client run, so they tell the game what to expect too (not a modpack run's: the pack has its own)
         project.ext.seasonsMod = this.seasonsModOf(project)
         project.ext.voiceChat = this.voiceChatOf(project)
+        project.ext.plasmoVoice = this.devFlagOf(project, 'plasmoVoice')
         if (!project.rootProject.hasProperty('pack'))
             project.loom.runs.client.vmArg "-Ddsurround.seasonsMod=${project.ext.seasonsMod}"
         this.potatoRuns(project)
@@ -377,6 +387,24 @@ boolean voiceChatOf(Project p) {
     if (chosen == null)
         return false
     // A bare -PvoiceChat is an empty string
+    def text = chosen.toString().trim()
+    return text.isEmpty() || text.equalsIgnoreCase('true')
+}
+
+// Whether a dev-run flag is set: -P<name> (or -P<name>=false to override dev.properties) or a <name>=true line in
+// dev.properties. A bare -P<name> is an empty string. plasmoVoice loads Plasmo Voice in the dev clients.
+boolean devFlagOf(Project p, String name) {
+    def chosen = p.rootProject.findProperty(name)
+    if (chosen == null) {
+        def devFile = p.rootProject.file('dev.properties')
+        if (devFile.isFile()) {
+            def props = new Properties()
+            devFile.withInputStream { props.load(it) }
+            chosen = props.getProperty(name)
+        }
+    }
+    if (chosen == null)
+        return false
     def text = chosen.toString().trim()
     return text.isEmpty() || text.equalsIgnoreCase('true')
 }

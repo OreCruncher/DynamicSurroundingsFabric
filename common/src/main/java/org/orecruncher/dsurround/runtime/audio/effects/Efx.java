@@ -14,7 +14,7 @@ import org.orecruncher.dsurround.runtime.audio.FixedFilter;
  * The OpenAL effects (EFX) used by enhanced sounds in one OpenAL context: four reverbs of increasing length, each in
  * an auxiliary effect slot that sounds send to, and low-pass filters for those sends and for each sound's direct path;
  * and a low-pass, a high-pass and a band-pass for sounds given a fixed filter ({@link FixedFilter}: rain on a surface).
- * The game's sounds have one; Simple Voice Chat plays voices in a context of its own, which gets another.
+ * The game's sounds have one; Simple Voice Chat and Plasmo Voice play voices in contexts of their own, which get others.
  * <p>
  * A context can have fewer sends than reverbs (voice chat's, if the device won't give it more): sounds then only send
  * to the longest reverbs, as many as it has, which are what makes a space sound large.

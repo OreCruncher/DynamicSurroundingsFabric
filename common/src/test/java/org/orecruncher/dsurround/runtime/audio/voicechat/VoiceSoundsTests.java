@@ -364,6 +364,96 @@ public class VoiceSoundsTests {
     }
 
     @Test
+    void aClosedChannelHasItsFiltersTakenOffAndIsForgotten() {
+        // Plasmo Voice closes a source before deleting it; OpenAL may give its id to the next one
+        this.sounds.onContextCreated(0L);
+        this.sounds.onSound(PLAYER, 1, HERE);
+
+        this.sounds.onChannelClosed(PLAYER);
+
+        assertEquals(List.of("start", "stop"), this.backend.made.getFirst().calls);
+        assertTrue(this.due().isEmpty());
+
+        // The same source id on the same key starts afresh
+        this.sounds.onSound(PLAYER, 1, HERE);
+        assertEquals(2, this.backend.made.size());
+        assertEquals(List.of("start"), this.backend.made.get(1).calls);
+    }
+
+    @Test
+    void closingAChannelNeverHeardOfDoesNothing() {
+        this.sounds.onContextCreated(0L);
+        this.sounds.onSound(PLAYER, 1, HERE);
+
+        assertDoesNotThrow(() -> this.sounds.onChannelClosed(OTHER_PLAYER));
+
+        assertEquals(List.of("start"), this.backend.made.getFirst().calls);
+        assertEquals(1, this.due().size());
+    }
+
+    @Test
+    void failingToCloseAChannelIsLoggedNotThrown() {
+        // Thrown on Plasmo Voice's device thread, it would stop the source being deleted
+        var failing = factory((sourceId, position) -> new FakeVoice(sourceId, position) {
+            @Override
+            public void stop() {
+                throw new IllegalStateException("OpenAL error");
+            }
+        });
+        var sounds = new VoiceSounds(new VoiceSounds.Backend() {
+            @Override
+            public VoiceSounds.VoiceFactory open(long device) {
+                return failing;
+            }
+
+            @Override
+            public boolean isActive() {
+                return true;
+            }
+        }, () -> 0L, this.log);
+        sounds.onContextCreated(0L);
+        sounds.onSound(PLAYER, 1, HERE);
+
+        assertDoesNotThrow(() -> sounds.onChannelClosed(PLAYER));
+
+        assertEquals(1, this.log.at(IModLog.Level.ERROR).size());
+    }
+
+    @Test
+    void processingNeedsAContextAndTheOptionOn() {
+        // Plasmo Voice's own occlusion is turned off only while this is true
+        assertFalse(this.sounds.isProcessing(), "no context yet");
+
+        this.sounds.onContextCreated(0L);
+        assertTrue(this.sounds.isProcessing());
+
+        this.backend.active = false;
+        assertFalse(this.sounds.isProcessing(), "option off");
+
+        this.backend.active = true;
+        this.sounds.onContextDestroyed();
+        assertFalse(this.sounds.isProcessing(), "context gone");
+    }
+
+    @Test
+    void processingIsOffWhenTheBackendDoesNotOpen() {
+        this.backend.opens = false;
+        this.sounds.onContextCreated(0L);
+
+        assertFalse(this.sounds.isProcessing());
+    }
+
+    @Test
+    void diagnosticsNameTheVoiceChatMod() {
+        var sounds = new VoiceSounds(this.backend, () -> 0L, this.log, "Plasmo Voice");
+        assertEquals("Plasmo Voice: not connected", sounds.diagnostics());
+
+        sounds.onContextCreated(0L);
+        sounds.onSound(PLAYER, 1, HERE);
+        assertEquals("Plasmo Voice: 1 voices (sends: 4)", sounds.diagnostics());
+    }
+
+    @Test
     void diagnosticsSayWhenTheContextIsNotProcessed() {
         // Enhanced sounds off, or setting up failed
         this.backend.opens = false;

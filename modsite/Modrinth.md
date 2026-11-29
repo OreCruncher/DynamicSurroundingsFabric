@@ -67,6 +67,7 @@ sound and visual effects.
     * Tracked footprints: feet carry snow, mud, sand and water onto hard ground, leaving colored prints that fade with each step (26.3-5.1.0+)
 * Enhanced Sound processing - sounds playing in 3d space will have a reverb effect based on the surrounding materials
     * Simple Voice Chat support (experimental) (1.21.1-0.4.7+) - nearby players' voices get the same reverb and occlusion
+    * Plasmo Voice support (26.3-5.3.0+) - the same for its voices
 * Individual Sound Control - Set a key bind and activate in-game
     * Use this feature to block, cull, and control the volume at which sounds play
     * Each sound's reset button puts it back as it was when the screen opened, or to the mod's defaults with Ctrl held (26.3-5.2.0+)
@@ -93,7 +94,7 @@ sound and visual effects.
 * [Mod Menu](https://modrinth.com/mod/modmenu)
 * [ClothConfig API](https://modrinth.com/mod/cloth-config)
 * Want more detailed footsteps sounds?  Check out [Presence Footsteps](https://modrinth.com/mod/presence-footsteps).
-* Want voices to echo in caves too? With [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) installed, nearby players' voices get the same reverb and occlusion as other sounds.
+* Want voices to echo in caves too? With [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) or [Plasmo Voice](https://modrinth.com/plugin/plasmo-voice) installed, nearby players' voices get the same reverb and occlusion as other sounds.
 
 ### Shader Packs
 Many effects are off on purpose while a shader pack is in use, whatever the configuration says: particle rain and snow, dust storms, ground fog, window frost, auroras, dynamic clouds, footprints and more. If a feature is on and isn't working, turn the shader pack off before opening an issue. [The list is here](https://dynamic-surroundings.readthedocs.io/en/latest/installation.html#shader-packs).

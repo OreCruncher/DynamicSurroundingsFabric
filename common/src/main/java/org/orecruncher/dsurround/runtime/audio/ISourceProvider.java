@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 /**
  * Something with sounds for the enhanced sound processor to recalculate: the game's sounds, or an integration's
- * (Simple Voice Chat's voices). Each run of the processor asks every provider registered with
+ * (Simple Voice Chat's and Plasmo Voice's voices). Each run of the processor asks every provider registered with
  * {@link SourceProviders} for its sounds due a recalculation, and runs those on the worker threads.
  */
 @FunctionalInterface

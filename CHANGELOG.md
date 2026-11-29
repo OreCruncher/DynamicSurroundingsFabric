@@ -31,6 +31,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
 * Armor sounds by what it's made of: leather, chain, plate, crystal or heavy, for its footstep accent, hotbar sound and swing. Modded armor is sorted by its tag or its equip sound, so most needs no tagging
 * Rain on surfaces: rain rings on metal roofs, ticks on glass, patters on leaves and plinks on water, from recordings; soft ground dulls it and wood makes it boxy. In the Weather options, under Storms. Rain sounds now play mostly near the player, so the surface underfoot is heard steadily
 * [Ecliptic Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/mods/eclipticseasons.html) support: its solar terms set the season, rain or snow, temperature and day length, and its lighter rain and snow fall lighter here too. Serene Seasons is used if both are installed
+* [Plasmo Voice](https://dynamic-surroundings.readthedocs.io/en/latest/mods/plasmovoice.html) support: nearby players' voices get reverb, occlusion and air absorption, as with Simple Voice Chat
 
 **Changes**
 * **Sound**

@@ -155,7 +155,7 @@ public class Configuration extends ConfigurationData {
         public boolean filteredTagView = true;
 
         @Property
-        @Comment("Play your own Simple Voice Chat voice back to you, with enhanced sound processing, for testing")
+        @Comment("Play your own Simple Voice Chat or Plasmo Voice voice back to you, with enhanced sound processing, for testing")
         @Experimental
         public boolean voiceChatHearSelf = false;
     }
@@ -199,7 +199,7 @@ public class Configuration extends ConfigurationData {
         public boolean enableOcclusionProcessing = false;
 
         @Property
-        @Comment("Apply enhanced sound processing to players' voices from Simple Voice Chat")
+        @Comment("Apply enhanced sound processing to players' voices from Simple Voice Chat or Plasmo Voice")
         @Experimental
         public boolean enableVoiceChatProcessing = true;
 

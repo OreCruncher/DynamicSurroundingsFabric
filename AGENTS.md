@@ -496,6 +496,21 @@ is known of 26.4.
   connects and opens its OpenAL context on joining a world: with it in, the waterfalls' volume rose over 10-15 s after
   joining though the game's gain was flat (traced, 2026-11-29); without it, no rise. Voice chat's own doing: Enhanced
   Sounds off (so none of our hook runs) still rose.
+- Plasmo Voice (same package, the same `VoiceSounds` and `OpenALBackend`): `PlasmoVoiceAddon` is the only class using
+  its API (`su.plo.voice.api:client`, compile-only, from repo.plasmoverse.com; LGPL-3.0, never shipped). No entrypoint:
+  `Client.initializeClient` hands it to `ClientAddonsLoader.INSTANCE.load` when `KnownMod.PLASMO_VOICE` is installed,
+  which holds addons until Plasmo Voice starts, so the order doesn't matter. Plasmo Voice also has its own OpenAL device
+  and context, current on one thread ("Al Output Device ..."): `DeviceOpenEvent` comes there with it current (the
+  input device raises it too: only `AlContextOutputDevice`), `DeviceClosedEvent` after the context is destroyed.
+  `AlSourceWriteEvent` comes on the source's own thread, so the addon reads the source on the device's
+  (`runInContextAsync`). Sources have no channel or position in the API: keyed by their OpenAL name (`getPointer()`),
+  position read from `AL_POSITION`, which Plasmo Voice sets just before each write; a relative source isn't positional.
+  `AlSourceClosedEvent` (before the source is deleted) drops the channel, as OpenAL reuses names. Its own occlusion
+  (a volume drop) is held off while ours runs, with `setDisabled`, which is never saved to its config. Singleplayer
+  works for testing (it starts its voice server in the world); Hear Own Voice plays through a loopback source at the
+  eyes. Dev clients load it with `-PplasmoVoice` or `plasmoVoice=true` in `dev.properties` (`devFlagOf`); it opens
+  the microphone on joining. Only betas (2.2.0-beta.x) are on 26.3 so far; `pv-addon-soundphysics` (MIT) is
+  Plasmo's own example of hooking in.
 - Our particles (`effects/particles`) stay the game's own particles, not a system like the weather's drops: the
   package's `package-info.java` says why, and what to measure before converting one (waterfall mist the likely one).
   A particle's `tick` isn't always on the client thread: Particle Core ticks particles on several threads at once, and

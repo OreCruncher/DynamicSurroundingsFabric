@@ -47,6 +47,7 @@ import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.logging.ModLog;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.lib.platform.IMinecraftDirectories;
+import org.orecruncher.dsurround.lib.platform.KnownMod;
 import org.orecruncher.dsurround.lib.registry.ReloadListener;
 import org.orecruncher.dsurround.lib.resources.IModFiles;
 import org.orecruncher.dsurround.lib.resources.ModFiles;
@@ -63,6 +64,7 @@ import org.orecruncher.dsurround.profiling.BenchHook;
 import org.orecruncher.dsurround.profiling.ProfileFiles;
 import org.orecruncher.dsurround.runtime.ConditionEvaluator;
 import org.orecruncher.dsurround.runtime.IConditionEvaluator;
+import org.orecruncher.dsurround.runtime.audio.voicechat.PlasmoVoiceAddon;
 import org.orecruncher.dsurround.runtime.oracle.IDimensionOracle;
 import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
 import org.orecruncher.dsurround.runtime.oracle.IMinecraftClock;
@@ -143,6 +145,11 @@ public final class Client {
 
         if (Client.Config.generalOptions.registerCommands && !FeatureConflict.CLIENT_COMMANDS.isBlocked())
             ClientCommandRegistrationEvent.EVENT.register(Commands::register);
+
+        // Plasmo Voice's voices get enhanced sound processing. Its addon's class, the only one using Plasmo Voice's API,
+        // is loaded only when it is installed (Simple Voice Chat finds its plugin itself)
+        if (KnownMod.PLASMO_VOICE.isInstalled())
+            PlasmoVoiceAddon.load();
 
         // Scenario runs and /dsbench, in development runs only
         BenchHook.start();

@@ -28,6 +28,13 @@ dependencies {
 
     // Simple Voice Chat's plugin API, for runtime.audio.voicechat. Voice chat provides it at runtime
     compileOnly "de.maxhenkel.voicechat:voicechat-api:$rootProject.voicechat_api_version"
+    // Plasmo Voice's client addon API, for runtime.audio.voicechat.PlasmoVoiceAddon. Plasmo Voice provides it at runtime
+    compileOnly("su.plo.voice.api:client:$rootProject.plasmovoice_api_version") { transitive = false }
+    compileOnly("su.plo.voice.api:common:$rootProject.plasmovoice_api_version") { transitive = false }
+    compileOnly("su.plo.config:config:1.2.0") { transitive = false }
+    compileOnly("su.plo.voice:protocol:$rootProject.plasmovoice_api_version") { transitive = false }
+    // Its API is partly Kotlin: annotations' targets and the like, or javac warns
+    compileOnly("org.jetbrains.kotlin:kotlin-stdlib:2.4.20") { transitive = false }
 
     // Generates the event invokers (see lib.events.GenerateInvoker). Build time only; nothing is shipped.
     annotationProcessor project(':processor')
