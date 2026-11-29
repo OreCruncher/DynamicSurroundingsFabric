@@ -9,14 +9,14 @@ import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
-import org.orecruncher.dsurround.config.SteamStyle;
+import org.orecruncher.dsurround.config.PuffStyle;
 import org.orecruncher.dsurround.runtime.weather.SceneWind;
 import org.orecruncher.dsurround.runtime.weather.Shelter;
 
 /**
  * A puff of steam rising from heated water. A {@link SoftPuffParticle}, as waterfall mist is: it rises steadily,
  * wobbles, grows as it spreads, drifts with the wind out in the open, and fades in quickly and out slowly. Its look
- * follows the steam style ({@link SteamStyle}): the mist's sprites, white and thicker, drawn soft and drifting through
+ * follows the steam style ({@link PuffStyle}): the mist's sprites, white and thicker, drawn soft and drifting through
  * blocks; or the game's smoke, white, thinner (its frames are solid where the mist's are soft), drawn as vanilla draws
  * particles and stopping at blocks, as the 1.12.2 line's steam (#737). The vanilla style writes no depth, as the mist
  * doesn't, so puffs don't hide one another in patches; the game draws particles after the water, so it isn't covered.
@@ -60,8 +60,8 @@ public class SteamPuff extends SoftPuffParticle {
      * @param small from a small source (a water cauldron): a smaller, slower puff than from open water
      * @param style  how it looks
      */
-    public static Particle create(ClientLevel level, double x, double y, double z, boolean small, SteamStyle style) {
-        return new SteamPuff(level, x, y, z, small, style == SteamStyle.VANILLA);
+    public static Particle create(ClientLevel level, double x, double y, double z, boolean small, PuffStyle style) {
+        return new SteamPuff(level, x, y, z, small, style == PuffStyle.VANILLA);
     }
 
     protected SteamPuff(ClientLevel level, double x, double y, double z, boolean small, boolean vanilla) {

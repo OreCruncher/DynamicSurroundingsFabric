@@ -179,7 +179,7 @@ final class WaterfallEffect extends AbstractParticleEmitterEffect {
         // dimension change). Effects only exist client side, so it is always a ClientLevel.
         if (this.world instanceof ClientLevel clientLevel) {
             if (OPTIONS.enableMist)
-                WaterfallSpray.addMist(clientLevel, this.posX, this.waterSurfaceY, this.posZ, this.strength, status, far, RANDOM, particles::add);
+                WaterfallSpray.addMist(clientLevel, this.posX, this.waterSurfaceY, this.posZ, this.strength, status, far, OPTIONS.mistStyle, RANDOM, particles::add);
             if (OPTIONS.enableFroth)
                 WaterfallSpray.addFoam(clientLevel, this.position, this.strength, status, far, RANDOM, particles::add);
             if (OPTIONS.enableRings)

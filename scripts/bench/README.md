@@ -120,7 +120,7 @@ where nothing is loaded yet, and fail ("That position is not loaded"), the playe
 stage's half-width plus the ground scenes' own, and the other way from any other raised stage over the same biome. The
 scene's remembered place doesn't move. Taken so far: `[160, 0]` for dust devils (desert), snowspouts (snowy plains),
 boats and beach waves (flower forest; they rebuild each other's), wisps (plains and savanna); `[-160, 0]` for firespouts
-(desert and plains); `[0, -160]` for steam (plains). The sound scenes' small boxes at y 245 stay over their savanna place. If a world was used before
+(desert and plains); `[0, -160]` for steam (plains) and waterfall mist (sunflower plains). The sound scenes' small boxes at y 245 stay over their savanna place. If a world was used before
 this, delete it (`<platform>/run-bench/saves/bench`): it is made again from the seed, with the same places.
 
 ## Modpacks

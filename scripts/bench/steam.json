@@ -1,10 +1,12 @@
 // Steam (SteamEffectSystem, SteamPuff), to look at both steam styles: Mist (soft puffs) and Vanilla (the game's smoke,
-// as the 1.12.2 line's steam, #737). A 5x5 pool over magma on a stone stage at y 200, over plains, 160 blocks north of
-// the scene's place ("offset"; east, west and south are taken there, see README.md). A stone ledge a block over the
-// pool's south half (the camera's right; it faces east) shows collision: the vanilla puffs stop under it, the mist
-// drifts through, fading where it meets it. Still air, then a strong wind blowing north (the direction given is where
-// it blows to), to the camera's left. Each run's screenshot is the thing to compare; the recordings give the steam's
-// cost by style.
+// as the 1.12.2 line's steam, #737). A 5x5 pool over magma on a stone stage at y 160 (under the clouds, which drifted
+// through it at y 200), over plains, 160 blocks north of the scene's place ("offset"; east, west and south are taken
+// there, see README.md). A stone ledge a block over the pool's south half (the camera's right; it faces east) shows
+// collision: the vanilla puffs stop under it, the mist drifts through, fading where it meets it. Still air, then a
+// strong wind blowing north (the direction given is where it blows to), to the camera's left. Each run's screenshot is
+// the thing to compare; the recordings give the steam's cost by style.
+// The fill from ~37 to ~46 clears the stage that stood at y 200, whose shade darkened this one.
+// Frost breath is off: the stage is high up and cold, and the player's breath clouded the screenshots.
 // See README.md for the format.
 {
   "world": "bench",
@@ -34,7 +36,8 @@
         "time set 6000",
         "weather clear",
         "dsweather wind speed 0",
-        "tp @s ~ 200 ~",
+        "tp @s ~ 160 ~",
+        "fill ~-12 ~37 ~-12 ~16 ~46 ~12 air",
         "fill ~-12 ~-3 ~-12 ~12 ~6 ~12 air",
         "fill ~-12 ~-2 ~-12 ~12 ~-1 ~12 stone",
         "fill ~5 ~-2 ~-2 ~9 ~-2 ~2 magma_block",
@@ -53,7 +56,8 @@
         "weather clear",
         "dsweather wind direction N",
         "dsweather wind speed 100",
-        "tp @s ~ 200 ~",
+        "tp @s ~ 160 ~",
+        "fill ~-12 ~37 ~-12 ~16 ~46 ~12 air",
         "fill ~-12 ~-3 ~-12 ~12 ~6 ~12 air",
         "fill ~-12 ~-2 ~-12 ~12 ~-1 ~12 stone",
         "fill ~5 ~-2 ~-2 ~9 ~-2 ~2 magma_block",
@@ -69,6 +73,7 @@
       "caption": "Mist style, still air",
       "scene": "vent-still",
       "settings": {
+        "entityEffects.enableBreathEffect": false,
         "blockEffects.steamStyle": "MIST"
       }
     },
@@ -77,6 +82,7 @@
       "caption": "Vanilla style, still air",
       "scene": "vent-still",
       "settings": {
+        "entityEffects.enableBreathEffect": false,
         "blockEffects.steamStyle": "VANILLA"
       }
     },
@@ -85,6 +91,7 @@
       "caption": "Mist style, north wind",
       "scene": "vent-wind",
       "settings": {
+        "entityEffects.enableBreathEffect": false,
         "blockEffects.steamStyle": "MIST"
       }
     },
@@ -93,6 +100,7 @@
       "caption": "Vanilla style, north wind",
       "scene": "vent-wind",
       "settings": {
+        "entityEffects.enableBreathEffect": false,
         "blockEffects.steamStyle": "VANILLA"
       }
     }

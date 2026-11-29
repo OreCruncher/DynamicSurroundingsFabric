@@ -42,6 +42,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
   * Steps in water splash by how deep it is over the feet, and not at all underwater or where the feet are dry
 * **Visuals**
   * Steam style: Mist as before, or Vanilla, the game's own smoke, as in the 1.12.2 version. The Vanilla+ preset now keeps steam, in the vanilla style
+  * Waterfall mist style: Mist as before, or Vanilla, the game's own smoke tinted by the water
   * The realistic aurora's rays are finer and feathery, and its arcs fold and wave more
 * **Performance**
   * Particle rain, snow and dust are shaped on the graphics card rather than built by the CPU every frame: in heavy rain at High, the frame's CPU time halved. If they look wrong, turn off Rain, snow and dust on the GPU in the Precipitation options

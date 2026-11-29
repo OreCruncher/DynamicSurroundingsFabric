@@ -14,7 +14,7 @@ import org.orecruncher.dsurround.config.LightLevelMode;
 import org.orecruncher.dsurround.config.MarginPosition;
 import org.orecruncher.dsurround.config.PocketWatchStyle;
 import org.orecruncher.dsurround.config.SkyStyle;
-import org.orecruncher.dsurround.config.SteamStyle;
+import org.orecruncher.dsurround.config.PuffStyle;
 import org.orecruncher.dsurround.config.WaterRippleStyle;
 import org.orecruncher.dsurround.lib.config.Comment;
 import org.orecruncher.dsurround.lib.config.ConfigPlacement;
@@ -314,7 +314,7 @@ public class Configuration extends ConfigurationData {
 
         @Property
         @Comment("How steam looks: MIST, soft puffs that fade into the blocks they meet, or VANILLA, puffs of the game's own smoke, white, that stop at blocks")
-        public SteamStyle steamStyle = SteamStyle.MIST;
+        public PuffStyle steamStyle = PuffStyle.MIST;
 
         @Property
         @Comment("Enable/disable little flames burning in the eyes of skeleton skulls placed in the world (blue soul fire for wither skeleton skulls)")
@@ -366,6 +366,10 @@ public class Configuration extends ConfigurationData {
         @MovedFrom({"particleEffects.enableWaterfallMist", "worksInProgressOptions.enableWaterfallMist"})
         @Comment("Enable/disable waterfall mist: many small puffs of mist thrown up where a waterfall lands")
         public boolean enableMist = true;
+
+        @Property
+        @Comment("How waterfall mist looks: MIST, soft puffs that fade into the water and rock, or VANILLA, puffs of the game's own smoke, tinted by the water")
+        public PuffStyle mistStyle = PuffStyle.MIST;
 
         @Property
         @MovedFrom({"particleEffects.enableWaterStepFroth", "worksInProgressOptions.enableWaterStepFroth"})

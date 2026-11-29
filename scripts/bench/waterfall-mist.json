@@ -1,0 +1,106 @@
+// Waterfall mist (WaterfallMist), to look at both mist styles: Mist (soft puffs) and Vanilla (the game's smoke, as the
+// vanilla steam). A water source 11 blocks over a 7x7 pool on a stone stage at y 160 (under the clouds, which drifted
+// through it at y 200), in sunflower plains, 160 blocks north of the scene's place ("offset"; performance-rest.json's
+// waterfall is at the place itself, see README.md). The camera faces east, the waterfall 8 blocks ahead. Still air,
+// then a strong wind blowing north (the direction given is where it blows to), to the camera's left. Each run's
+// screenshot is the thing to compare (the water's edge most: the vanilla puffs have no soft edge there); the recordings
+// give the mist's cost by style.
+// The fill from ~37 to ~46 clears the stage that stood at y 200, whose shade darkened this one.
+// Frost breath is off: the stage is high up and cold, and the player's breath clouded the screenshots.
+// See README.md for the format.
+{
+  "world": "bench",
+  "seed": 20261030,
+  "setup": [
+    "gamemode creative",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false"
+  ],
+  "video": {
+    "width": 1920,
+    "height": 1080,
+    "vsync": false,
+    "maxFps": 260
+  },
+  "warmup": 8,
+  "record": 10,
+  "repeats": 1,
+  "scenes": {
+    "falls-still": {
+      "biome": "minecraft:sunflower_plains",
+      "yaw": -90,
+      "pitch": 10,
+      "offset": [0, -160],
+      "commands": [
+        "time set 6000",
+        "weather clear",
+        "dsweather wind speed 0",
+        "tp @s ~ 160 ~",
+        "fill ~-12 ~37 ~-12 ~16 ~46 ~12 air",
+        "fill ~-12 ~-3 ~-12 ~16 ~14 ~12 air",
+        "fill ~-12 ~-2 ~-12 ~16 ~-1 ~12 stone",
+        "fill ~5 ~-1 ~-3 ~11 ~-1 ~3 water",
+        "setblock ~8 ~10 ~0 water"
+      ],
+      "profile": "general"
+    },
+    "falls-wind": {
+      "biome": "minecraft:sunflower_plains",
+      "yaw": -90,
+      "pitch": 10,
+      "offset": [0, -160],
+      "commands": [
+        "time set 6000",
+        "weather clear",
+        "dsweather wind direction N",
+        "dsweather wind speed 100",
+        "tp @s ~ 160 ~",
+        "fill ~-12 ~37 ~-12 ~16 ~46 ~12 air",
+        "fill ~-12 ~-3 ~-12 ~16 ~14 ~12 air",
+        "fill ~-12 ~-2 ~-12 ~16 ~-1 ~12 stone",
+        "fill ~5 ~-1 ~-3 ~11 ~-1 ~3 water",
+        "setblock ~8 ~10 ~0 water"
+      ],
+      "profile": "general"
+    }
+  },
+  "runs": [
+    {
+      "label": "mist still",
+      "caption": "Mist style, still air",
+      "scene": "falls-still",
+      "settings": {
+        "entityEffects.enableBreathEffect": false,
+        "waterfallOptions.mistStyle": "MIST"
+      }
+    },
+    {
+      "label": "vanilla still",
+      "caption": "Vanilla style, still air",
+      "scene": "falls-still",
+      "settings": {
+        "entityEffects.enableBreathEffect": false,
+        "waterfallOptions.mistStyle": "VANILLA"
+      }
+    },
+    {
+      "label": "mist wind",
+      "caption": "Mist style, north wind",
+      "scene": "falls-wind",
+      "settings": {
+        "entityEffects.enableBreathEffect": false,
+        "waterfallOptions.mistStyle": "MIST"
+      }
+    },
+    {
+      "label": "vanilla wind",
+      "caption": "Vanilla style, north wind",
+      "scene": "falls-wind",
+      "settings": {
+        "entityEffects.enableBreathEffect": false,
+        "waterfallOptions.mistStyle": "VANILLA"
+      }
+    }
+  ]
+}
