@@ -14,8 +14,6 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.PackType;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.NotNull;
@@ -31,7 +29,6 @@ import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.gui.GuiHelpers;
 import org.orecruncher.dsurround.lib.gui.TextWidget;
-import org.orecruncher.dsurround.lib.platform.ModInformation;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 import org.orecruncher.dsurround.sound.SoundMetadata;
 import org.orecruncher.dsurround.sound.VolumeCategories;
@@ -294,7 +291,7 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
      */
     private void buildSoundInfo(List<FormattedCharSequence> lines) {
         Identifier id = this.config.soundEventId;
-        this.resolveDisplayName(id.getNamespace())
+        IndividualSoundControlList.resolveDisplayName(id.getNamespace())
                 .ifPresent(name -> lines.add(FormattedCharSequence.forward(Objects.requireNonNull(ChatFormatting.stripFormatting(name)), STYLE_MOD_NAME)));
 
         lines.add(FormattedCharSequence.forward(id.toString(), STYLE_ID));
@@ -332,17 +329,5 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
 
         if (id.getNamespace().equals("minecraft"))
             lines.add(Component.translatable(VANILLA_CREDIT_KEY).getVisualOrderText());
-    }
-
-    private Optional<String> resolveDisplayName(String namespace) {
-        var displayName = ModInformation.getModDisplayName(namespace);
-        if (displayName.isPresent())
-            return displayName;
-
-        // Could be a resource pack
-        return GameUtils.getResourceManager().listPacks()
-                .filter(pack -> pack.getNamespaces(PackType.CLIENT_RESOURCES).contains(namespace))
-                .map(PackResources::packId)
-                .findAny();
     }
 }
