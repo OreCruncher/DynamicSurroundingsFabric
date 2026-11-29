@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
 import org.orecruncher.dsurround.effects.BlockEffectUtils;
@@ -22,6 +23,7 @@ import org.orecruncher.dsurround.sound.BackgroundSoundLoop;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 import org.orecruncher.dsurround.sound.ISoundFactory;
 import org.orecruncher.dsurround.sound.SoundInstanceHandler;
+import org.orecruncher.dsurround.sound.VolumeCategories;
 import org.orecruncher.dsurround.tags.FluidTags;
 
 import java.util.Arrays;
@@ -37,6 +39,7 @@ final class WaterfallSounds {
     private static final int SOUND_CHECK_INTERVAL = 4;
 
     private static final ISoundFactory[] ACOUSTICS = new ISoundFactory[BlockEffectUtils.MAX_STRENGTH + 1];
+    private static final Configuration.SoundOptions SOUND_OPTIONS = ContainerManager.resolve(Configuration.SoundOptions.class);
 
     static {
         var soundLibrary = ContainerManager.resolve(ISoundLibrary.class);
@@ -122,6 +125,8 @@ final class WaterfallSounds {
         var player = GameUtils.getPlayer().orElseThrow();
         var eyePosition = player.getEyePosition();
         var desired = this.desiredLocations(waterfalls, player.level(), eyePosition);
+        // Block Ambience turned off: the waterfalls aren't heard at all (their loops stop, as when out of range)
+        var silenced = VolumeCategories.isSilenced(ACOUSTICS[0], SOUND_OPTIONS.categoryVolumes);
 
         for (var effect : waterfalls.values()) {
             var posIndex = effect.getPosIndex();
@@ -134,7 +139,7 @@ final class WaterfallSounds {
                     this.instances.put(posIndex, sound);
                 }
 
-                final boolean inRange = SoundInstanceHandler.inRange(eyePosition, sound, 4);
+                final boolean inRange = !silenced && SoundInstanceHandler.inRange(eyePosition, sound, 4);
                 final boolean isDone = !this.audioPlayer.isPlaying(sound);
 
                 if (inRange && isDone) {

@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.IBlockLibrary;
+import org.orecruncher.dsurround.sound.VolumeCategories;
 import org.orecruncher.dsurround.effects.IBlockEffect;
 import org.orecruncher.dsurround.effects.blocks.AbstractBlockEffect;
 import org.orecruncher.dsurround.effects.blocks.producers.BlockParticleEffectProducer;
@@ -165,8 +166,9 @@ public class RandomBlockEffectSystem extends AbstractEffectSystem {
             }
         }
 
+        // A sound in a category turned off (Block Ambience, Animals) isn't played at all
         if (withSounds)
-            info.getSoundToPlay(this.random).ifPresent(s -> {
+            info.getSoundToPlay(this.random).filter(s -> !VolumeCategories.isSilenced(s, this.config.soundOptions.categoryVolumes)).ifPresent(s -> {
                 this.audioPlayer.play(s.createAtLocation(pos));
                 this.count(pos, RandomBlockSamples.SOUNDS);
             });

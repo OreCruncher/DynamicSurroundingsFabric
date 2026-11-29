@@ -239,11 +239,6 @@ public class Configuration extends ConfigurationData {
         public boolean logStacktraceWhenDiscarding = false;
 
         @Property
-        @Slider(min = 0, max = 400)
-        @Comment("Ambient sounds played by the mod will be multiplied by this factor")
-        public int ambientVolumeScaling = 100;
-
-        @Property
         @Comment("Enables replacement of thunder sounds with Dynamic Surroundings' version")
         public boolean replaceThunderSounds = true;
 
@@ -265,18 +260,26 @@ public class Configuration extends ConfigurationData {
 
         @Property
         @Slider(min = 0, max = 400)
-        @Comment("Volume of footsteps, in percent: every step sound, the game's, the mod's and other mods', and the mod's footstep accents. 100 plays them as they are; it multiplies the Players, Hostile and Friendly sliders. Also on the game's Music & Sounds screen")
+        @Comment("Volume of footsteps, in percent: every step sound, the game's, the mod's and other mods', and the mod's footstep accents. 100 plays them as they are; it multiplies the Players, Hostile and Friendly sliders. At 0 the footstep accents aren't worked out. Also on the game's Music & Sounds screen")
         public int footsteps = 100;
 
         @Property
         @Slider(min = 0, max = 400)
-        @Comment("Volume of the mod's biome ambience, in percent: forests, oceans, rivers, wind, caves, crickets, villages. 100 plays it as it is; it multiplies the Ambient slider. Also on the game's Music & Sounds screen")
+        @MovedFrom("soundOptions.ambientVolumeScaling")
+        @Comment("Volume of the mod's biome ambience, in percent: forests, oceans, rivers, wind, caves, crickets, villages. 100 plays it as it is; it multiplies the Ambient slider. At 0 they aren't played at all. Also on the game's Music & Sounds screen")
         public int biomes = 100;
 
         @Property
         @Slider(min = 0, max = 400)
-        @Comment("Volume of the animal calls the mod plays now and then: birds, owls, wolves, coyotes, seagulls, whales. 100 plays them as they are; it multiplies the Ambient slider. Also on the game's Music & Sounds screen")
+        @MovedFrom("soundOptions.ambientVolumeScaling")
+        @Comment("Volume of the animal calls the mod plays: birds, owls, wolves, coyotes, seagulls, whales, frogs, bees. 100 plays them as they are; it multiplies the Ambient slider. At 0 they aren't played at all. Also on the game's Music & Sounds screen")
         public int animals = 100;
+
+        @Property
+        @Slider(min = 0, max = 400)
+        @MovedFrom("soundOptions.ambientVolumeScaling")
+        @Comment("Volume of the sounds blocks around the player make: waterfalls, dripping water, electric arcs, cracking ice, nether brick and soul sand. 100 plays them as they are; it multiplies the Ambient slider. At 0 they aren't played at all. Also on the game's Music & Sounds screen")
+        public int blockAmbience = 100;
     }
 
     public static class ScaryContent {

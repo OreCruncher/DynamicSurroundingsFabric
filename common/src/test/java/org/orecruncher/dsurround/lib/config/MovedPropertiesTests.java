@@ -403,6 +403,22 @@ public class MovedPropertiesTests {
     }
 
     @Test
+    void theAmbientScalingIsCarriedIntoTheAmbientCategoryVolumes() throws IOException {
+        // 5.3.0 retired Ambient volume scaling for the category volumes: a player's value gives each of the three it
+        // covered, so nothing they hear changes; Footsteps, which it never reached, keeps its default
+        var config = loadModConfig("{\"soundOptions\": {\"ambientVolumeScaling\": 250}}");
+        var volumes = config.soundOptions.categoryVolumes;
+        assertEquals(250, volumes.biomes);
+        assertEquals(250, volumes.animals);
+        assertEquals(250, volumes.blockAmbience);
+        assertEquals(100, volumes.footsteps);
+        // A value already at the new place wins
+        config = loadModConfig("{\"soundOptions\": {\"ambientVolumeScaling\": 250, \"categoryVolumes\": {\"biomes\": 40}}}");
+        assertEquals(40, config.soundOptions.categoryVolumes.biomes);
+        assertEquals(250, config.soundOptions.categoryVolumes.animals);
+    }
+
+    @Test
     void movedFromPathsAreNoLongerProperties() {
         // An old path that is still a property would mean the move wasn't finished (or the path is mistyped)
         var stale = new ArrayList<String>();

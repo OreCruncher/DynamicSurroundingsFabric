@@ -67,6 +67,7 @@
 		]
 	},
 	"ice": {
+		"ds_volume_category": "block_ambience",
 		"subtitle": "dsurround.sound.caption.ice",
 		"ds_credits": [
 			{
@@ -91,6 +92,7 @@
 		]
 	},
 	"lilypad.frog": {
+		"ds_volume_category": "animals",
 		"subtitle": "dsurround.sound.caption.frog",
 		"ds_credits": [
 			{
@@ -115,6 +117,7 @@
 		]
 	},
 	"lilypad.bullfrog": {
+		"ds_volume_category": "animals",
 		"subtitle": "dsurround.sound.caption.frog",
 		"ds_credits": [
 			{
@@ -528,6 +531,7 @@
 		]
 	},
 	"soulsand.laughter": {
+		"ds_volume_category": "block_ambience",
 		"subtitle": "dsurround.sound.caption.soulsand",
 		"ds_credits": [
 			{
@@ -917,6 +921,7 @@
 		]
 	},
 	"waterdrips": {
+		"ds_volume_category": "block_ambience",
 		"subtitle": "dsurround.sound.caption.waterdrop",
 		"ds_credits": [
 			{
@@ -1279,6 +1284,7 @@
 		]
 	},
 	"netherbrick.breathing": {
+		"ds_volume_category": "block_ambience",
 		"subtitle": "dsurround.sound.caption.breathing",
 		"ds_credits": [
 			{
@@ -1316,6 +1322,7 @@
 		]
 	},
 	"bees": {
+		"ds_volume_category": "animals",
 		"subtitle": "dsurround.sound.caption.bees",
 		"ds_credits": [
 			{
@@ -1377,6 +1384,7 @@
 		]
 	},
 	"electricarc": {
+		"ds_volume_category": "block_ambience",
 		"subtitle": "dsurround.sound.caption.electricarc",
 		"ds_credits": [
 			{
@@ -1395,6 +1403,7 @@
 		]
 	},
 	"bookshelf": {
+		"ds_volume_category": "block_ambience",
 		"subtitle": "dsurround.sound.caption.pageflip",
 		"sounds": [
 			{
@@ -1432,6 +1441,7 @@
 		]
 	},
 	"waterfall.1": {
+		"ds_volume_category": "block_ambience",
 		"ds_credits": [
 			{
 				"name": "Waterfall, Small, B.wav",
@@ -1449,6 +1459,7 @@
 		]
 	},
 	"waterfall.2": {
+		"ds_volume_category": "block_ambience",
 		"ds_credits": [
 			{
 				"name": "Waterfall",
@@ -1466,6 +1477,7 @@
 		]
 	},
 	"waterfall.3": {
+		"ds_volume_category": "block_ambience",
 		"ds_credits": [
 			{
 				"name": "Small Waterfall at the Mill",
@@ -1483,6 +1495,7 @@
 		]
 	},
 	"waterfall.4": {
+		"ds_volume_category": "block_ambience",
 		"ds_credits": [
 			{
 				"name": "Waterfall, Large, A.wav",
@@ -1500,6 +1513,7 @@
 		]
 	},
 	"waterfall.5": {
+		"ds_volume_category": "block_ambience",
 		"ds_credits": [
 			{
 				"name": "Waterfall, Large, A.wav",

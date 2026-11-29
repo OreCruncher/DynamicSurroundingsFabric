@@ -81,8 +81,6 @@
   "dsurround.config.soundSystem.enableSoundPruning.tooltip": "启用/禁用 玩家听不到的声音的取消\n不适用于全局、非衰减或天气声音",
   "dsurround.config.soundOptions": "声音选项",
   "dsurround.config.soundOptions.tooltip": "定义动态环境生成声音效果的选项",
-  "dsurround.config.soundOptions.ambientVolumeScaling": "环境声音缩放因子",
-  "dsurround.config.soundOptions.ambientVolumeScaling.tooltip": "模组播放的环境声音将会以这个因子进行倍增\n单位比例是1/100, 所以设置100将会乘以1\n音量的计算具有几个不同的因素，这种设置就是其中之一\n不管这些因素，最终的音量将被限制在0.0到1.0的范围内",
   "dsurround.config.soundOptions.replaceThunderSounds": "替换原版的雷声音效",
   "dsurround.config.soundOptions.replaceThunderSounds.tooltip": "启用使用 动态环境/动态环绕(Dynamic Surroundings) 版本的声音来替代雷声音效",
   "dsurround.config.musicManagerOptions.playBiomeMusicWhileCreative": "在创造模式下播放生物群系音乐",

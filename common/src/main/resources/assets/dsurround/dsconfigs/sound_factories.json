@@ -438,6 +438,7 @@
   {
     "location": "dsurround:bow_pull",
     "soundEvent": "dsurround:item.bow.pull",
+    "category": "PLAYER",
     "pitch": {
       "min": 0.9,
       "max": 1.1

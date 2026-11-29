@@ -64,7 +64,7 @@ public final class VolumeCategories {
      * The scale its category volume gives a sound: 1 for a sound in none, or while every volume plays as it is
      */
     public static float scale(SoundInstance sound, Configuration.CategoryVolumes volumes) {
-        if (volumes.footsteps == 100 && volumes.biomes == 100 && volumes.animals == 100)
+        if (volumes.footsteps == 100 && volumes.biomes == 100 && volumes.animals == 100 && volumes.blockAmbience == 100)
             return 1F;
         var category = of(sound);
         return category == null ? 1F : category.percent(volumes) / 100F;

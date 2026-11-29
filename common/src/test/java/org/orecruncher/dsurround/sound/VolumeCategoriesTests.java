@@ -104,6 +104,44 @@ public class VolumeCategoriesTests {
     }
 
     @Test
+    void everyBlockSoundIsInACategory() {
+        // What blocks.json plays, through the factory each names (or the sound itself), and the waterfalls: Block
+        // Ambience, but for the frogs, which are animals
+        var sounds = object("/assets/dsurround/sounds.json");
+        var factories = new HashMap<String, String>();
+        for (var factory : parse("/assets/dsurround/dsconfigs/sound_factories.json").getAsJsonArray()) {
+            var entry = factory.getAsJsonObject();
+            if (entry.has("location"))
+                factories.put(entry.get("location").getAsString(), entry.get("soundEvent").getAsString());
+        }
+        var played = new TreeSet<String>();
+        for (var rule : parse("/assets/dsurround/dsconfigs/blocks.json").getAsJsonArray()) {
+            var acoustics = rule.getAsJsonObject().get("acoustics");
+            if (acoustics == null)
+                continue;
+            for (var acoustic : (JsonArray) acoustics) {
+                var name = acoustic.getAsJsonObject().get("factory").getAsString();
+                var id = name.contains(":") ? name : "dsurround:" + name;
+                played.add(factories.getOrDefault(id, id));
+            }
+        }
+        for (int i = 1; i <= 5; i++)
+            played.add("dsurround:waterfall." + i);
+        var missing = new TreeSet<String>();
+        for (var sound : played) {
+            assertTrue(sound.startsWith("dsurround:"), sound);
+            var category = categoryOf(sounds, sound.substring("dsurround:".length()));
+            if (category == null)
+                missing.add(sound);
+            else if (sound.contains("lilypad"))
+                assertEquals("animals", category, sound);
+            else
+                assertEquals("block_ambience", category, sound);
+        }
+        assertTrue(missing.isEmpty(), "block sounds with no ds_volume_category: " + missing);
+    }
+
+    @Test
     void thePlayersOwnSoundsPlayOnThePlayersSlider() {
         var sounds = object("/assets/dsurround/sounds.json");
         var categories = new HashMap<String, String>();

@@ -77,8 +77,6 @@
   "dsurround.config.soundSystem.enableSoundPruning.tooltip": "Włącza/wyłącza anulowanie dźwięków, których gracz nie usłyszy. Nie stosuje się do globalnych, stłumionych, lub dźwięków POGODY.",
   "dsurround.config.soundOptions": "Opcje dźwięku",
   "dsurround.config.soundOptions.tooltip": "Opcje definiowania sposobu generowania efektów dźwiękowych Dynamic Surroundings",
-  "dsurround.config.soundOptions.ambientVolumeScaling": "Współczynnik skalowania dźwięków otoczenia",
-  "dsurround.config.soundOptions.ambientVolumeScaling.tooltip": "Dźwięki otoczenia odtwarzane przez moda będą skalowane przez ten współczynnik. Skala jednostek to 1/100, więc wartość 100 będzie mnożyć przez 1. Kalkulacje dźwięku mają kilka różnych czynników i ta opcja jest jednym z nich. Niezależnie od tych czynników, ostateczna głośność będzie ograniczona do zakresu 0.0 - 1.0.",
   "dsurround.config.soundOptions.replaceThunderSounds": "Zamień domyślne dźwięki burzy",
   "dsurround.config.soundOptions.replaceThunderSounds.tooltip": "Włącza zamianę dźwięków burzy na wersję z Dynamic Surroundings",
   "dsurround.config.musicManagerOptions.playBiomeMusicWhileCreative": "Graj muzykę biomów w trybie kreatywnym",

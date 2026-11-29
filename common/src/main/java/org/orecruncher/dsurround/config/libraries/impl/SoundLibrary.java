@@ -275,9 +275,6 @@ public final class SoundLibrary implements ISoundLibrary {
             scale = entry.volumeScale / 100F;
         }
 
-        // For ambient sounds from the mod, it is further scaled by user configuration.
-        if (category == SoundSource.AMBIENT && sound.getNamespace().equals(Library.MOD_ID))
-            scale *= this.config.soundOptions.ambientVolumeScaling / 100F;
 
         // All done!
         return scale;

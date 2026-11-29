@@ -73,7 +73,9 @@
       "entityEffects.enableBreathEffect": false,
       "entityEffects.enableAnimalBreath": false,
 
-      "soundOptions.ambientVolumeScaling": 100,
+      "soundOptions.categoryVolumes.biomes": 100,
+      "soundOptions.categoryVolumes.animals": 100,
+      "soundOptions.categoryVolumes.blockAmbience": 100,
       "soundOptions.remapSounds": true,
       "footstepAccents.enableAccents": true,
       "footstepAccents.enableArmorAccents": true,
@@ -228,7 +230,9 @@
       "entityEffects.enableBreathEffect": true,
       "entityEffects.enableAnimalBreath": true,
 
-      "soundOptions.ambientVolumeScaling": 100,
+      "soundOptions.categoryVolumes.biomes": 100,
+      "soundOptions.categoryVolumes.animals": 100,
+      "soundOptions.categoryVolumes.blockAmbience": 100,
       "soundOptions.remapSounds": true,
       "footstepAccents.enableAccents": true,
       "footstepAccents.enableArmorAccents": true,

@@ -465,7 +465,9 @@ is known of 26.4.
 - Category volumes (`soundOptions.categoryVolumes`, `sound/VolumeCategory`): groups of sounds the game's sliders don't
   set apart, each a 0-400% volume multiplying the sliders a sound already has, applied in
   `SoundVolumeEvaluator.scaleGain` (which runs as a sound starts, every tick for a ticking one, and as a slider moves).
-  Footsteps, Biomes and Animals (the enum's order is the sliders'). A sound's category is its `sounds.json` tag
+  Footsteps, Biomes, Animals and Block Ambience (the enum's order is the sliders'; a sounds.json names Block Ambience
+  `block_ambience`, its property is `blockAmbience`). They replaced `soundOptions.ambientVolumeScaling` (5.3.0, carried over
+  into the three ambient ones by `@MovedFrom`); every sound `blocks.json` plays, and the waterfalls, has a category too. A sound's category is its `sounds.json` tag
   (`sound/VolumeCategories`); every sound `biomes.json` plays has one (a test checks), the player's own aside, which
   play on the Players slider (their factories). At 0, `BiomeSoundHandler` doesn't play a category's loops and calls at all
   (`VolumeCategories.isSilenced`), as footstep accents aren't worked out. Footsteps also gather untagged steps (`sound/FootstepSounds`): every block's step sound (gathered in `SoundLibrary.reload`),
