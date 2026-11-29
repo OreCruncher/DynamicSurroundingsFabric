@@ -1,7 +1,6 @@
 {
 	"music.wintersong": {
 		"ds_title": "Wintersong",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Wintersong",
@@ -20,7 +19,6 @@
 	},
 	"music.vopna": {
 		"ds_title": "Vopna",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Vopna",
@@ -39,7 +37,6 @@
 	},
 	"music.wonderful_fairytail": {
 		"ds_title": "Wonderful Fairytail",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Wonderful Fairytail",
@@ -58,7 +55,6 @@
 	},
 	"music.enchanted": {
 		"ds_title": "Enchanted",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Enchanted",
@@ -77,7 +73,6 @@
 	},
 	"music.gjallar": {
 		"ds_title": "Gjallar",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Gjallar",
@@ -96,7 +91,6 @@
 	},
 	"music.annas_theme": {
 		"ds_title": "Anna's Theme",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Anna's Theme",
@@ -115,7 +109,6 @@
 	},
 	"music.moonlight_sonata": {
 		"ds_title": "Moonlight Sonata",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Moonlight Sonata (Piano Sonata No. 14, Op. 27 No. 2: I. Adagio sostenuto)",
@@ -133,7 +126,6 @@
 	},
 	"music.canon_in_dmajor": {
 		"ds_title": "Canon in D Major",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Canon in D Major",
@@ -151,7 +143,6 @@
 	},
 	"music.the_britons": {
 		"ds_title": "The Britons",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "The Britons",

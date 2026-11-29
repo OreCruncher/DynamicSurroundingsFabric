@@ -100,7 +100,8 @@ public final class SoundLibrary implements ISoundLibrary {
     private final Set<Identifier> culledSounds = new ObjectOpenHashSet<>();
     private final Map<Identifier, SoundMapping> soundMappings = new Object2ObjectOpenHashMap<>();
     // Metadata for sounds that have none configured, built on first request instead of on every request
-    private final Map<Identifier, SoundMetadata> defaultMetadata = new Object2ObjectOpenHashMap<>();
+    // The category each sound is played in by the factory configured for it, the first such (see getSoundCategory)
+    private final Map<Identifier, SoundSource> factoryCategories = new Object2ObjectOpenHashMap<>();
     private List<IndividualSoundConfigEntry> soundConfiguration = new ArrayList<>();
     private int version;
 
@@ -133,7 +134,7 @@ public final class SoundLibrary implements ISoundLibrary {
         this.soundMetadata.clear();
         this.soundFactories.clear();
         this.soundMappings.clear();
-        this.defaultMetadata.clear();
+        this.factoryCategories.clear();
         this.missingSounds.reset();
         this.loadSoundConfiguration();
 
@@ -201,7 +202,40 @@ public final class SoundLibrary implements ISoundLibrary {
     @Override
     public SoundMetadata getSoundMetadata(final Identifier sound) {
         var result = this.soundMetadata.get(Objects.requireNonNull(sound));
-        return result.isDefault() ? this.defaultMetadata.computeIfAbsent(sound, SoundMetadata::new) : result;
+        return result;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The category of the first factory configured to play it (sound_factories.json), or else a guess from its ID.
+     * Remapped steps take the category of the step they replace, so a footstep's guess is the player's.
+     */
+    @Override
+    public SoundSource getSoundCategory(final Identifier sound) {
+        var category = this.factoryCategories.get(sound);
+        return category != null ? category : estimateCategory(sound);
+    }
+
+    /**
+     * A sound's likely category from its ID, for a sound no factory is configured for
+     */
+    static SoundSource estimateCategory(Identifier sound) {
+        var path = sound.getPath();
+        if (path.startsWith("music"))
+            return SoundSource.MUSIC;
+        if (path.startsWith("footsteps."))
+            return SoundSource.PLAYERS;
+        if (path.startsWith("block"))
+            return SoundSource.BLOCKS;
+        if (path.startsWith("entity") && path.endsWith("step"))
+            return SoundSource.NEUTRAL;
+        if (path.startsWith("entity"))
+            return SoundSource.HOSTILE;
+        if (path.startsWith("weather"))
+            return SoundSource.WEATHER;
+        // Including "ambient" sounds
+        return SoundSource.AMBIENT;
     }
 
     @Override
@@ -312,7 +346,9 @@ public final class SoundLibrary implements ISoundLibrary {
                 // Need to force a sound to be selected so we can get the volume
                 soundInstance.getOrResolve(GameUtils.getSoundManager());
                 var volumeScale = soundInstance.getVolume();
-                return Optional.of(soundFactory.get().createAtLocation(soundInstance.getX(), soundInstance.getY(), soundInstance.getZ(), volumeScale));
+                // In the category of the sound it replaces: a player's step stays on the Players slider, a zombie's on
+                // Hostile, as the game's own steps are
+                return Optional.of(soundFactory.get().createAtLocation(soundInstance.getX(), soundInstance.getY(), soundInstance.getZ(), volumeScale, soundInstance.getSource()));
             }
         }
 
@@ -351,7 +387,7 @@ public final class SoundLibrary implements ISoundLibrary {
                 this.myRegistry.put(loc, SoundEvent.createVariableRangeEvent(loc));
             }
             if (!value.isDefault()) {
-                final SoundMetadata data = new SoundMetadata(loc, value);
+                final SoundMetadata data = new SoundMetadata(value);
                 this.soundMetadata.put(loc, data);
                 value.volumeCategory()
                         .filter(name -> data.getVolumeCategory() == null)
@@ -375,7 +411,10 @@ public final class SoundLibrary implements ISoundLibrary {
     }
 
     private void registerSoundFactories(DiscoveredResource<List<SoundFactory>> factories) {
-        factories.resourceContent().forEach(factory -> this.soundFactories.put(factory.getLocation(), factory));
+        factories.resourceContent().forEach(factory -> {
+            this.soundFactories.put(factory.getLocation(), factory);
+            this.factoryCategories.putIfAbsent(factory.soundEvent().location(), factory.category());
+        });
         this.logger.debug("Registered %d sound factories for namespace %s", factories.resourceContent().size(), factories.namespace());
     }
 

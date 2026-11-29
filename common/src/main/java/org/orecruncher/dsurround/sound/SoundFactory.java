@@ -129,12 +129,17 @@ public record SoundFactory(
      */
     @Override
     public SimpleSoundInstance createAtLocation(double posX, double posY, double posZ, float volumeScale) {
+        return this.createAtLocation(posX, posY, posZ, volumeScale, this.category);
+    }
+
+    @Override
+    public SimpleSoundInstance createAtLocation(double posX, double posY, double posZ, float volumeScale, SoundSource category) {
         // The last argument is "relative": a relative sound's position is an offset from the listener, so a global
         // sound at world coordinates would be heard as coming from far off in that direction
         final boolean relative = this.global;
         return new SimpleSoundInstance(
                 this.soundEvent.location(),
-                this.category,
+                category,
                 this.getVolume() * volumeScale,
                 this.getPitch(),
                 Randomizer.current(),

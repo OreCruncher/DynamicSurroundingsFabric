@@ -228,9 +228,8 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
     private void setPlaying(boolean play) {
         this.stopSound();
         if (play) {
-            var metadata = SOUND_LIBRARY.getSoundMetadata(this.config.soundEventId);
             // The volume is read live, so moving the slider changes a sound that is already playing
-            this.soundPlay = ConfigSoundInstance.create(this.config.soundEventId, metadata.getCategory(), () -> this.config.volumeScale / 100F);
+            this.soundPlay = ConfigSoundInstance.create(this.config.soundEventId, SOUND_LIBRARY.getSoundCategory(this.config.soundEventId), () -> this.config.volumeScale / 100F);
             AUDIO_PLAYER.play(this.soundPlay);
         }
     }
@@ -305,7 +304,7 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
         if (metadata.hasTitle())
             lines.add(metadata.getTitle().getVisualOrderText());
 
-        var soundSource = metadata.getCategory();
+        var soundSource = SOUND_LIBRARY.getSoundCategory(id);
         int volumePercent = soundSource == SoundSource.MASTER ? 100 : (int) (GameUtils.getGameSettings().getSoundSourceVolume(soundSource) * 100);
         lines.add(Component.translatable("soundCategory." + soundSource.getName())
                 .append(" (" + volumePercent + "%)")

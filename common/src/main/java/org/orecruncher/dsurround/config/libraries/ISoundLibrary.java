@@ -24,6 +24,11 @@ public interface ISoundLibrary extends ILibrary {
     SoundEvent getSound(final Identifier sound);
     Collection<SoundEvent> getRegisteredSoundEvents();
     SoundMetadata getSoundMetadata(final Identifier sound);
+
+    /**
+     * The category a sound is played in, for the sound settings screen: its label and the category its preview plays in
+     */
+    SoundSource getSoundCategory(final Identifier sound);
     Optional<ISoundFactory> getSoundFactory(Identifier factoryLocation);
     ISoundFactory getSoundFactoryOrDefault(Identifier factoryLocation);
     ISoundFactory getSoundFactoryForMusic(Music music);

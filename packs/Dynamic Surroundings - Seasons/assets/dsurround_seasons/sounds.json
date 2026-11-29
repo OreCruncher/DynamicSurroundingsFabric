@@ -1,7 +1,6 @@
 {
 	"music.season.spring.early": {
 		"ds_title": "The Four Seasons - Early Spring",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 1 in E major, Op. 8, RV 269, \"Spring\" (La primavera), Allegro (in E major)",
@@ -20,7 +19,6 @@
 	},
 	"music.season.spring.mid": {
 		"ds_title": "The Four Seasons - Mid Spring",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 1 in E major, Op. 8, RV 269, \"Spring\" (La primavera), Largo e pianissimo sempre (in C♯ minor)",
@@ -39,7 +37,6 @@
 	},
 	"music.season.spring.late": {
 		"ds_title": "The Four Seasons - Late Spring",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 1 in E major, Op. 8, RV 269, \"Spring\" (La primavera), Allegro pastorale (in E major)",
@@ -58,7 +55,6 @@
 	},
 	"music.season.summer.early": {
 		"ds_title": "The Four Seasons - Early Summer",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 2 in G minor, Op. 8, RV 315, \"Summer\" (L'estate), Allegro non molto (in G minor)",
@@ -77,7 +73,6 @@
 	},
 	"music.season.summer.mid": {
 		"ds_title": "The Four Seasons - Mid Summer",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 2 in G minor, Op. 8, RV 315, \"Summer\" (L'estate), Adagio e piano – Presto e forte (in G minor)",
@@ -96,7 +91,6 @@
 	},
 	"music.season.summer.late": {
 		"ds_title": "The Four Seasons - Late Summer",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 2 in G minor, Op. 8, RV 315, \"Summer\" (L'estate), Presto (in G minor)",
@@ -115,7 +109,6 @@
 	},
 	"music.season.autumn.early": {
 		"ds_title": "The Four Seasons - Early Autumn",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 3 in F major, Op. 8, RV 293, \"Autumn\" (L'autunno), Allegro (in F major)",
@@ -134,7 +127,6 @@
 	},
 	"music.season.autumn.mid": {
 		"ds_title": "The Four Seasons - Mid Autumn",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 3 in F major, Op. 8, RV 293, \"Autumn\" (L'autunno), Adagio molto (in D minor)",
@@ -153,7 +145,6 @@
 	},
 	"music.season.autumn.late": {
 		"ds_title": "The Four Seasons - Late Autumn",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 3 in F major, Op. 8, RV 293, \"Autumn\" (L'autunno), Allegro (in F major)",
@@ -172,7 +163,6 @@
 	},
 	"music.season.winter.early": {
 		"ds_title": "The Four Seasons - Early Winter",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 4 in F minor, Op. 8, RV 297, \"Winter\" (L'inverno), Allegro non molto (in F minor)",
@@ -191,7 +181,6 @@
 	},
 	"music.season.winter.mid": {
 		"ds_title": "The Four Seasons - Mid Winter",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 4 in F minor, Op. 8, RV 297, \"Winter\" (L'inverno), Largo (in E♭ major)",
@@ -210,7 +199,6 @@
 	},
 	"music.season.winter.late": {
 		"ds_title": "The Four Seasons - Late Winter",
-		"ds_category": "music",
 		"ds_credits": [
 			{
 				"name": "Concerto No. 4 in F minor, Op. 8, RV 297, \"Winter\" (L'inverno), Allegro (in F minor)",

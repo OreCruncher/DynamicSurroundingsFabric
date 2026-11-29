@@ -412,6 +412,7 @@
   {
     "location": "dsurround:footstep/wetsurface",
     "soundEvent": "dsurround:footsteps.water_through",
+    "category": "PLAYER",
     "volume": 0.3,
     "pitch": {
       "min": 0.8,
@@ -421,6 +422,7 @@
   {
     "location": "dsurround:footstep/mud",
     "soundEvent": "dsurround:footsteps.mud",
+    "category": "PLAYER",
     "volume": 0.25,
     "pitch": {
       "min": 0.8,
@@ -472,6 +474,7 @@
   {
     "location": "dsurround:player_jump",
     "soundEvent": "dsurround:player.jump",
+    "category": "PLAYER",
     "pitch": {
       "min": 1.0,
       "max": 1.2

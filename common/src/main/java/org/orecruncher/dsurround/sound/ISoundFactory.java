@@ -8,6 +8,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.sounds.Music;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -135,6 +136,12 @@ public interface ISoundFactory {
      * factory settings.
      */
     SimpleSoundInstance createAtLocation(double posX, double posY, double posZ, float volumeScale);
+
+    /**
+     * As {@link #createAtLocation(double, double, double, float)}, but played in the given category rather than the
+     * factory's: a sound standing in for another (a remapped step) keeps the category of the one it replaces
+     */
+    SimpleSoundInstance createAtLocation(double posX, double posY, double posZ, float volumeScale, SoundSource category);
 
     /**
      * Creates a Music instance to be used with Minecraft's music manager

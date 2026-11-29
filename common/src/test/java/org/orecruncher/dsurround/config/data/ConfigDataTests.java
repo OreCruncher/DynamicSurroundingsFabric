@@ -12,7 +12,6 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagEntry;
 import net.minecraft.tags.TagFile;
 import org.junit.jupiter.api.BeforeAll;
@@ -161,23 +160,30 @@ public class ConfigDataTests {
     // ---- Sound metadata --------------------------------------------------------------------------------------
 
     @Test
-    void categoryIgnoresCase() {
-        var result = parse(SoundMetadataConfig.CODEC, "{\"ds_category\": \"Block\"}").getOrThrow();
-
-        assertEquals(SoundSource.BLOCKS, result.category().orElseThrow());
-    }
-
-    @Test
-    void unknownCategoryKeepsTheRestOfTheEntry() {
-        // Regression: an unknown category failed the entry, losing its title and credits
+    void anOldEntryWithDsCategoryStillLoads() {
+        // ds_category is no longer read: an older pack's file keeps its title and credits, whatever the category says
         var result = parse(SoundMetadataConfig.CODEC, """
                 {"ds_title": "dsurround.title", "ds_category": "blokcs",
                  "ds_credits": [{"name": "Rain", "author": "Someone", "license": "CC0"}]}
                 """).getOrThrow();
 
-        assertEquals(SoundSource.AMBIENT, result.category().orElseThrow());
         assertEquals("dsurround.title", result.title().orElseThrow());
         assertEquals(1, result.credits().size());
+        assertFalse(result.isDefault());
+    }
+
+    @Test
+    void anEntryWithOnlyDsCategoryIsDefault() {
+        var result = parse(SoundMetadataConfig.CODEC, "{\"ds_category\": \"Block\"}").getOrThrow();
+
+        assertTrue(result.isDefault());
+    }
+
+    @Test
+    void theVolumeCategoryIsRead() {
+        var result = parse(SoundMetadataConfig.CODEC, "{\"ds_volume_category\": \"biomes\"}").getOrThrow();
+
+        assertEquals("biomes", result.volumeCategory().orElseThrow());
         assertFalse(result.isDefault());
     }
 

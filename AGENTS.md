@@ -472,8 +472,10 @@ is known of 26.4.
   `entity.*.step`, sounds a `sounds.json` gives `"ds_volume_category": "footsteps"`, and the accents
   `StepAccentGenerator` marks (armor accents play equip sounds). Each has a slider on the game's Music & Sounds page
   (`MixinSoundOptionsScreen`). No `SoundSource` constant: the class tweaker's `extend-enum` works on Fabric only, as
-  NeoForge's `SoundSource` isn't an `IExtensibleEnum`. `ds_category` in `sounds.json` doesn't decide how a sound plays
-  (its factory's `category` does): only the sound settings screen's label and preview read it.
+  NeoForge's `SoundSource` isn't an `IExtensibleEnum`. A sound's category is its factory's (`sound_factories.json`); the
+  settings screen asks `ISoundLibrary.getSoundCategory` (the first configured factory, else a guess from the ID).
+  `ds_category` in `sounds.json` is no longer read (removed 2026-11-28). A remapped sound (`sound_mappings.json`) plays in
+  the category of the sound it replaces, not its factory's.
 - Record ducking (`sound/RecordDucking`, `processing/RecordDuckingHandler`, `soundOptions.recordDucking`): while a jukebox
   record plays nearby, Biomes, Animals and the mod's weather sounds (its own, and the game's rain while its storm
   sounds play it) drop to the setting, music to its square; whole within 8 blocks, none at 64, times the game's Records
