@@ -60,7 +60,8 @@ dependencies {
 
     // Simple Voice Chat: its plugin API to compile the common classes against; the mod itself in the dev client only
     compileOnly "de.maxhenkel.voicechat:voicechat-api:$rootProject.voicechat_api_version"
-    if (!rootProject.hasProperty('pack'))
+    // Only when asked for (-PvoiceChat or dev.properties: voiceChatOf in the root build.gradle)
+    if (!rootProject.hasProperty('pack') && project.ext.voiceChat)
         localRuntime "maven.modrinth:simple-voice-chat:${rootProject.voicechat_neoforge_version}"
 
     api("me.shedaniel.cloth:cloth-config-neoforge:${rootProject.clothapi_version}") {

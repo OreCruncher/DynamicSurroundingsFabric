@@ -300,6 +300,7 @@ configure(subprojects.findAll { it.name != 'processor' }) {
         // Before the platform's own script, which picks its dev mods by it, and before the other runs are made from
         // the client run, so they tell the game what to expect too (not a modpack run's: the pack has its own)
         project.ext.seasonsMod = this.seasonsModOf(project)
+        project.ext.voiceChat = this.voiceChatOf(project)
         if (!project.rootProject.hasProperty('pack'))
             project.loom.runs.client.vmArg "-Ddsurround.seasonsMod=${project.ext.seasonsMod}"
         this.potatoRuns(project)
@@ -357,6 +358,27 @@ String seasonsModOf(Project p) {
     if (!(chosen in choices))
         throw new GradleException("seasons ($from) is '$chosen': it can be ${choices.join(', ')}")
     return chosen
+}
+
+// Whether a platform's development client loads Simple Voice Chat (runtime/audio/voicechat): only when asked, with
+// -PvoiceChat (or -PvoiceChat=false to override dev.properties) or a voiceChat=true line in dev.properties. Loaded, even
+// with its disabled=true, it connects and opens its own OpenAL context on joining a world, and game sounds rose in volume
+// over 10-15 s after each join (2026-11-29; AGENTS.md, Simple Voice Chat). A modpack run (-Ppack) never loads ours.
+boolean voiceChatOf(Project p) {
+    def chosen = p.rootProject.findProperty('voiceChat')
+    if (chosen == null) {
+        def devFile = p.rootProject.file('dev.properties')
+        if (devFile.isFile()) {
+            def props = new Properties()
+            devFile.withInputStream { props.load(it) }
+            chosen = props.getProperty('voiceChat')
+        }
+    }
+    if (chosen == null)
+        return false
+    // A bare -PvoiceChat is an empty string
+    def text = chosen.toString().trim()
+    return text.isEmpty() || text.equalsIgnoreCase('true')
 }
 
 // Dev clients that stand in for a low-end PC, to see what the mod's effects cost there (each also has an IDE run config):

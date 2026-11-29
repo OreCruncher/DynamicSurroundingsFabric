@@ -491,6 +491,11 @@ is known of 26.4.
   (made in its `CreateOpenALContextEvent`). `VoiceSounds` keeps the channels (tested with a fake `Backend`);
   `OpenALBackend` does the OpenAL side. `VoiceChatPlugin` is the only class using its API (compile-only; loaded by the
   `voicechat` entrypoint / NeoForge annotation), so nothing else may reference it.
+  The dev clients load it only when asked: `-PvoiceChat` on a run, or `voiceChat=true` in `dev.properties` (the IDE's runs
+  after a Gradle reload; `voiceChatOf` in `build.gradle`). Its `disabled=true` still
+  connects and opens its OpenAL context on joining a world: with it in, the waterfalls' volume rose over 10-15 s after
+  joining though the game's gain was flat (traced, 2026-11-29); without it, no rise. Voice chat's own doing: Enhanced
+  Sounds off (so none of our hook runs) still rose.
 - Our particles (`effects/particles`) stay the game's own particles, not a system like the weather's drops: the
   package's `package-info.java` says why, and what to measure before converting one (waterfall mist the likely one).
   A particle's `tick` isn't always on the client thread: Particle Core ticks particles on several threads at once, and
