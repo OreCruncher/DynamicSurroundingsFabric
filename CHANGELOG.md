@@ -80,6 +80,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
   * The music toast showed for only a moment, and long credits overflowed its background
 * **Commands and diagnostics**
   * `/dsprofile` recordings redact more: NeoForge's game and mod folders, home folders written another way, and events not known to be private (other mods', the game's chunk events, JVM flags)
+  * The update check never told 26.3 players of a new release: it couldn't read "26.3" as a Minecraft version
 * **Errors**
   * Fixed an error from a mod's item that can be worn but has no equip sound
   * Tags could be read half-rebuilt by another thread (Async Particles' weather) during a reload

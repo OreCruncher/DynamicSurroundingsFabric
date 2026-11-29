@@ -13,13 +13,14 @@ import java.util.Optional;
 
 /**
  * The mod's published version information (versions.json): for each Minecraft version, the releases with their
- * release notes links, and the recommended release.
+ * release notes links, and the recommended release. The Minecraft versions are read as Minecraft writes them, so
+ * "26.3" is 26.3.0: read strictly, every 26.x entry was dropped, and 26.3 players were never told of an update.
  */
 public record VersionInformation(Map<SemanticVersion, Map<SemanticVersion, String>> releases, Map<SemanticVersion, SemanticVersion> recommended) {
 
     private static final Codec<Map<SemanticVersion, String>> CODEC_RELEASES = Codec.unboundedMap(SemanticVersion.CODEC, Codec.STRING).stable();
-    private static final Codec<Map<SemanticVersion, Map<SemanticVersion, String>>> MAJOR_VERSION_RELEASES = Codec.unboundedMap(SemanticVersion.CODEC, CODEC_RELEASES).stable();
-    private static final Codec<Map<SemanticVersion, SemanticVersion>> RECOMMENDATION = Codec.unboundedMap(SemanticVersion.CODEC, SemanticVersion.CODEC).stable();
+    private static final Codec<Map<SemanticVersion, Map<SemanticVersion, String>>> MAJOR_VERSION_RELEASES = Codec.unboundedMap(SemanticVersion.MINECRAFT_CODEC, CODEC_RELEASES).stable();
+    private static final Codec<Map<SemanticVersion, SemanticVersion>> RECOMMENDATION = Codec.unboundedMap(SemanticVersion.MINECRAFT_CODEC, SemanticVersion.CODEC).stable();
 
     public static final Codec<VersionInformation> CODEC = RecordCodecBuilder.create((instance) ->
             instance.group(

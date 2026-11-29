@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.lib.version;
 
+import com.google.gson.JsonParser;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.orecruncher.dsurround.lang.LanguageFiles;
 import org.orecruncher.dsurround.lib.codec.CodecExtensions;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,6 +71,35 @@ public class VersionInformationTests {
     }
 
     // ---- Recommendation --------------------------------------------------------------------------------------
+
+    @Test
+    void minecraftVersionWithoutPatchIsRead() throws ParseException {
+        // Regression: "26.3" isn't a strict semantic version, so its entries were dropped and 26.3 players never
+        // heard of an update
+        var json = """
+                { "releases": { "26.3": { "5.2.0": "%s" } }, "recommend": { "26.3": "5.2.0" } }
+                """.formatted(NOTES);
+        var info = CodecExtensions.deserialize("test", json, VersionInformation.CODEC).orElseThrow();
+        var recommendation = info.getRecommendation(SemanticVersion.parseMinecraft("26.3")).orElseThrow();
+        assertEquals(v("5.2.0"), recommendation.version());
+        assertEquals(NOTES, recommendation.releaseNotesUrl());
+    }
+
+    @Test
+    void publishedVersionsAllRead() throws Exception {
+        // Every Minecraft version the repository's versions.json recommends a release for gets that recommendation
+        var file = Path.of("..", "versions.json");
+        assertTrue(Files.exists(file), "versions.json not found from " + Path.of("").toAbsolutePath());
+        var text = Files.readString(file);
+        var info = CodecExtensions.deserialize("versions.json", text, VersionInformation.CODEC).orElseThrow();
+        var recommend = JsonParser.parseString(text).getAsJsonObject().getAsJsonObject("recommend");
+        assertFalse(recommend.isEmpty());
+        for (var entry : recommend.entrySet()) {
+            var recommendation = info.getRecommendation(SemanticVersion.parseMinecraft(entry.getKey()));
+            assertTrue(recommendation.isPresent(), "no recommendation read for " + entry.getKey());
+            assertEquals(v(entry.getValue().getAsString()), recommendation.get().version(), entry.getKey());
+        }
+    }
 
     @Test
     void recommendationWithReleaseNotes() {

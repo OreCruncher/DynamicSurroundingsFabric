@@ -41,6 +41,22 @@ public final class SemanticVersion implements Comparable<SemanticVersion> {
                     SemanticVersion::manifest,
                     SemanticVersion::toString).stable();
 
+    /**
+     * A Minecraft version, which may leave out a zero patch number ("26.3"): see {@link #parseMinecraft}
+     */
+    public static final Codec<SemanticVersion> MINECRAFT_CODEC = Codec.STRING
+            .comapFlatMap(
+                    SemanticVersion::manifestMinecraft,
+                    SemanticVersion::toString).stable();
+
+    private static DataResult<SemanticVersion> manifestMinecraft(String versionData) {
+        try {
+            return DataResult.success(SemanticVersion.parseMinecraft(versionData));
+        } catch (Throwable t) {
+            return DataResult.error(t::getMessage);
+        }
+    }
+
     private static DataResult<SemanticVersion> manifest(String versionData) {
         try {
             return DataResult.success(SemanticVersion.parse(versionData));
