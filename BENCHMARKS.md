@@ -43,6 +43,8 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-11-19: Fabric chain (5.3.0)](#results-2026-11-19-fabric-chain-530)
 - [Results, 2026-11-21: cinematic aurora (`aurora-cinematic.json`)](#results-2026-11-21-cinematic-aurora-aurora-cinematicjson)
 - [Results, 2026-11-21: rain and snow made on the GPU (`gpu-drops.json`)](#results-2026-11-21-rain-and-snow-made-on-the-gpu-gpu-dropsjson)
+- [Results, 2026-11-24: Serene Seasons through its API (`sound-rain.json`, `precipitation.json`)](#results-2026-11-24-serene-seasons-through-its-api-sound-rainjson-precipitationjson)
+- [Results, 2026-11-28: NeoForge chain (5.3.0)](#results-2026-11-28-neoforge-chain-530)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -1469,6 +1471,160 @@ falls three times. Figures are the recordings' block queries (`jfr-summary.py`),
   Frame rates were higher in every new run for the same reason.
 - The new build's first precipitation runs (rain Low, Medium) overlapped an analysis of the sound runs for about two
   minutes; the figures above agree with the reversed second half, which ran alone.
+
+## Results, 2026-11-28: NeoForge chain (5.3.0)
+
+5.3.0 on NeoForge 26.3.0.101, OpenGL, the machine above (Minecraft 26.3), commit `079e8bfa` on
+`OreCruncher/26.3-5.3.0` (only `scripts/bench-chain.py`, which ran it, not yet committed). 1920x1080, Fancy, render
+distance 16, vsync off, limit 260. Two repeats each, A B C then C B A. The first chain run by `bench-chain.py`: 25
+scenarios unattended, 4.2 hours, every one finished, no failed commands, every screenshot where its scene means it to
+be. Left out: `sound.json` and `sound-rain.json` (a sound device), `rain-surfaces.json` and `record-ducking.json`
+(for listening), `steam.json` (for looking), `compat.json`, `item-dump.json` and `gc.json`. Results in
+`neoforge/run-bench/bench-results/<scenario>-20261128-<time>` and `-20261129-<time>`.
+
+The first half hour read high: `apparitions` (its off run 0.14 ms over Fabric's), every label of `aurora` and the
+realistic run of `aurora-cinematic`. From `boats` on the chain agrees with earlier runs. Those three were run again
+alone the next morning, and their rows below are from those runs (`apparitions-20261129-040837`,
+`aurora-20261129-035219`, `aurora-cinematic-20261129-041428`).
+
+Frame GPU ms is the mean of the two repeats, lowest and highest in brackets; the last two columns set it against the
+Fabric chain of 2026-11-19 (the same scenes, by label).
+
+| Scenario | Scene | Run | fps | Frame GPU ms | Frame CPU ms | Fabric (11-19) GPU ms | Difference |
+|---|---|---|---:|---|---:|---|---|
+| `apparitions` | apparitions | apparitions-1 | 1240 | 0.511 (0.509-0.513) | 0.470 | 0.452 | +0.059 |
+| `apparitions` | apparitions | apparitions-off | 1362 | 0.462 (0.461-0.463) | 0.419 | 0.435 | +0.027 |
+| `apparitions` | apparitions-many | apparitions-3 | 878 | 0.881 (0.881-0.882) | 0.470 | 0.870 | +0.011 |
+| `aurora` | aurora | realistic-fancy | 1682 | 0.366 (0.358-0.375) | 0.167 | 0.363 | +0.003 |
+| `aurora` | aurora | realistic-fast | 1996 | 0.266 (0.265-0.267) | 0.180 | 0.277 | -0.011 |
+| `aurora` | aurora | classic-default | 1812 | 0.269 (0.251-0.288) | 0.360 | 0.279 | -0.010 |
+| `aurora` | aurora | classic-bands1 | 1874 | 0.252 (0.245-0.258) | 0.321 | 0.273 | -0.021 |
+| `aurora` | aurora | aurora-off | 2157 | 0.214 (0.211-0.218) | 0.168 | 0.242 | -0.028 |
+| `aurora-cinematic` | aurora | realistic-fancy | 1223 | 0.502 (0.382-0.621) | 0.190 | - |  |
+| `aurora-cinematic` | aurora | cinematic-fancy | 152 | 6.092 (5.754-6.431) | 0.305 | - |  |
+| `aurora-cinematic` | aurora | cinematic-fast | 484 | 1.793 (1.754-1.833) | 0.225 | - |  |
+| `aurora-cinematic` | aurora | aurora-off | 1012 | 0.306 (0.282-0.331) | 0.186 | - |  |
+| `aurora-cinematic` | overhead | cinematic-overhead | 138 | 6.607 (6.576-6.639) | 0.336 | - |  |
+| `boats` | boats | wake | 687 | 1.012 (1.001-1.024) | 0.741 | 0.925 | +0.087 |
+| `boats` | boats | wake-nofoam | 712 | 0.972 (0.968-0.976) | 0.730 | 0.923 | +0.049 |
+| `boats` | boats | off | 748 | 0.945 (0.944-0.946) | 0.669 | 0.913 | +0.032 |
+| `burning-lights` | crowd | burning-default | 1108 | 0.552 (0.544-0.560) | 0.338 | 0.669 | -0.117 |
+| `burning-lights` | crowd | burning-nolights | 1136 | 0.532 (0.531-0.534) | 0.324 | 0.624 | -0.092 |
+| `burning-lights` | crowd | burning-noflames | 1144 | 0.531 (0.528-0.534) | 0.295 | 0.611 | -0.080 |
+| `clouds` | fair | fair-dynamic | 961 | 0.686 (0.664-0.708) | 0.477 | 0.584 | +0.102 |
+| `clouds` | fair | fair-vanilla | 1030 | 0.643 (0.635-0.650) | 0.462 | 0.580 | +0.063 |
+| `clouds` | overcast | overcast-dynamic | 696 | 0.963 (0.942-0.984) | 0.661 | 0.722 | +0.241 |
+| `clouds` | overcast | overcast-vanilla | 772 | 0.859 (0.855-0.862) | 0.632 | 0.677 | +0.182 |
+| `clouds` | towers | towers-dynamic | 724 | 0.931 (0.924-0.939) | 0.651 | 0.708 | +0.223 |
+| `clouds` | towers | towers-vanilla | 774 | 0.857 (0.852-0.861) | 0.639 | 0.664 | +0.193 |
+| `crowd` | pen | crowd-default | 806 | 0.843 (0.806-0.879) | 0.889 | 0.739 | +0.104 |
+| `crowd` | pen | crowd-noprints | 863 | 0.786 (0.782-0.790) | 0.762 | 0.719 | +0.067 |
+| `crowd` | pen | crowd-nobreath | 826 | 0.811 (0.796-0.827) | 0.871 | 0.730 | +0.081 |
+| `dust-devils` | devils | devils-4 | 888 | 0.710 (0.692-0.728) | 0.453 | 0.630 | +0.080 |
+| `dust-devils` | devils | devils-off | 1053 | 0.597 (0.596-0.597) | 0.371 | 0.459 | +0.138 |
+| `dust-devils` | many | devils-12 | 754 | 0.829 (0.828-0.829) | 0.572 | 0.923 | -0.094 |
+| `dust-low` | dust | default | 634 | 1.236 (1.227-1.246) | 0.455 | 1.163 | +0.073 |
+| `dust-low` | dust | low | 904 | 0.811 (0.795-0.828) | 0.393 | 0.759 | +0.052 |
+| `fireflies` | field | fireflies-default | 684 | 1.110 (1.087-1.133) | 0.466 | 1.079 | +0.031 |
+| `fireflies` | field | fireflies-nolights | 796 | 0.905 (0.903-0.906) | 0.436 | 0.889 | +0.016 |
+| `fireflies` | field | fireflies-noglow | 692 | 1.091 (1.090-1.091) | 0.459 | 1.080 | +0.011 |
+| `fireflies` | field | fireflies-off | 809 | 0.901 (0.901-0.902) | 0.418 | 0.891 | +0.010 |
+| `firefly-bushes` | bushes | bushes-mod | 727 | 0.990 (0.979-1.000) | 0.518 | 0.962 | +0.028 |
+| `firefly-bushes` | bushes | bushes-nolights | 846 | 0.812 (0.809-0.816) | 0.479 | 0.741 | +0.071 |
+| `firefly-bushes` | bushes | bushes-vanilla | 726 | 0.946 (0.938-0.954) | 0.474 | 0.742 | +0.204 |
+| `firespouts` | firespouts | firespouts-2 | 834 | 0.722 (0.707-0.736) | 0.508 | 0.498 | +0.224 |
+| `firespouts` | firespouts | firespouts-off | 1032 | 0.586 (0.578-0.594) | 0.382 | 0.401 | +0.185 |
+| `firespouts` | firespouts-plains | firespouts-6 | 628 | 1.010 (1.001-1.020) | 0.659 | 0.721 | +0.289 |
+| `frost` | frost | frost-100 | 1033 | 0.659 (0.649-0.669) | 0.422 | 0.634 | +0.025 |
+| `frost` | frost | frost-off | 1118 | 0.587 (0.581-0.592) | 0.372 | 0.519 | +0.068 |
+| `gpu-drops` | rain | rain-medium-cpu | 956 | 0.623 (0.621-0.625) | 0.524 | - |  |
+| `gpu-drops` | rain | rain-medium-gpu | 986 | 0.617 (0.613-0.620) | 0.412 | - |  |
+| `gpu-drops` | rain | rain-high-cpu | 753 | 0.716 (0.713-0.718) | 1.055 | - |  |
+| `gpu-drops` | rain | rain-high-gpu | 900 | 0.702 (0.659-0.744) | 0.460 | - |  |
+| `gpu-drops` | snow | snow-high-cpu | 612 | 1.113 (1.105-1.120) | 0.944 | - |  |
+| `gpu-drops` | snow | snow-high-gpu | 724 | 0.959 (0.955-0.963) | 0.609 | - |  |
+| `gpu-drops-wide` | rain | rain-32-cpu | 406 | 0.857 (0.843-0.871) | 2.104 | - |  |
+| `gpu-drops-wide` | rain | rain-32-gpu | 812 | 0.785 (0.741-0.829) | 0.485 | - |  |
+| `gpu-drops-wide` | snow | snow-32-cpu | 388 | 1.282 (1.276-1.288) | 2.006 | - |  |
+| `gpu-drops-wide` | snow | snow-32-gpu | 606 | 1.139 (1.112-1.167) | 0.686 | - |  |
+| `gpu-dust` | dust | dust-14-cpu | 632 | 1.226 (1.086-1.365) | 0.458 | - |  |
+| `gpu-dust` | dust | dust-14-gpu | 618 | 1.247 (1.205-1.288) | 0.448 | - |  |
+| `gpu-dust` | dust | dust-20-cpu | 638 | 1.220 (1.118-1.323) | 0.455 | - |  |
+| `gpu-dust` | dust | dust-20-gpu | 591 | 1.364 (1.224-1.504) | 0.452 | - |  |
+| `lightning` | thunderstorm | lightning-on | 654 | 1.044 (1.017-1.071) | 0.730 | 0.757 | +0.287 |
+| `lightning` | thunderstorm | lightning-off | 666 | 1.027 (1.012-1.042) | 0.702 | 0.752 | +0.275 |
+| `lightning` | thunderstorm | noclouds-lightning-on | 736 | 0.928 (0.906-0.950) | 0.678 | 0.716 | +0.212 |
+| `lightning` | thunderstorm | noclouds-lightning-off | 750 | 0.911 (0.897-0.926) | 0.649 | 0.710 | +0.201 |
+| `performance-rest` | waterfall | waterfall-default | 940 | 0.690 (0.651-0.728) | 0.412 | 0.607 | +0.083 |
+| `performance-rest` | waterfall | waterfall-range32 | 968 | 0.675 (0.660-0.690) | 0.407 | 0.608 | +0.067 |
+| `performance-rest` | waterfall | waterfall-range64 | 946 | 0.690 (0.689-0.692) | 0.404 | 0.611 | +0.079 |
+| `performance-rest` | waterfall | waterfall-nolights | 958 | 0.681 (0.669-0.694) | 0.410 | 0.593 | +0.088 |
+| `performance-rest` | waterfall | waterfall-nomist | 1080 | 0.583 (0.580-0.587) | 0.328 | 0.463 | +0.120 |
+| `performance-rest` | crowd | crowd-range16 | 1168 | 0.516 (0.508-0.524) | 0.327 | 0.605 | -0.089 |
+| `performance-rest` | crowd | crowd-range32 | 1180 | 0.514 (0.508-0.521) | 0.327 | 0.607 | -0.093 |
+| `performance-rest` | crowd | crowd-range48 | 1175 | 0.520 (0.505-0.536) | 0.330 | 0.615 | -0.095 |
+| `performance-rest` | dust | dust-default | 641 | 1.204 (1.111-1.298) | 0.422 | 1.040 | +0.164 |
+| `performance-rest` | dust | dust-range20 | 658 | 1.206 (1.051-1.360) | 0.422 | 1.055 | +0.151 |
+| `precipitation` | rain | rain-low | 1014 | 0.598 (0.597-0.599) | 0.418 | 0.676 | -0.078 |
+| `precipitation` | rain | rain-medium | 975 | 0.631 (0.630-0.633) | 0.489 | 0.690 | -0.059 |
+| `precipitation` | rain | rain-high | 803 | 0.750 (0.706-0.794) | 0.992 | 0.720 | +0.030 |
+| `precipitation` | snow | snow-low | 812 | 0.851 (0.820-0.881) | 0.552 | 0.762 | +0.089 |
+| `precipitation` | snow | snow-medium | 788 | 0.884 (0.867-0.901) | 0.589 | 0.774 | +0.110 |
+| `precipitation` | snow | snow-high | 689 | 1.008 (0.987-1.028) | 0.873 | 0.804 | +0.204 |
+| `rainbow` | both | rainbow-both | 994 | 0.664 (0.646-0.682) | 0.447 | 0.546 | +0.118 |
+| `rainbow` | both | rainbow-blocky | 1001 | 0.657 (0.652-0.662) | 0.444 | - |  |
+| `rainbow` | both | rainbow-off | 1024 | 0.636 (0.625-0.647) | 0.416 | 0.516 | +0.120 |
+| `rainbow` | primary | rainbow-primary | 1005 | 0.653 (0.648-0.658) | 0.440 | 0.545 | +0.108 |
+| `shore` | shore-calm | calm-waves | 725 | 0.968 (0.947-0.990) | 0.663 | 0.897 | +0.071 |
+| `shore` | shore-calm | calm-off | 768 | 0.923 (0.911-0.936) | 0.627 | 0.901 | +0.022 |
+| `shore` | shore-storm | storm-waves | 446 | 1.436 (1.431-1.441) | 1.101 | 1.107 | +0.329 |
+| `shore` | shore-storm | storm-off | 514 | 1.355 (1.338-1.371) | 0.919 | 0.996 | +0.359 |
+| `snowspouts` | snowspouts | snowspouts-4 | 881 | 0.764 (0.758-0.771) | 0.429 | 0.593 | +0.171 |
+| `snowspouts` | snowspouts | snowspouts-off | 1008 | 0.658 (0.652-0.664) | 0.397 | 0.587 | +0.071 |
+| `snowspouts` | snowspouts-many | snowspouts-12 | 797 | 0.851 (0.849-0.853) | 0.430 | 0.671 | +0.180 |
+| `swamp-fog` | swamp | off | 887 | 0.792 (0.786-0.798) | 0.457 | 0.804 | -0.012 |
+| `swamp-fog` | swamp | fast | 750 | 1.002 (0.998-1.006) | 0.503 | 0.994 | +0.008 |
+| `swamp-fog` | swamp | fancy | 662 | 1.179 (1.177-1.180) | 0.504 | 1.197 | -0.018 |
+| `swamp-fog` | swamp | fabulous | 414 | 2.061 (2.051-2.071) | 0.540 | 2.168 | -0.107 |
+| `waterspouts` | spouts | spouts-2 | 802 | 0.869 (0.866-0.872) | 0.470 | 0.780 | +0.089 |
+| `waterspouts` | spouts | spouts-off | 892 | 0.772 (0.767-0.777) | 0.444 | 0.734 | +0.038 |
+| `waterspouts` | spouts-many | spouts-6 | 700 | 1.107 (1.079-1.134) | 0.487 | 0.891 | +0.216 |
+| `wisps` | wisps-marsh | wisps-2 | 823 | 0.853 (0.831-0.876) | 0.491 | 0.807 | +0.046 |
+| `wisps` | wisps-marsh | wisps-off | 844 | 0.829 (0.823-0.836) | 0.464 | 0.808 | +0.021 |
+| `wisps` | wisps-marsh-many | wisps-6 | 864 | 0.802 (0.794-0.811) | 0.462 | 0.784 | +0.018 |
+
+- The effects' own timers are what they were on NeoForge on 2026-11-18: window frost 0.084 ms GPU (0.089), firefly
+  bush lights 0.235 (0.232), dynamic clouds 0.032 / 0.134 / 0.103 fair, overcast and towers (0.037 / 0.136 / 0.101),
+  ground fog 0.203 / 0.373 / 1.239 Fast, Fancy and Fabulous (0.198 / 0.368 / 1.231).
+- Where NeoForge's frame reads well over Fabric's (the thunderstorm, the stormy shore, overcast clouds: 0.2-0.36 ms),
+  the off runs read as much over: the platform's or the scene's, not the effect's. Set an effect against its own off
+  run, as below, not against the other platform.
+- **Realistic aurora:** 0.240 ms GPU at Fancy, as on 2026-11-19 and 11-21 (0.229-0.232). In the chain it read 0.358,
+  with the same night (one quiet red arc) and the same 2.07 Mpx marched: 0.18 ns a marched pixel against 0.11-0.12.
+  The only change to its shader since 11-21 is the arc count's cap (`min(..., MAX_ARCS)`, `283d004e`); run without it
+  and with it, back to back, it was 0.242 and 0.240. Not the cap, then, nor the code: in the `aurora-cinematic` rerun
+  the first realistic repeat was 0.241 ms and the last 0.364, in one launch. The aurora's time per pixel steps between
+  the two, most likely with the GPU's clocks. Compare it by `jfr-summary.py`'s ns a marched pixel over several runs.
+- **Cinematic aurora:** 5.99 ms Fancy, 1.57 Fast, 6.48 overhead (the chain's runs 6.04 / 1.57 / 6.50), against
+  2026-11-21's 5.67 / 1.48 / 6.08: about 6% more, both runs.
+- **Rain and snow on the GPU:** the CPU's gains hold. Rain at High: the frame's CPU 1.055 ms the CPU way, 0.460 the
+  GPU way. Range 32 (`gpu-drops-wide.json`): the wait for the quads 1.33 ms to 0.005, rain 406 fps to 812, snow 388 to
+  606. The frames' GPU time reads 0.1-0.3 ms over 2026-11-21's in every label, CPU way and GPU way alike, and agrees
+  with this chain's `precipitation.json` and with Fabric's of 11-19: the spike's runs were the low ones. The dust
+  (`gpu-dust.json`) is the same either way, with the widest spreads of the chain again (1.086-1.365 ms in one label).
+- **World actors**, now that every summons is seeded (the same sizes and paths every run): Particles: Mist, where the
+  whirls' puffs are drawn, 0.069 ms for four dust devils and 0.183 for twelve; 0.057 for two waterspouts and 0.409 for
+  six (one comes close to the camera, screenshot `02-spouts-6.png`); 0.065 for four snowspouts and 0.160 for twelve.
+  Six firespouts: Flames 0.108, Mist 0.133, Point Lights 0.168. Wisps: Point Lights 0.015 for two, 0.036 for six.
+  World Actors 0.02-0.05 ms a tick throughout. These are the numbers to compare the next platform or build with.
+- **Apparitions:** one costs 0.05 ms of frame GPU and 0.05 of CPU over none, as on Fabric (0.02 / 0.03).
+- **Rainbow:** 0.041 ms GPU Realistic at full strength, both bows or the primary alone, and 0.052 Blocky. More than
+  2026-11-19's 0.026, measured before the moonbows and the softened patches; the frame still shows only 0.02-0.03 ms
+  over Rainbows off.
+- One screenshot out of place: `gpu-drops/11-rain-medium-gpu.png` has a dark, see-through quad over the left third of
+  the view, its edge slanting as the rain does: something drawn at the camera, perhaps a drop or damp spot passing
+  through it (neither the CPU's drops nor the GPU's are kept back from the camera). The other repeat of the label, and
+  every other screenshot of the scene, are clear. Not looked into.
 
 ## Rerunning
 
