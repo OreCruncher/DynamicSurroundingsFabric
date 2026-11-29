@@ -94,6 +94,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
 * **Errors**
   * Fixed an error from a mod's item that can be worn but has no equip sound: selecting it in the hotbar, or `/dsdump items`, threw an exception
   * Tags could be read half-rebuilt by another thread (Async Particles' weather, with rain sounds on surfaces) during a reload
+  * A crash on every tick when another mod handed the world a biome the game's biome registry doesn't hold (#221). The biome now plays from what it says of itself, and the log names it once
 
 > ### DynamicSurroundings-26.3-5.2.0
 

@@ -18,6 +18,12 @@ label averaged over the repeats; `--spread` adds the lowest and highest); `pytho
 
 Without `-Pscenario`, `runClientBench` is a plain client in the bench folder, for marking scenes.
 
+A scenario run that never reaches the bench is stopped, and the task fails: a loader's error screen (a mod's missing
+dependency, on NeoForge or Fabric) comes before any of our code runs, and would wait there for good. Until the game's
+log says `Bench: running`, the Gradle task watches it for the loaders' failures, and gives up after 10 minutes
+(`-PbenchStartMinutes=N` for a pack slower to load); the error goes to the task's output. From there the bench's own
+steps have time limits.
+
 ## Format
 
 ```jsonc

@@ -431,6 +431,64 @@ def potatoRuns(Project p) {
             }
         }
     }
+
+    // A scenario run whose game never gets as far as the bench would wait for good, as no one is there to close it: a
+    // loader's error screen (a mod's missing dependency: NeoForge's, Fabric's dialog) comes before any mod code runs.
+    // Until the log says the bench is running, a thread watches it for the loaders' failures and for a time limit
+    // (-PbenchStartMinutes, 10 by default: a large pack takes several to load), and stops the game, failing the task.
+    // Past that the bench's own steps have time limits.
+    if (scenario) {
+        def startMinutes = (p.rootProject.findProperty('benchStartMinutes') ?: '10') as long
+        def loaderFailures = ['Failed to start FML', 'Loading errors encountered', 'Incompatible mods found']
+        variants.each { runName, v ->
+            if (!v.bench)
+                return
+            def latestLog = p.file("${v.pack ? "run-pack/$pack" : 'run-bench'}/logs/latest.log")
+            p.tasks.matching { it.name == "run${runName.capitalize()}" }.configureEach { task ->
+                doFirst {
+                    def started = System.currentTimeMillis()
+                    def deadline = started + startMinutes * 60_000L
+                    Thread.startDaemon("bench-start-watchdog") {
+                        // The game is the java process this Gradle started since the task did
+                        def findGame = {
+                            ProcessHandle.current().descendants()
+                                    .filter { h -> h.info().command().map { it.toLowerCase().contains('java') }.orElse(false) }
+                                    .filter { h -> h.info().startInstant().map { it.toEpochMilli() >= started - 1000 }.orElse(false) }
+                                    .findFirst().orElse(null)
+                        }
+                        ProcessHandle game = null
+                        String reason = null
+                        while (true) {
+                            Thread.sleep(2000)
+                            game = game ?: findGame()
+                            if (game != null && !game.isAlive())
+                                return
+                            // A previous run's log stays until the game starts its own
+                            def text = latestLog.isFile() && latestLog.lastModified() >= started ? latestLog.getText('UTF-8') : ''
+                            if (text.contains('Bench: running'))
+                                return
+                            def failure = loaderFailures.find { text.contains(it) }
+                            if (failure) {
+                                def lines = text.readLines()
+                                def at = lines.findIndexOf { it.contains(failure) }
+                                reason = "the loader failed to start the game:\n  " + lines.subList(at, Math.min(at + 8, lines.size())).join('\n  ')
+                                break
+                            }
+                            if (System.currentTimeMillis() > deadline) {
+                                reason = "the bench hadn't started after $startMinutes minutes (-PbenchStartMinutes to allow longer)"
+                                break
+                            }
+                        }
+                        task.logger.error("Bench run $runName: $reason\nStopping the game (see $latestLog)")
+                        (game ?: findGame())?.with { g ->
+                            g.descendants().forEach { it.destroyForcibly() }
+                            g.destroyForcibly()
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // The resource packs' zips copied into each run folder's resourcepacks (run, run-bench and every run-pack/<slug>, the

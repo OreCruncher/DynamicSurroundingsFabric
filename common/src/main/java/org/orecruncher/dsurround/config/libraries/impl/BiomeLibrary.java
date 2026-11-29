@@ -9,6 +9,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.attribute.BackgroundMusic;
 import net.minecraft.world.attribute.EnvironmentAttributeMap;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -47,6 +48,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 public final class BiomeLibrary implements IBiomeLibrary {
@@ -55,6 +57,9 @@ public final class BiomeLibrary implements IBiomeLibrary {
     // biomes it places later
     private static final Set<Identifier> NOT_GENERATED = Set.of(
             Identifier.fromNamespaceAndPath("terrablender", "deferred_placeholder"));
+
+    // The id given a biome the client's registry doesn't hold (#221), rather than failing every tick
+    static final Identifier UNREGISTERED = Identifier.fromNamespaceAndPath("dsurround", "unregistered");
 
     private static final String FILE_NAME = "biomes.json";
     private static final Codec<List<BiomeConfigRule>> CODEC = Codec.list(BiomeConfigRule.CODEC);
@@ -88,9 +93,15 @@ public final class BiomeLibrary implements IBiomeLibrary {
     // once per biome
     private final LogThrottle<BiomeConfigRule> ruleFailures;
 
+    // Biomes not in the registry get one line each, and a few at most, per reload
+    private final LogThrottle<Biome> unregistered;
+
     // Applying the rules to a biome failing outside any one rule: a bug, so every one is logged, at most once per biome
     // per reload
     private final Guard applyRules;
+
+    // The client's biome registry, if there is one; tests, which have no game, give their own
+    Supplier<Optional<? extends Registry<Biome>>> biomeRegistry = () -> RegistryUtils.getRegistry(Registries.BIOME);
 
     // Current version of the configs that are loaded.
     private int version = 0;
@@ -100,6 +111,7 @@ public final class BiomeLibrary implements IBiomeLibrary {
         this.soundLibrary = soundLibrary;
         this.tagLibrary = tagLibrary;
         this.ruleFailures = LogThrottle.oncePerKey(this.logger, "biome rule failures", "the next reload");
+        this.unregistered = new LogThrottle<>(this.logger, "unregistered biomes", "the next reload", 1, 5);
         this.applyRules = Guard.named("Applying biome rules", this.logger, Guard.UNLIMITED);
         this.biomeConditionEvaluator = new BiomeConditionEvaluator(this, this.logger, platformFunctions);
     }
@@ -117,6 +129,7 @@ public final class BiomeLibrary implements IBiomeLibrary {
         // Every scope: biome info depends on tags as well as rules, and a tag sync follows every new biome registry
         this.biomes.clear();
         this.ruleFailures.reset();
+        this.unregistered.reset();
         this.applyRules.reset();
         this.biomeConditionEvaluator.reset();
 
@@ -193,9 +206,15 @@ public final class BiomeLibrary implements IBiomeLibrary {
     }
 
     private BiomeInfo buildInfo(Biome biome) {
-        var id = getBiomeId(biome);
+        var registered = registeredId(this.biomeRegistry.get(), biome);
+        if (registered.isEmpty())
+            this.unregistered.warn(biome, "A biome the client's registry doesn't hold (%s) plays as %s, as another mod handed the level a biome of its own",
+                    biome, UNREGISTERED);
+        var id = registered.orElse(UNREGISTERED);
         var name = getBiomeName(id);
-        BiomeTraits traits = BiomeTraits.from(id, biome, this.tagLibrary);
+        BiomeTraits traits = registered.isPresent()
+                ? BiomeTraits.from(id, biome, this.tagLibrary)
+                : BiomeTraits.fromUnregistered(id, biome, this.tagLibrary);
 
         // The rule selectors are checked against the builder, so the info isn't needed until it is finished
         final var builder = new BiomeInfoBuilder(this.version, id, name, traits, biome, this.services());
@@ -281,9 +300,13 @@ public final class BiomeLibrary implements IBiomeLibrary {
                 .toList();
     }
 
-    private static Identifier getBiomeId(Biome biome) {
-        return RegistryUtils.getRegistryEntry(Registries.BIOME, biome)
-                .map(holder -> holder.unwrapKey().orElseThrow().identifier()).orElseThrow();
+    /**
+     * The biome's id in the client's registry, or empty if the registry doesn't hold it: a mod (on a loader bridge, as
+     * in #221) can hand the level a biome object of its own, and failing on it crashed every tick.
+     */
+    static Optional<Identifier> registeredId(Optional<? extends Registry<Biome>> registry, Biome biome) {
+        return registry.flatMap(r -> r.getResourceKey(biome))
+                .map(ResourceKey::identifier);
     }
 
     @Override

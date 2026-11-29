@@ -59,8 +59,20 @@ public final class BiomeTraits {
      * @param tagLibrary answers which tags the biome has
      */
     public static BiomeTraits from(Identifier id, Biome biome, ITagLibrary tagLibrary) {
+        return from(id, biome, tagLibrary, true);
+    }
+
+    /**
+     * Works out the traits of a biome the registry doesn't hold, from what the biome itself says: its id is a
+     * placeholder, so there are no definition files to read
+     */
+    public static BiomeTraits fromUnregistered(Identifier id, Biome biome, ITagLibrary tagLibrary) {
+        return from(id, biome, tagLibrary, false);
+    }
+
+    private static BiomeTraits from(Identifier id, Biome biome, ITagLibrary tagLibrary, boolean readDefinition) {
         // A vanilla biome's are in the table
-        var definition = VanillaBiomeAnalyzer.covers(id) ? Optional.<BiomeDefinition>empty() : DEFINITIONS.read(id);
+        var definition = !readDefinition || VanillaBiomeAnalyzer.covers(id) ? Optional.<BiomeDefinition>empty() : DEFINITIONS.read(id);
         var result = from(BiomeEvidence.of(id, biome, definition), new BiomeTagAnalyzer(tagLibrary));
         LOGGER.debug("[BiomeTraits] %s: %s", id, result.describe());
         return result;

@@ -210,7 +210,7 @@ is known of 26.4.
   a screenshot, writes `bench-results/<scenario>-<time>/manifest.json` (`latest.txt` names it) and closes the game.
   Use it for comparing settings instead of asking for recordings; `python scripts/bench-summary.py [folder]` tables
   each label's frame, render timers and tick handlers (and enhanced sounds' work where recorded), averaged over the
-  repeats. A scene's `"sounds"` play seeded one-shots or loops around the player through warm-up and recording
+  repeats. A run that never gets as far as the bench (a loader's error screen) is stopped and fails (`-PbenchStartMinutes`). A scene's `"sounds"` play seeded one-shots or loops around the player through warm-up and recording
   (`sound.json`: open air, a stone box, sounds outside the box; needs a sound device and a master volume above 0). The
   code (`bench/`, started by reflection from `profiling/BenchHook` in development only) is left out of the published
   jars; `shadowJar` fails if it
