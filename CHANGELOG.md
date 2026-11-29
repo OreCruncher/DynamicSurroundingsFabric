@@ -23,78 +23,66 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
 * Built rain on surfaces, searched Freesound for recordings of rain on metal, leaves, glass and water, and cut them to match the rain
 
 **What's New**
-* Rainbows (experimental). As rain eases to a drizzle or stops while the sun is low, a rainbow can show in the sky opposite the sun, fading as the shower moves on, red outside and violet inside. After a strong storm, a fainter second bow shows outside it with its colors reversed. Only where it rains rather than snows, and every player in a world sees the same rainbows
-  * Rainbows and Rainbow chance (50% by default) are in the Weather options, under Sky
-  * Moonbows: at night, with the moon full or nearly so and low, a clearing can leave a faint, pale bow opposite the moon, as eyes see one
-  * Sky style: Blocky by default, flat stripes stepping in blocks around the bow to suit the game, or Realistic, with the colors worked out from how sunlight passes through raindrops, the sky brighter within the bow and a darker band between the two
-  * As bright as the sky lets it be: against a sky the rain or the hour has grayed it is dimmer, rather than glowing
-  * `/dsweather rainbow 0-100 [primary]` shows one whatever the weather, and `/dsweather rainbow clear` goes back to the weather's
-  * Scripts can ask `weather.isRainbow()`
-* Halos and sun dogs (experimental). In cold biomes under a clear sky, ice crystals in the air can ring the sun with a halo 22 degrees out, white with a faintly red inner edge, with a sun dog level with the sun either side, moving out and fading as the sun climbs. Sky style sets how they look; every player in a world sees the same halos
-  * The Halos and sun dogs switch and Halo chance (25% by default) are in the Weather options, under Sky
-* Cinematic aurora, a third aurora style: the stylized ribbons of photographs and games. Wide, soft curtains of saturated green with a bright yellow-green lower edge and violet tops, folding in long S-curves, curling back into hooks, and free to sweep overhead from one horizon to the other. Brighter and dimmer stretches run along them, now and then one far brighter, and the sky around them is lifted to a faint teal. Active nights draw them in closer and make them brighter and livelier, with more violet. Every player in a world sees the same ribbons on the same night
-  * Chosen with Aurora style in the Aurora options. Its Quality is Fast by default, drawn at half the screen's size; Fancy draws it at full size for about four times the cost, and the High performance preset sets Fancy
-  * `/dsaurora` shows tonight's ribbons, and holds how active the night is and where in it, as it does for the realistic aurora
-* Armor sounds by what it's made of. Each piece of armor belongs to a family (leather, chain, plate, crystal or heavy), which gives its footstep accent, its hotbar sound and its swing sound. Modded armor is sorted by its tag, or else by the equip sound it uses, so most needs no tagging. The families use the game's sounds for now
-* Rain on surfaces: rain sounds like what it falls on. Rain on a tin roof rings, on a skylight it ticks, on leaves it patters and on a pond it plinks, each played from recordings in place of most of the rain sound there; soft ground dulls it and wood makes it boxy. With Enhanced Sounds on, each surface's rain is filtered as well; with it off, its volume and pitch change instead. A mix of surfaces around the player sounds like the mix
-  * Rain on surfaces is in the Weather options, under Storms, and needs storm sounds
-  * Blocks are sorted by their sound type, so most modded blocks need nothing; packs can add blocks with the `dsurround:effects/rain_on_metal`, `dsurround:effects/rain_on_glass`, `dsurround:effects/rain_on_leaves` and `dsurround:effects/rain_on_wood` tags, and `dsurround:effects/rain_absorbing` for soft ground
-  * Rain sounds play mostly near the player rather than anywhere within the Weather Radius, as in the 1.12.2 version, so the surface underfoot is heard steadily: a few blocks of glass or a small tin roof no longer come and go
-* Ecliptic Seasons support. With it installed (and Serene Seasons not), the season, its early, mid or late part and its solar term show on the clock and in diagnostics and are what scripts' season functions answer; rain or snow falls where Ecliptic Seasons says, so a warm biome snows in its winter; and temperatures follow the solar term, freezing wherever its season brings snow, for frost, frost breath and sleet. Its longer summer and shorter winter days are followed too: ground fog now gathers and burns off by the sun rather than the clock, and the pocket watch's day disc shows the sun and moon where they are in the sky (its hands keep the clock's time), as night sounds, window frost and the sky effects already did. In its light and moderate rain and snow, in many solar terms, storms fall no heavier than that in particle weather too (a weaker storm falls as it is), with calmer rain sounds and less rain fog, and only while its own TweakPrecipitationParticleTexture setting is on, easing in as the player crosses into a biome with them (the sky, clouds and wind keep the storm's strength). Where it shows snow on grass and leaves, footprints are snow prints, lasting a minute and on top of the snow, and feet track snow onto paths. Fair weather clouds now build up by the sun as well, so on a short winter day they are at their height in the afternoon, not near sunset. Serene Seasons is used should both be installed
+* Rainbows (experimental): as rain eases while the sun is low, a rainbow can show opposite the sun, with a fainter second bow after a strong storm, and a pale moonbow by a low, nearly full moon. Every player in a world sees the same ones
+  * Rainbows and Rainbow chance are in the Weather options, under Sky; Sky style picks Blocky (the default) or Realistic
+  * `/dsweather rainbow 0-100 [primary]` shows one, and scripts can ask `weather.isRainbow()`
+* Halos and sun dogs (experimental): in cold biomes under a clear sky, a halo can ring the sun, with a sun dog either side. In the Weather options, under Sky
+* Cinematic aurora, a third Aurora style: the wide, soft green ribbons of photographs, curling and sweeping overhead. Its Quality is Fast by default; the High performance preset sets Fancy
+* Armor sounds by what it's made of: leather, chain, plate, crystal or heavy, for its footstep accent, hotbar sound and swing. Modded armor is sorted by its tag or its equip sound, so most needs no tagging
+* Rain on surfaces: rain rings on metal roofs, ticks on glass, patters on leaves and plinks on water, from recordings; soft ground dulls it and wood makes it boxy. In the Weather options, under Storms. Rain sounds now play mostly near the player, so the surface underfoot is heard steadily
+* [Ecliptic Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/mods/eclipticseasons.html) support: its solar terms set the season, rain or snow, temperature and day length, and its lighter rain and snow fall lighter here too. Serene Seasons is used if both are installed
 
 **Changes**
 * **Sound**
-  * Category volumes: four sliders on the game's Music & Sounds page, in gold beside the game's own, each from off to 400% on top of the game's sliders. Footsteps sets every footstep, the game's, Dynamic Surroundings' and other mods' (block and mob step sounds, remapped steps, footstep accents), over the Players, Hostile and Friendly sliders. Biomes sets Dynamic Surroundings' biome ambience (forests, oceans, rivers, wind, caves, crickets, villages), Animals its animal calls (birds, owls, wolves, coyotes, seagulls, whales, frogs, bees) and Block Ambience the sounds blocks make (waterfalls, dripping water, electric arcs, cracking ice, nether brick, soul sand), all over the Ambient slider; at off, those sounds aren't played at all. They are also in the Sound options, under Category Volumes. Resource packs can add sounds to them with `"ds_volume_category"` (`footsteps`, `biomes`, `animals` or `block_ambience`) in a `sounds.json`. They replace the Ambient sound scaling factor, whose setting carries over into Biomes, Animals and Block Ambience
-  * Records duck the other sounds: while a jukebox plays a record nearby, Dynamic Surroundings' biome ambience, animal calls and weather sounds drop to 30%, and music further, to 9%, easing back once the record ends or the player walks away. Whole within 8 blocks of the jukebox, fading to nothing at 64 as the record does, and less as the Jukebox/Note Blocks slider turns records down (none at 0%). Volume Under Records sets how far (100% turns it off), in the Sound options and as Under Records beside the category volumes on the game's Music & Sounds page
-  * Under a glass roof or dome the biome is still heard: glass overhead no longer counts as being inside, so birds and the biome's ambience keep playing, while the glass still keeps out the rain and wind. What overhead counts is set by two block tags packs can add to: `dsurround:effects/not_roofs` (not a roof at all: leaves, fences, fence gates, walls) and `dsurround:effects/open_roofs` (a roof for the weather, but not for being inside: glass)
+  * [Category volumes](https://dynamic-surroundings.readthedocs.io/en/latest/features.html#category-volumes): Footsteps, Biomes, Animals and Block Ambience sliders on the game's Music & Sounds page, from off to 400%. They replace Ambient sound scaling, whose value carries over
+  * Records duck the other sounds: near a playing jukebox, biome, animal and weather sounds drop to 30% and music to 9%. Set by Volume Under Records (100% turns it off)
+  * Under a glass roof the biome is still heard, while the glass keeps out rain and wind
   * The heartbeat at low health and the rumbling stomach play on the Players slider rather than Ambient
-  * Steps in the rain sound like the ground: grass and dirt squelch once muddy (where they leave mud prints), stone, wood, metal and glass give a light wet slap, and sand, gravel, snow and leaves take the rain in quietly. They used to splash on any ground as if wading. Steps under a roof or overhang stay dry, and lily pads still splash
-  * Steps in water splash by how deep it is over the feet: lightly on a bottom slab or the lower half of stairs, louder wading through a pool, and not at all with the head under. They used to splash on any water-logged block, on top of mangrove roots or upside-down stairs where the feet are dry, and underwater, and not in a pool over ordinary ground
+  * Steps in the rain sound like the ground: muddy grass squelches, hard ground gives a wet slap, sand, snow and leaves stay quiet. Steps under a roof stay dry
+  * Steps in water splash by how deep it is over the feet, and not at all underwater or where the feet are dry
 * **Visuals**
-  * Steam style, in the Block Effects options: Mist, the soft puffs as before, or Vanilla, puffs of the game's own smoke that stop at blocks, as in the 1.12.2 version. Both rise, sway and drift with the wind the same way, and the vanilla style takes less than half the mist's time to draw. The Vanilla+ preset now keeps steam, in the vanilla style; World and Defaults set Mist
-  * The realistic aurora's rays are finer and feathery, swaying with height, with no dark gaps between them. Its arcs fold and wave more, one night in four brings the nearest arc in closer, arcs stacked one behind another are softer, and pulsing patches dim rather than go out
+  * Steam style: Mist as before, or Vanilla, the game's own smoke, as in the 1.12.2 version. The Vanilla+ preset now keeps steam, in the vanilla style
+  * The realistic aurora's rays are finer and feathery, and its arcs fold and wave more
 * **Performance**
-  * Particle rain and snow take less time to draw. Drops past the edges of the view are left out, not only those behind it (42% fewer to draw), the drops are built 14-16% faster, and the building starts earlier in the frame
-  * Particle rain, snow and dust, and the snow flecks, rain on windows and damp spots they leave, are shaped on the graphics card, which the CPU hands what changed once a tick, rather than built by the CPU every frame. In the bench's heavy rain at the High preset's range, the frame's CPU time halved and the frame rate rose from 820 to 1,214, and the graphics card does less as well. If rain, snow or dust look wrong, turn off Rain, snow and dust on the GPU in the Precipitation options
+  * Particle rain, snow and dust are shaped on the graphics card rather than built by the CPU every frame: in heavy rain at High, the frame's CPU time halved. If they look wrong, turn off Rain, snow and dust on the GPU in the Precipitation options
+  * Particle rain and snow leave out drops past the edges of the view (42% fewer) and are built faster
   * Particle weather looks up the biome and the season far less often, which took a third of its time in a large modpack with a seasons mod
 * **Music**
-  * Play creative music while not creative, in the Music Manager options (off by default): the game's creative music joins the songs that can play in survival and adventure mode in the Overworld, chosen alongside the biome's music
-  * The game's own background music for each biome is now listed with the configured music in `/dsdump biomes` and diagnostics, under the comment "Game music", with the conditions it plays under
+  * Play creative music while not creative, in the Music Manager options (off by default)
+  * `/dsdump biomes` and diagnostics list the game's own music for each biome, under "Game music"
 * **Settings and screens**
-  * The individual sound settings screen is easier to search. Words find sounds whose ID, mod name or subtitle has them all ("owl", "creaking"), so no regular expression is needed, though one still works on the ID. Buttons narrow the list to one mod (picked from a list of every mod with sounds, with its own search), to changed, blocked or culled sounds, or to those whose volume isn't 100%, and to one of the game's volume sliders or one of the category volumes. A count shows how many sounds are listed, and Clear shows them all again
-  * The Weather options are grouped into Storms, Precipitation and Sky, and Ground fog has moved to the Fog options. Settings players had carry over, and modpack presets naming a setting's old place still apply, with a log line saying where it moved
-  * Play biome music while creative and Display music toast messages have moved from the Sound options to the Music Manager options. The settings carry over
-  * The Attributions screen (Sound options, and a new Dynamic Surroundings button in Options' Credits & Attribution) lists the credits of every active resource pack and mod that has its own beside Dynamic Surroundings', picked from a list on the left: a resource pack's `CREDITS.md` at its root, a mod's `assets/<mod id>/credits.md`. Credits files can break a line with two trailing spaces
+  * The [sound settings screen](https://dynamic-surroundings.readthedocs.io/en/latest/config/individual_sound_config.html) searches by words in a sound's ID, mod or subtitle, and filters by mod, by state, or by volume slider
+  * The Weather options are grouped into Storms, Precipitation and Sky, and Ground fog moved to the Fog options. Settings and modpack presets carry over
+  * Play biome music while creative and Display music toast messages moved to the Music Manager options. The settings carry over
+  * The Attributions screen also opens from Options, Credits & Attribution, and lists the credits of resource packs and mods that ship their own
 * **Mod support**
   * Tough As Nails' wool and leaf armor and Alex's Mobs' creature armor sound like leather, and Epic Knights' lances like spears
   * Solar Generation's solar helmets and Alaindustrial's jetpack and energy pack sound like plate armor; Plushables' and Fantasy Furniture's plushies, SecurityCraft's incognito mask and Reliquary's witch hat like leather. Wrenches (`#c:tools/wrench`) sound like tools
-  * Rain on Factory Blocks' blocks rings like metal, and rain on a block with a mod's own sound type sounds as it does on the game's block whose steps it shares (Mini Mob Trophies' horses, like wool)
-  * Terralith's biomes its own tags leave unsettled are sorted: its cliffs are mountains, the skylands are Overworld forests, the glacial chasm is snowy plains, Yellowstone is a taiga, and the alpha islands and lush valley are forests
-  * Incendium's biomes are sorted: its inverted and withered forests are Nether forests (biomes tagged `c:nether_forests` are now taken as Nether forests, whatever the mod), and the rest are wastelands
-  * Serene Seasons is asked through its API and the game's own methods for whether rain or snow falls; only the season's temperature still goes through its own code, and a Serene Seasons version without it no longer crashes the game: temperatures then stop following the season, and the log says so
+  * Rain on Factory Blocks' blocks rings like metal, and rain on a block with a mod's own sound type sounds as it does on the game's block whose steps it shares
+  * Terralith's and Incendium's unsorted biomes are sorted (cliffs as mountains, skylands as forests, Incendium's forests as Nether forests...)
+  * [Serene Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/mods/sereneseasons.html) is asked through its API, and a version without its temperature hook no longer crashes the game
 * **Commands and diagnostics**
-  * `/dsdump items` gives each item's class, armor family and sounds with the reason for each, under a summary that lists modded items needing a look. `/dsdump items <namespace>` dumps one mod's items
-  * `/dsdump items` lists armor that has no equip sound among the items needing a look
-  * `/dsdump blocks` gives each block's sound type and what rain sounds like on it, with what decided it: a tag, its sound type, or neither
-  * `/dsactor <kind> [seed]` summons the same actor every time for the same seed, and names the seed it picked when none is given
-  * `/dsprofile` recordings include each kind of particle's cost and the realistic aurora's state, name the installed mods by id and version, with the loader's version, and give what the mod's block and biome queries cost a block or lookup, for telling which kind of query a modpack slows down
+  * `/dsdump items [namespace]` gives each item's class, armor family and sounds with the reason for each, and lists modded items needing a look
+  * `/dsdump blocks` gives each block's sound type and what rain sounds like on it
+  * `/dsactor <kind> [seed]` summons the same actor every time for the same seed
+  * `/dsprofile` recordings add particle costs, the realistic aurora's state, the installed mods and the cost of block and biome queries
 * **Resource packs**
-  * `ds_category` in a `sounds.json` is no longer read: the sound settings screen shows a sound in the category its factory plays it in (or one guessed from its name), so it can no longer disagree with how the sound plays. Packs can drop it; files that still have it load as before
+  * `ds_category` in a `sounds.json` is no longer read; `ds_volume_category` puts a sound in a category volume
 
 **Fixes**
 * **Sound**
-  * Dynamic Surroundings' remapped footsteps (grass, stone, sand, wood, dirt path, ladder...) played on the Ambient slider, and were scaled by Ambient volume scaling, whoever stepped. They now follow the slider of the step they replace, as the game's own steps do: yours Players, a zombie's Hostile, a cow's Friendly. The wet and mud step accents, the jump sound and the bow being drawn play on the Players slider, as the other footstep accents and bow sounds do
+  * Remapped footsteps played on the Ambient slider; they now follow the slider of the step they replace (Players, Hostile or Friendly). Wet and mud accents, the jump sound and drawing a bow play on Players
   * Books in the hotbar play the book sound, and bookshelves no longer do
 * **Visuals**
-  * Beach waves took water-logged blocks at the water's edge (a dock of slabs or stairs) for water, and rolled foam over them onto the grass and stone behind
+  * Beach waves rolled foam over water-logged blocks at the water's edge (a dock of slabs or stairs) onto the ground behind
 * **Music**
-  * The music toast showed for only a moment, and a credit long enough to wrap drew its background as a missing texture, with the text running past it. It now stays for the game's notification time, sized to its text, in its own colors
+  * The music toast showed for only a moment, and long credits overflowed its background
 * **Commands and diagnostics**
-  * `/dsprofile` recordings redact more paths: on NeoForge they kept the folders of the game and its mods (which can name a modpack or instance), and a home folder written in another form (a short name, another case) could get through. They now keep only the events known to hold nothing private, so another mod's events, or Minecraft's chunk events (coordinates and the save's name, recorded if vanilla's `/jfr` runs at the same time), are left out too, as are JVM text flags and heap dump paths
+  * `/dsprofile` recordings redact more: NeoForge's game and mod folders, home folders written another way, and events not known to be private (other mods', the game's chunk events, JVM flags)
 * **Errors**
-  * Fixed an error from a mod's item that can be worn but has no equip sound: selecting it in the hotbar, or `/dsdump items`, threw an exception
-  * Tags could be read half-rebuilt by another thread (Async Particles' weather, with rain sounds on surfaces) during a reload
-  * A crash on every tick when another mod handed the world a biome the game's biome registry doesn't hold (#221). The biome now plays from what it says of itself, and the log names it once
+  * Fixed an error from a mod's item that can be worn but has no equip sound
+  * Tags could be read half-rebuilt by another thread (Async Particles' weather) during a reload
+  * A crash on every tick when another mod handed the world a biome the game's biome registry doesn't hold (#221)
 
 > ### DynamicSurroundings-26.3-5.2.0
 
