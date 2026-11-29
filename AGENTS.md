@@ -637,8 +637,10 @@ is known of 26.4.
     (`weatherOptions.cloudDistance`) isn't here: vanilla's is.
   - Per dimension (`dimensions.json`): `particleWeather`, `simulateWind`, `groundFog` and `dynamicClouds`, guessed when
     absent (`DimensionInfo.drawsOwnWeather`/`drawsOwnClouds`: NeoForge's custom weather and clouds renderers for the
-    dimension; sky light). The client always reports sea level 63, so a modded dimension
-    with another needs a `seaLevel` rule.
+    dimension; sky light). The sea level is the server's (sent in `CommonPlayerSpawnInfo` since 1.21.2), and below it
+    by 8 blocks is underground (`BiomeScanner`), so a `seaLevel` rule is needed only where a dimension's noise settings
+    give one that doesn't fit its ground. Up to 1.21.1 the client always had 63, and a low-lying modded dimension
+    played cave sounds everywhere (#118).
   - `/dsweather` holds the storm strength, the wind's speed and direction, a ground fog thickness, and the clouds'
     coverage and thickness (`clouds 0-100 [thickness]`) for testing;
     disconnecting clears them.
