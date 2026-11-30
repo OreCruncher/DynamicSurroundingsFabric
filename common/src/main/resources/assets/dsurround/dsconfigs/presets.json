@@ -21,7 +21,7 @@
 // A test checks every path names a property and every value fits it.
 [
   {
-    // Sound polish only: the world sounds richer but looks like vanilla (steam stays, as the game's own smoke)
+    // Sound polish only: the world sounds richer but looks like vanilla (no steam or waterfalls, their sounds included)
     "id": "vanillaPlus",
     "values": {
       "entityEffects.enableDamagePopoffs": false,
@@ -62,8 +62,7 @@
       "worldActorOptions.enableApparitions": false,
       "particleTweaks.windBlowsParticles": false,
 
-      "blockEffects.steamColumnEnabled": true,
-      "blockEffects.steamStyle": "VANILLA",
+      "blockEffects.steamColumnEnabled": false,
       "blockEffects.skullFlamesEnabled": false,
       "blockEffects.bubbleColumnEnabled": false,
       "blockEffects.waterRippleStyle": "NONE",
@@ -82,7 +81,6 @@
       "footstepAccents.enableWetSurfaceAccents": true,
       "footstepAccents.enableFloorSqueaks": true,
       "entityEffects.enableBrushStepEffect": true,
-      "waterfallOptions.enableSounds": true,
       "weatherOptions.storms.enableRainSurfaces": true
     }
   },

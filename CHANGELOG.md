@@ -42,8 +42,9 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
   * Steps in the rain sound like the ground: muddy grass squelches, hard ground gives a wet slap, sand, snow and leaves stay quiet. Steps under a roof stay dry
   * Steps in water splash by how deep it is over the feet, and not at all underwater or where the feet are dry
 * **Visuals**
-  * Steam style: Mist as before, or Vanilla, the game's own geyser puffs, as in the 1.12.2 version. The Vanilla+ preset now keeps steam, in the vanilla style
+  * Steam style: Mist as before, or Vanilla, the game's own geyser puffs, as in the 1.12.2 version
   * Waterfall mist style: Mist as before, or Vanilla, the game's own geyser puffs tinted by the water
+  * Turning off Waterfalls also turns off the froth where water steps down a block, and the Vanilla+ preset turns off waterfalls' sounds as well as their particles
   * The realistic aurora's rays are finer and feathery, and its arcs fold and wave more
 * **Performance**
   * Particle rain, snow and dust are shaped on the graphics card rather than built by the CPU every frame: in heavy rain at High, the frame's CPU time halved. If they look wrong, turn off Rain, snow and dust on the GPU in the Precipitation options

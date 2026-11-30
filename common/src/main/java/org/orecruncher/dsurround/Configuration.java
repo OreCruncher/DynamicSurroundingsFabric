@@ -313,7 +313,7 @@ public class Configuration extends ConfigurationData {
         public boolean steamColumnEnabled = true;
 
         @Property
-        @Comment("How steam looks: MIST, soft puffs that fade into the blocks they meet, or VANILLA, puffs of the game's own smoke, white, that stop at blocks")
+        @Comment("How steam looks: MIST, soft puffs that fade into the blocks they meet, or VANILLA, the game's own geyser puffs, which stop at blocks")
         public PuffStyle steamStyle = PuffStyle.MIST;
 
         @Property
@@ -349,7 +349,7 @@ public class Configuration extends ConfigurationData {
     public static class WaterfallOptions {
         @Property
         @MovedFrom("blockEffects.waterfallsEnabled")
-        @Comment("Enable/disable waterfall effects where flowing water lands")
+        @Comment("Enable/disable waterfall effects where flowing water lands; off, it also turns off water froth")
         public boolean enableWaterfalls = true;
 
         @Property
@@ -368,7 +368,7 @@ public class Configuration extends ConfigurationData {
         public boolean enableMist = true;
 
         @Property
-        @Comment("How waterfall mist looks: MIST, soft puffs that fade into the water and rock, or VANILLA, puffs of the game's own smoke, tinted by the water")
+        @Comment("How waterfall mist looks: MIST, soft puffs that fade into the water and rock, or VANILLA, the game's own geyser puffs, tinted by the water")
         public PuffStyle mistStyle = PuffStyle.MIST;
 
         @Property

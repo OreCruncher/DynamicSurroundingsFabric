@@ -39,7 +39,8 @@ import java.util.function.Predicate;
  * player. Every step down a slope gets its own. Drops of two or more blocks are waterfalls
  * ({@link WaterfallEffectSystem}) instead.
  * <p>
- * Turned on and off by {@link Configuration.WaterfallOptions#enableFroth}.
+ * Turned on and off by {@link Configuration.WaterfallOptions#enableFroth}, and off with the waterfalls
+ * ({@link Configuration.WaterfallOptions#enableWaterfalls}), which turns off all of falling water's effects.
  */
 public class WaterStepEffectSystem extends AbstractEffectSystem {
 
@@ -65,7 +66,7 @@ public class WaterStepEffectSystem extends AbstractEffectSystem {
 
     @Override
     public boolean isEnabled() {
-        return this.config.waterfallOptions.enableFroth;
+        return this.config.waterfallOptions.enableWaterfalls && this.config.waterfallOptions.enableFroth;
     }
 
     @Override
