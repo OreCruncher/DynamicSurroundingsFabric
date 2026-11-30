@@ -28,9 +28,15 @@ public final class DSurroundParticleSprites {
     public static final AtlasSpriteSet DAMP_SPOT = AtlasSpriteSet.of("damp_spot");
     public static final AtlasSpriteSet DUST = AtlasSpriteSet.of("dust_0", "dust_1", "dust_2");
 
-    // The game's smoke, its fuller frames (as 1.12.2's frames 5 to 7 of particles.png): the vanilla steam style's.
-    // Not in ALL, which holds the mod's own textures.
-    public static final AtlasSpriteSet VANILLA_SMOKE = AtlasSpriteSet.ofVanilla("generic_5", "generic_6", "generic_7");
+    // The game's geyser puffs, for the vanilla styles. Not in ALL, which holds the mod's own textures.
+    // Steam: the plume's growing puffs, one picked and kept for a puff's life.
+    public static final AtlasSpriteSet VANILLA_STEAM = AtlasSpriteSet.ofVanilla(
+            "geyser_plume_01", "geyser_plume_02", "geyser_plume_03", "geyser_plume_04",
+            "geyser_plume_05", "geyser_plume_06", "geyser_plume_07", "geyser_plume_08");
+    // Waterfall mist: the poof's and base's frames that are one blob (the others have a second blob or bits beside
+    // it, which look odd overlapping), one picked and kept for a puff's life.
+    public static final AtlasSpriteSet VANILLA_MIST = AtlasSpriteSet.ofVanilla(
+            "geyser_poof_03", "geyser_poof_04", "geyser_base_02", "geyser_base_03", "geyser_base_04");
 
     static final List<AtlasSpriteSet> ALL = List.of(WATER_RIPPLE, WATER_RIPPLE_PIXELATED, WATERFALL_MIST, WATER_FOAM, FIREFLY_GLOW, DAMP_SPOT, DUST);
 

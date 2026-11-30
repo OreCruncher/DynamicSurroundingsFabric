@@ -1,5 +1,5 @@
-// Steam (SteamEffectSystem, SteamPuff), to look at both steam styles: Mist (soft puffs) and Vanilla (the game's smoke,
-// as the 1.12.2 line's steam, #737). A 5x5 pool over magma on a stone stage at y 160 (under the clouds, which drifted
+// Steam (SteamEffectSystem, SteamPuff), to look at both steam styles: Mist (soft puffs) and Vanilla (the game's geyser
+// puffs, as the 1.12.2 line's steam, #737). A 5x5 pool over magma on a stone stage at y 160 (under the clouds, which drifted
 // through it at y 200), over plains, 160 blocks north of the scene's place ("offset"; east, west and south are taken
 // there, see README.md). A stone ledge a block over the pool's south half (the camera's right; it faces east) shows
 // collision: the vanilla puffs stop under it, the mist drifts through, fading where it meets it. Still air, then a

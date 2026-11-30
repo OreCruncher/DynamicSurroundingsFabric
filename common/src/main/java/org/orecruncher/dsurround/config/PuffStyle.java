@@ -6,8 +6,8 @@ package org.orecruncher.dsurround.config;
 import org.orecruncher.dsurround.lib.config.ITranslatedEnum;
 
 /**
- * How puffs of steam and waterfall mist look: soft mist that fades into the blocks it meets, or puffs of the game's
- * own smoke, for a more vanilla look. Both move the same way.
+ * How puffs of steam and waterfall mist look: soft mist that fades into the blocks it meets, or the game's own geyser
+ * puffs, for a more vanilla look. Both move the same way.
  */
 public enum PuffStyle implements ITranslatedEnum {
     MIST("dsurround.config.puffStyle.mist"),

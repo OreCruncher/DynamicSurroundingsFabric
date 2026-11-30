@@ -17,23 +17,27 @@ import org.orecruncher.dsurround.runtime.weather.Shelter;
  * A puff of steam rising from heated water. A {@link SoftPuffParticle}, as waterfall mist is: it rises steadily,
  * wobbles, grows as it spreads, drifts with the wind out in the open, and fades in quickly and out slowly. Its look
  * follows the steam style ({@link PuffStyle}): the mist's sprites, white and thicker, drawn soft and drifting through
- * blocks; or the game's smoke, white, thinner (its frames are solid where the mist's are soft), drawn as vanilla draws
- * particles and stopping at blocks, as the 1.12.2 line's steam (#737). The vanilla style writes no depth, as the mist
- * doesn't, so puffs don't hide one another in patches; the game draws particles after the water, so it isn't covered.
+ * blocks; or the game's geyser plume (geyser_plume_01 to 08), untinted as they are gray already, thinner (they are solid
+ * where the mist's are soft), cut off where they meet blocks and stopping at them, as the 1.12.2 line's steam (#737).
+ * Its fades are longer and eased ({@link SoftPuffParticle#easedFade}), or a solid puff's outline shows to the end. The
+ * vanilla style writes no depth, as the mist doesn't, so puffs don't hide one another in patches; the game draws
+ * particles after the water, so it isn't covered.
  */
 public class SteamPuff extends SoftPuffParticle {
 
     // Fractions of its life spent fading in at the start and out at the end
     private static final float FADE_IN = 0.1F;
     private static final float FADE_OUT = 0.6F;
+    // The vanilla style's, longer and eased (see SoftPuffParticle.easedFade): its puffs are solid to their edges
+    private static final float VANILLA_FADE_OUT = 0.75F;
     // How much it grows over its life: 1.5 makes it 2.5 times its starting size by the end
     private static final float GROWTH = 1.5F;
     // Thicker than mist (0.2 to 0.4): this, and up to this much more
     private static final float MIN_ALPHA = 0.45F;
     private static final float ALPHA_RANGE = 0.2F;
-    // The vanilla style's: the smoke's frames are solid, so near the mist's
-    private static final float VANILLA_MIN_ALPHA = 0.2F;
-    private static final float VANILLA_ALPHA_RANGE = 0.15F;
+    // The vanilla style's: the geyser's puffs are solid, so thinner than the mist's
+    private static final float VANILLA_MIN_ALPHA = 0.25F;
+    private static final float VANILLA_ALPHA_RANGE = 0.18F;
     // Near white, a touch of gray so it reads against snow and sky
     private static final float SHADE = 0.95F;
     // Its rise, in blocks a tick: how fast it leaves the water, and the lift that keeps it rising against the drag
@@ -65,8 +69,9 @@ public class SteamPuff extends SoftPuffParticle {
     }
 
     protected SteamPuff(ClientLevel level, double x, double y, double z, boolean small, boolean vanilla) {
-        super(level, x, y, z, (vanilla ? DSurroundParticleSprites.VANILLA_SMOKE : DSurroundParticleSprites.WATERFALL_MIST).get(level.getRandom()),
-                FADE_IN, FADE_OUT, GROWTH);
+        super(level, x, y, z, (vanilla ? DSurroundParticleSprites.VANILLA_STEAM :DSurroundParticleSprites.WATERFALL_MIST).get(level.getRandom()),
+                FADE_IN, vanilla ? VANILLA_FADE_OUT : FADE_OUT, GROWTH);
+        this.easedFade = vanilla;
         var random = level.getRandom();
         var scale = small ? 0.5F : 1F;
         this.vanilla = vanilla;
@@ -81,7 +86,8 @@ public class SteamPuff extends SoftPuffParticle {
         this.peakAlpha = vanilla
                 ? VANILLA_MIN_ALPHA + random.nextFloat() * VANILLA_ALPHA_RANGE
                 : MIN_ALPHA + random.nextFloat() * ALPHA_RANGE;
-        this.rCol = this.gCol = this.bCol = SHADE;
+        // The geyser's puffs are gray already, so left untinted
+        this.rCol = this.gCol = this.bCol = vanilla ? 1F : SHADE;
 
         this.friction = DRAG;
         this.gravity = LIFT;
@@ -100,8 +106,8 @@ public class SteamPuff extends SoftPuffParticle {
 
     @Override
     public @NotNull SingleQuadParticle.Layer getLayer() {
-        // Vanilla's shader, no depth written, drawn after the other particles as the mist is (SoftParticles.drawsLast)
-        return this.vanilla ? SoftParticles.WATERFALL_MIST_FALLBACK : super.getLayer();
+        // Drawn as vanilla draws particles (SoftParticles.vanillaPuffLayer), no depth written, after the other particles as the mist is
+        return this.vanilla ? SoftParticles.vanillaPuffLayer() : super.getLayer();
     }
 
     @Override

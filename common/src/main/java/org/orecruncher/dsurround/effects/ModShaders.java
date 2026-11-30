@@ -28,6 +28,7 @@ public final class ModShaders {
 
     public static final List<ModShader> SHADERS = Stream.concat(Stream.of(
                     SoftParticles.SHADER,
+                    SoftParticles.PUFF_SHADER,
                     SoftParticles.FLAME_SHADER,
                     SoftParticles.EYE_FLAME_SHADER,
                     AuroraRenderer.SHADER,

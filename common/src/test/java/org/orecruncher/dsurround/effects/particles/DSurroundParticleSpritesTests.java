@@ -3,6 +3,8 @@
 
 package org.orecruncher.dsurround.effects.particles;
 
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -13,11 +15,18 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class DSurroundParticleSpritesTests {
 
+    static {
+        // The mod's sprite ids go through Constants, which reads Blocks
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
     @Test
     void everySpriteHasATexture() {
-        // The game's smoke as well, for the vanilla steam style: its frames could be renamed in a new version
+        // The game's geyser puffs as well, for the vanilla styles: their frames could be renamed in a new version
         var sets = new java.util.ArrayList<>(DSurroundParticleSprites.ALL);
-        sets.add(DSurroundParticleSprites.VANILLA_SMOKE);
+        sets.add(DSurroundParticleSprites.VANILLA_STEAM);
+        sets.add(DSurroundParticleSprites.VANILLA_MIST);
         for (var set : sets) {
             assertFalse(set.ids().isEmpty());
             for (var id : set.ids()) {

@@ -1,5 +1,5 @@
-// Waterfall mist (WaterfallMist), to look at both mist styles: Mist (soft puffs) and Vanilla (the game's smoke, as the
-// vanilla steam). A water source 11 blocks over a 7x7 pool on a stone stage at y 160 (under the clouds, which drifted
+// Waterfall mist (WaterfallMist), to look at both mist styles: Mist (soft puffs) and Vanilla (the game's geyser puffs,
+// as the vanilla steam). A water source 11 blocks over a 7x7 pool on a stone stage at y 160 (under the clouds, which drifted
 // through it at y 200), in sunflower plains, 160 blocks north of the scene's place ("offset"; performance-rest.json's
 // waterfall is at the place itself, see README.md). The camera faces east, the waterfall 8 blocks ahead. Still air,
 // then a strong wind blowing north (the direction given is where it blows to), to the camera's left. Each run's

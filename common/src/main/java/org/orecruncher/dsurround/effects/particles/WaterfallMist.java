@@ -28,16 +28,19 @@ import org.orecruncher.dsurround.runtime.weather.Shelter;
  * two follow the same path.
  * <p>
  * Its look follows the mist style ({@link PuffStyle}): the waterfall_mist sprites (textures/particle/waterfall_mist_0
- * to 5), drawn soft; or the game's smoke (generic_5 to 7), thinner, as its frames are solid where the mist's are soft,
- * drawn as vanilla draws particles, as the vanilla steam is ({@link SteamPuff}). Either way one sprite is picked at
- * random and kept for the puff's life rather than animated. Neither stops at blocks: the churn carries puffs along the
- * water and against the falling water and rock, where collision would leave them stuck.
+ * to 5), drawn soft; or the game's geyser puffs, the poof's and base's frames that are one blob, at half the size and
+ * with longer, eased fades ({@link SoftPuffParticle#easedFade}), as they are solid where the mist's are soft, cut off
+ * where they meet blocks, as the vanilla steam is ({@link SteamPuff}). Either way one sprite is picked at random and
+ * kept for the puff's life: played through as it aged, the geyser's frames looked jerky. Neither stops at blocks: the
+ * churn carries puffs along the water and against the falling water and rock, where collision would leave them stuck.
  */
 public class WaterfallMist extends SoftPuffParticle {
 
     // Fractions of its life spent fading in at the start and out at the end
     private static final float FADE_IN = 0.15F;
     private static final float FADE_OUT = 0.5F;
+    // The vanilla style's, longer and eased (see SoftPuffParticle.easedFade): its puffs are solid to their edges
+    private static final float VANILLA_FADE_OUT = 0.7F;
     // How much it grows over its life: 1.5 makes it 2.5 times its starting size by the end
     private static final float GROWTH = 1.5F;
     // How far toward white the biome's water color is shifted
@@ -45,11 +48,12 @@ public class WaterfallMist extends SoftPuffParticle {
     // Its alpha once faded in: this, and up to this much more. Many overlap, so each is faint.
     private static final float MIN_ALPHA = 0.2F;
     private static final float ALPHA_RANGE = 0.2F;
-    // The vanilla style's: smaller puffs, as the game's smoke is small and its pixels show as squares when large, so
-    // each a little thicker to cover about as much
+    // The vanilla style's: half size. Its solid puffs at full size cost ten times what the game's smoke did to draw
+    // (0.24 against 0.02 ms a frame, waterfall-mist.json at 1080p); half size is a quarter of the area.
     private static final float VANILLA_SIZE = 0.5F;
-    private static final float VANILLA_MIN_ALPHA = 0.15F;
-    private static final float VANILLA_ALPHA_RANGE = 0.1F;
+    // Thicker than the mist's for the smaller puffs, to cover about as much
+    private static final float VANILLA_MIN_ALPHA = 0.25F;
+    private static final float VANILLA_ALPHA_RANGE = 0.15F;
 
     // The roll: how hard puffs are pushed around the ring, in blocks per tick per tick, at its core. Against the drag
     // that settles at about 0.1 blocks a tick, so a puff makes part of a turn in its life.
@@ -96,7 +100,7 @@ public class WaterfallMist extends SoftPuffParticle {
                                   double centerX, double surfaceY, double centerZ, int strength, PuffStyle style) {
         var vanilla = style == PuffStyle.VANILLA;
         return new WaterfallMist(level, x, y, z, xd, yd, zd, centerX, surfaceY, centerZ,
-                vanilla ? DSurroundParticleSprites.VANILLA_SMOKE : DSurroundParticleSprites.WATERFALL_MIST, strength, vanilla);
+                vanilla ? DSurroundParticleSprites.VANILLA_MIST : DSurroundParticleSprites.WATERFALL_MIST, strength, vanilla);
     }
 
     // Drawn as the vanilla style has it
@@ -107,8 +111,9 @@ public class WaterfallMist extends SoftPuffParticle {
 
     protected WaterfallMist(ClientLevel level, double x, double y, double z, double xd, double yd, double zd,
                             double centerX, double surfaceY, double centerZ, SpriteSet sprites, int strength, boolean vanilla) {
-        super(level, x, y, z, sprites.get(level.getRandom()), FADE_IN, FADE_OUT, GROWTH);
+        super(level, x, y, z, sprites.get(level.getRandom()), FADE_IN, vanilla ? VANILLA_FADE_OUT : FADE_OUT, GROWTH);
         this.vanilla = vanilla;
+        this.easedFade = vanilla;
         this.xd = xd;
         this.yd = yd;
         this.zd = zd;
@@ -158,8 +163,8 @@ public class WaterfallMist extends SoftPuffParticle {
 
     @Override
     public @NotNull SingleQuadParticle.Layer getLayer() {
-        // Vanilla's shader, no depth written, drawn after the other particles as the mist is (SoftParticles.drawsLast)
-        return this.vanilla ? SoftParticles.WATERFALL_MIST_FALLBACK : super.getLayer();
+        // Drawn as vanilla draws particles (SoftParticles.vanillaPuffLayer), no depth written, after the other particles as the mist is
+        return this.vanilla ? SoftParticles.vanillaPuffLayer() : super.getLayer();
     }
 
     @Override
