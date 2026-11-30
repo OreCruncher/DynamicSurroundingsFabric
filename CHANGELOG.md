@@ -81,6 +81,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
   * Books in the hotbar play the book sound, and bookshelves no longer do
 * **Visuals**
   * Beach waves rolled foam over water-logged blocks at the water's edge (a dock of slabs or stairs) onto the ground behind
+  * Beach waves took seagrass and kelp reaching the surface for a shore and rolled foam onto it
 * **Music**
   * The music toast showed for only a moment, and long credits overflowed its background
 * **Commands and diagnostics**

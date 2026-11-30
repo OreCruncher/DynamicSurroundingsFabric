@@ -144,17 +144,33 @@ public class ShoreWaveHandler extends AbstractClientHandler {
     }
 
     /**
-     * Water itself, not a water-logged block: a dock of water-logged slabs or stairs is land, or the shore is the bank
-     * behind it, and waves roll foam over the dock onto the grass
+     * Water itself, or a plant in it with nothing to stand on (seagrass, kelp), not a water-logged block: a dock of
+     * water-logged slabs or stairs is land, or the shore is the bank behind it, and waves roll foam over the dock onto
+     * the grass
      */
     private boolean isOpenWater(Level level, int x, int y, int z) {
         var fluid = level.getFluidState(this.probe.set(x, y, z));
-        return fluid.isSource() && this.tags.is(FluidTags.WATER_RIPPLES, fluid) && level.getBlockState(this.probe).liquid();
+        return fluid.isSource() && this.tags.is(FluidTags.WATER_RIPPLES, fluid) && this.isWaterBlock(level);
     }
 
+    /**
+     * Land at about the water's height: not water, and not a water plant reaching the surface, which the heightmap
+     * holds as it holds water, and foam rolled onto seagrass as if it were a beach
+     */
     private boolean isLand(Level level, int x, int y, int z) {
         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
-        return Math.abs(top - y) <= SHORE_RISE && !level.getBlockState(this.probe.set(x, top, z)).liquid();
+        if (Math.abs(top - y) > SHORE_RISE)
+            return false;
+        this.probe.set(x, top, z);
+        return level.getFluidState(this.probe).isEmpty() || !this.isWaterBlock(level);
+    }
+
+    /**
+     * Whether the block at the probe is water to a wave: the liquid, or a block in it with no collision shape
+     */
+    private boolean isWaterBlock(Level level) {
+        var state = level.getBlockState(this.probe);
+        return state.liquid() || state.getCollisionShape(level, this.probe).isEmpty();
     }
 
     /**
