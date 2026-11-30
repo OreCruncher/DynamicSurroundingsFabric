@@ -165,6 +165,22 @@ Others:
 
 * S: [Great Horned Owl Duet at Canaveral Seashore](https://freesound.org/people/felix.blume/sounds/612651/) by [felix.blume](https://freesound.org/people/felix.blume/) | License: Creative Commons 0 | Modified: hoot sequences cut, made mono, filtered, surf reduced, levels matched
 
+*dsurround:owl.barred*
+
+* S: [Gallant.Alabama.BarredOwl.wav](https://freesound.org/people/JPBILLINGSLEYJR/sounds/467414/) by [JPBILLINGSLEYJR](https://freesound.org/people/JPBILLINGSLEYJR/) | License: Creative Commons 0 | Modified: phrases cut, filtered, denoised, gated between hoots, levels matched
+
+*dsurround:raven*
+
+* S: [Raven, Crow, Ravens, Cry, Scream, Rabe, Kolkrabe, Kraehe](https://freesound.org/people/Borgory/sounds/651186/) by [Borgory](https://freesound.org/people/Borgory/) | License: Creative Commons 0 | Modified: croaks cut, made mono, high-passed, levels matched
+
+*dsurround:blackbird*
+
+* S: [Red Winged Blackbird cronk a lee 6pm A TTP 190325](https://freesound.org/people/TRP/sounds/574381/) by [TRP](https://freesound.org/people/TRP/) | License: Creative Commons 0 | Modified: songs cut, made mono, high-passed, levels matched
+
+*dsurround:chickadee*
+
+* S: [210411 Black-capped Chickadee, main and high ptiched calls, urban residential, para, TORONTO 2pm](https://freesound.org/people/TRP/sounds/616954/) by [TRP](https://freesound.org/people/TRP/) | License: Creative Commons 0 | Modified: calls cut, made mono, high-passed, highs softened, levels matched
+
 *dsurround:seagulls*
 
 * S: [Herring Gull 1.wav](https://freesound.org/people/Canardo55/sounds/538016/) and [Herring Gull 2.wav](https://freesound.org/people/Canardo55/sounds/538015/) by [Canardo55](https://freesound.org/people/Canardo55/) | License: Creative Commons 0 | Modified: calls cut, made mono, high-passed, levels matched

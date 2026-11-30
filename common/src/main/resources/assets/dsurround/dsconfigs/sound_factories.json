@@ -698,5 +698,37 @@
       "min": 0.9,
       "max": 1.1
     }
+  },
+  {
+    "location": "dsurround:owl.barred",
+    "soundEvent": "dsurround:owl.barred",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
+  },
+  {
+    "location": "dsurround:raven",
+    "soundEvent": "dsurround:raven",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
+  },
+  {
+    "location": "dsurround:blackbird",
+    "soundEvent": "dsurround:blackbird",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
+  },
+  {
+    "location": "dsurround:chickadee",
+    "soundEvent": "dsurround:chickadee",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
   }
 ]

@@ -1,0 +1,46 @@
+{
+  "name": "owl_barred",
+  "source": {
+    "title": "Gallant.Alabama.BarredOwl.wav",
+    "url": "https://freesound.org/people/JPBILLINGSLEYJR/sounds/467414/",
+    "author": "JPBILLINGSLEYJR",
+    "license": "CC0",
+    "file": "467414__jpbillingsleyjr__gallantalabamabarredowl.wav",
+    "notes": "48 kHz 24-bit mono, Alabama, 3 am, 43 s: a barred owl's who-cooks-for-you, three whole phrases (500-650 Hz and their harmonics), about 28 dB over a floor of night insects and hiss, much of it in the hoots' own range. Filtered to 250-1200 Hz and denoised gently (-15 dB; deeper warbles), the background was still heard between the hoots; a gate takes it down at most 12 dB there, with a 300 ms release (a -16 dB, 200 ms gate lost the hoots' tails; -9 dB left too much). Chosen by ear from six versions, 2026-11-30.",
+    "prepare": "python scripts/sound-clean.py <file> owl_barred_clean.wav --highpass 250 --lowpass 1200 --denoise -15, then --source owl_barred_clean.wav"
+  },
+  "settings": {
+    "highpass": 250,
+    "lowpass": 1200,
+    "pad_before": 0.02,
+    "pad_after": 0.1,
+    "fade_in": 0.03,
+    "fade_out": 0.25,
+    "target_rms_peak": -12.0,
+    "gate": {
+      "threshold": -24.4,
+      "range": 12,
+      "ratio": 3,
+      "attack": 8,
+      "release": 300,
+      "knee": 3
+    }
+  },
+  "clips": [
+    {
+      "file": "ambient/owl/barred1",
+      "start": 2.26,
+      "end": 5.46
+    },
+    {
+      "file": "ambient/owl/barred2",
+      "start": 18.94,
+      "end": 21.98
+    },
+    {
+      "file": "ambient/owl/barred3",
+      "start": 37.96,
+      "end": 41.72
+    }
+  ]
+}

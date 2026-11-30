@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.config.libraries.impl;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,6 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.orecruncher.dsurround.config.ConfigServices;
+import org.orecruncher.dsurround.config.ScriptDefinitionLoader;
 import org.orecruncher.dsurround.config.block.BlockInfoBuilder;
 import org.orecruncher.dsurround.config.data.BlockConfigRule;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
@@ -20,6 +22,7 @@ import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.random.Randomizer;
+import org.orecruncher.dsurround.lib.resources.DiscoveredResource;
 import org.orecruncher.dsurround.lib.scripting.Script;
 import org.orecruncher.dsurround.lib.system.ISystemClock;
 import org.orecruncher.dsurround.lib.threading.RecordingLog;
@@ -31,7 +34,10 @@ import org.orecruncher.dsurround.testing.ConfigFuzz;
 import org.orecruncher.dsurround.testing.Evaluators;
 import org.orecruncher.dsurround.testing.Fakes;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.RecordComponent;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -86,7 +92,7 @@ public class LibraryRulesFuzzTests {
         var evaluator = evaluator(log);
         // So garbled scripts reach compiling and running, not only the lexer: most shipped ones run cleanly here (67
         // of 80 on 2026-11-07; the rest are biome selectors such as @underground, which aren't scripts, and state.*,
-        // whose scanner isn't here)
+        // whose scanner isn't here). The shipped scripts.json is defined, as the game does, or every def. name fails
         long clean = scripts.stream().filter(text -> {
             int before = log.entries.size();
             evaluator.check(new Script(text));
@@ -116,7 +122,15 @@ public class LibraryRulesFuzzTests {
 
     // The evaluator as the game builds it (see Evaluators)
     private static IConditionEvaluator evaluator(IModLog log) {
-        return Evaluators.conditions(log, Fakes.of(ISystemClock.class, Map.of()));
+        var evaluator = Evaluators.conditions(log, Fakes.of(ISystemClock.class, Map.of()));
+        try (var stream = LibraryRulesFuzzTests.class.getResourceAsStream("/assets/dsurround/dsconfigs/scripts.json")) {
+            var json = JsonParser.parseReader(new InputStreamReader(Objects.requireNonNull(stream), StandardCharsets.UTF_8));
+            var definitions = ScriptDefinitionLoader.load(List.of(new DiscoveredResource<>("dsurround", json)), problem -> fail(problem), replaced -> { });
+            evaluator.defineScripts(definitions, problem -> fail(problem));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        return evaluator;
     }
 
     // Every script in every shipped file, as decoded

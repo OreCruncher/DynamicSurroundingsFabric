@@ -1,0 +1,61 @@
+{
+  "name": "raven",
+  "source": {
+    "title": "Raven, Crow, Ravens, Cry, Scream, Rabe, Kolkrabe, Kraehe",
+    "url": "https://freesound.org/people/Borgory/sounds/651186/",
+    "author": "Borgory",
+    "license": "CC0",
+    "file": "651186__borgory__raven-crow-ravens-cry-scream-rabe-kolkrabe-kraehe.wav",
+    "notes": "48 kHz 24-bit stereo, 53 s: a common raven's croaks (900-1600 Hz), 40-50 dB over a quiet floor, with low thumps (under 60 Hz, handling or wind) between calls, taken out by the high-pass. The opening call (1.1-3 kHz, brighter than the rest) is left out in case it is another bird. Runs of two to four croaks, and two single ones."
+  },
+  "settings": {
+    "highpass": 300,
+    "pad_before": 0.0,
+    "pad_after": 0.05,
+    "fade_in": 0.02,
+    "fade_out": 0.15,
+    "target_rms_peak": -15.5
+  },
+  "clips": [
+    {
+      "file": "ambient/birds/raven1",
+      "start": 4.18,
+      "end": 7.4
+    },
+    {
+      "file": "ambient/birds/raven2",
+      "start": 8.52,
+      "end": 10.66
+    },
+    {
+      "file": "ambient/birds/raven3",
+      "start": 13.3,
+      "end": 16.32
+    },
+    {
+      "file": "ambient/birds/raven4",
+      "start": 16.78,
+      "end": 18.5
+    },
+    {
+      "file": "ambient/birds/raven5",
+      "start": 20.72,
+      "end": 23.94
+    },
+    {
+      "file": "ambient/birds/raven6",
+      "start": 28.86,
+      "end": 29.58
+    },
+    {
+      "file": "ambient/birds/raven7",
+      "start": 32.64,
+      "end": 33.2
+    },
+    {
+      "file": "ambient/birds/raven8",
+      "start": 45.22,
+      "end": 46.04
+    }
+  ]
+}

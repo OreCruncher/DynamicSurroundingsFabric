@@ -81,7 +81,8 @@ is known of 26.4.
 - Rewriting biome selectors (moving a fragment into `scripts.json`, say): `python scripts/biome-selector-diff.py
   [--since REV] [--dump biomes.txt]` checks each rule matches the same biomes as at REV (HEAD by default), def.
   functions expanded: proved over every combination of its traits and terms, and checked on each biome of a
-  `/dsdump biomes` file (the newest found). Rules pair by position. Exits 1 on any difference.
+  `/dsdump biomes` file (the newest found). Rules pair by position. Exits 1 on any difference. `--match "SELECTOR"`
+  lists the biomes a dump has that a new rule's selector matches.
 - Minecraft version popularity: `python scripts/modrinth-version-stats.py [slug ...]` prints Modrinth's download
   share by game version and loader, for refreshing `VERSION_STATS.md` (its "How to refresh" says how).
 - Sound loudness survey (needs ffmpeg): `python scripts/sound-survey.py [--csv out.csv]` — level per OGG, events
@@ -121,7 +122,8 @@ is known of 26.4.
   that swells (surf) needs a higher profile percentile, `--noise-pct 70 --over 2`, where calls are a small part of
   the recording (the owls, `--denoise -15`: 10 dB more off the surf, the hoots whole; a lower floor left the rest of it warbling). `--match REF START` gives a
   longer or cleaner cut the tone of the old file cut from the same recording (REF, found at START by `sound-match.py`).
-  `sound-cut.py` also takes `"bass": [dB, Hz]` (a low shelf) and `"channel": "stereo"` (an ambience kept stereo);
+  `sound-cut.py` also takes `"bass": [dB, Hz]` (a low shelf), `"channel": "stereo"` (an ambience kept stereo) and
+  `"gate"` (background left between calls after a gentle denoise, turned down at most `range` dB: the barred owl);
   level a loop whose rumble or hiss changed by loudness (`ebur128`), not by RMS.
 - Game jar for `javap` (check real signatures rather than assuming; 26.3 is unobfuscated):
   `~/.gradle/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.3/minecraft-merged-deobf-26.3.jar`.

@@ -1,0 +1,66 @@
+{
+  "name": "blackbird",
+  "source": {
+    "title": "Red Winged Blackbird cronk a lee 6pm A TTP 190325",
+    "url": "https://freesound.org/people/TRP/sounds/574381/",
+    "author": "TRP",
+    "license": "CC0",
+    "file": "574381__trp__red-winged-blackbird-cronk-a-lee-6pm-a-ttp-190325.flac",
+    "notes": "48 kHz 24-bit stereo (Neumann KMR82i), Toronto, open grassy area near water, 114 s: a red-winged blackbird's conk-la-ree songs (2-3.5 kHz), about 40 dB over the floor, which is mostly low rumble (under 300 Hz, 69% of it) and a few low knocks, all under the 1 kHz high-pass. Nine whole songs; the soft clucks between them left out."
+  },
+  "settings": {
+    "highpass": 1000,
+    "pad_before": 0.02,
+    "pad_after": 0.08,
+    "fade_in": 0.02,
+    "fade_out": 0.12,
+    "target_rms_peak": -20.0
+  },
+  "clips": [
+    {
+      "file": "ambient/birds/blackbird1",
+      "start": 1.64,
+      "end": 4.84
+    },
+    {
+      "file": "ambient/birds/blackbird2",
+      "start": 16.0,
+      "end": 17.18
+    },
+    {
+      "file": "ambient/birds/blackbird3",
+      "start": 27.44,
+      "end": 31.54
+    },
+    {
+      "file": "ambient/birds/blackbird4",
+      "start": 45.34,
+      "end": 47.5
+    },
+    {
+      "file": "ambient/birds/blackbird5",
+      "start": 49.7,
+      "end": 50.8
+    },
+    {
+      "file": "ambient/birds/blackbird6",
+      "start": 62.12,
+      "end": 64.76
+    },
+    {
+      "file": "ambient/birds/blackbird7",
+      "start": 70.4,
+      "end": 74.44
+    },
+    {
+      "file": "ambient/birds/blackbird8",
+      "start": 76.85,
+      "end": 78.42
+    },
+    {
+      "file": "ambient/birds/blackbird9",
+      "start": 85.92,
+      "end": 87.68
+    }
+  ]
+}

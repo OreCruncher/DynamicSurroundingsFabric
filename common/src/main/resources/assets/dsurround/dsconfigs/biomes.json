@@ -203,6 +203,17 @@
     ]
   },
   {
+    "biomeSelector": "def.isWooded() && (SNOWY || COLD) && !(SWAMP || DEAD || def.isOtherDimension())",
+    "_comment": "Wolves in snowy and cold woods too",
+    "acoustics": [
+      {
+        "factory": "wolf",
+        "conditions": "def.isFairNight() && global.allowScary()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
     "biomeSelector": "BEACH && !ICY",
     "_comment": "Beach",
     "acoustics": [
@@ -415,6 +426,45 @@
     "acoustics": [
       {
         "factory": "turtledove",
+        "conditions": "def.isFairDaylight()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
+    "biomeSelector": "def.isOpenLand() && SWAMP && !(JUNGLE || SNOWY)",
+    "_comment": "Swamps: red-winged blackbirds by day, the usual call there; barred owls through the night",
+    "acoustics": [
+      {
+        "factory": "blackbird",
+        "conditions": "def.isFairDaylight()",
+        "type": "mood",
+        "weight": 15
+      },
+      {
+        "factory": "owl.barred",
+        "conditions": "def.isFairNightOrTwilight()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
+    "biomeSelector": "def.isOpenLand() && (SNOWY || COLD) && !(SWAMP || def.isAnyOcean())",
+    "_comment": "Ravens in snowy and cold lands, where crows aren't",
+    "acoustics": [
+      {
+        "factory": "raven",
+        "conditions": "def.isFairDaylight()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
+    "biomeSelector": "def.isWooded() && (SNOWY || COLD) && !(SWAMP || DEAD || def.isOtherDimension())",
+    "_comment": "Chickadees in snowy and cold woods",
+    "acoustics": [
+      {
+        "factory": "chickadee",
         "conditions": "def.isFairDaylight()",
         "type": "mood"
       }

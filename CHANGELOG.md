@@ -42,7 +42,8 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
   * Steps in the rain sound like the ground: muddy grass squelches, hard ground gives a wet slap, sand, snow and leaves stay quiet. Steps under a roof stay dry
   * Steps in water splash by how deep it is over the feet, and not at all underwater or where the feet are dry
   * Day and night ambience cross through sunset and sunrise, where there was silence: the day's birds fade as the crickets come in (#174)
-  * Animal calls follow the time of day: most in the dawn chorus, fewer at midday and at night. Songbirds and crows sing into dusk, owls call through it, and plains have songbirds. Hawks, eagles and coyotes are heard less often
+  * Animal calls follow the time of day: most in the dawn chorus, fewer at midday and at night. Songbirds and crows sing into dusk, owls call through it, and plains have songbirds. Hawks, eagles and coyotes are heard less often, and wolves howl in snowy and cold woods too
+  * New calls where there were almost none: red-winged blackbirds and barred owls in swamps, ravens in snowy and cold lands, chickadees in snowy and cold woods
 * **Visuals**
   * Steam style: Mist as before, or Vanilla, the game's own geyser puffs, as in the 1.12.2 version
   * Waterfall mist style: Mist as before, or Vanilla, the game's own geyser puffs tinted by the water
