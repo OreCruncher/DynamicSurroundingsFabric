@@ -55,7 +55,8 @@
       },
       {
         "factory": "biome.crickets",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -100,11 +101,13 @@
     "acoustics": [
       {
         "factory": "biome.savanna.day",
-        "conditions": "def.isFairDay()"
+        "conditions": "def.isFairDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.savanna.night",
-        "conditions": "def.isFairNight()"
+        "conditions": "def.isFairDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -114,11 +117,13 @@
     "acoustics": [
       {
         "factory": "biome.plains",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -128,11 +133,13 @@
     "acoustics": [
       {
         "factory": "biome.forest",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -142,11 +149,13 @@
     "acoustics": [
       {
         "factory": "biome.forest.sparse",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -156,7 +165,8 @@
     "acoustics": [
       {
         "factory": "biome.forest.pine",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       }
     ]
   },
@@ -166,11 +176,13 @@
     "acoustics": [
       {
         "factory": "biome.forest.deep",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets.deep",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -274,11 +286,13 @@
     "acoustics": [
       {
         "factory": "biome.bog",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets",
-        "conditions": "!weather.canWaterFreeze() && diurnal.isNight()"
+        "conditions": "!weather.canWaterFreeze() && def.hasDayCycle()",
+        "volume": "def.nightShare()"
       }
     ],
     "fogColor": "#808080",

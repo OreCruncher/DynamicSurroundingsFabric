@@ -180,4 +180,41 @@ public class ScriptDefinitionLoaderTests {
         assertEquals(0.1D, (Double) march.eval(chance), 1e-9D);
         assertEquals(List.of(), log.at(IModLog.Level.ERROR).stream().map(RecordingLog.Entry::message).toList());
     }
+
+    // A conditions function of the shipped file at a sun angle, in degrees from noon: nothing ticks the test engine's
+    // diurnal variables, so the angle goes into the function's text, a share of the day as getCelestialAngle() gives it
+    private double atSunAngle(ScriptDefinitions definitions, String function, double degrees) {
+        var log = new RecordingLog();
+        var engine = conditions(log, "2026-03-15T12:00:00Z");
+        engine.defineScripts(definitions, this.problems::add);
+        var text = ((String) definitions.definitions().get("def." + function).value())
+                .replace("diurnal.getCelestialAngle()", Double.toString(degrees / 360D))
+                .replace("def.nightness()", "(" + ((String) definitions.definitions().get("def.nightness").value())
+                        .replace("diurnal.getCelestialAngle()", Double.toString(degrees / 360D)) + ")");
+        var value = ((Number) engine.eval(new Script(text))).doubleValue();
+        assertEquals(List.of(), log.at(IModLog.Level.ERROR).stream().map(RecordingLog.Entry::message).toList());
+        return value;
+    }
+
+    @Test
+    void dayAndNightLoopsCrossThroughSunsetAndSunrise() {
+        var definitions = this.load(modFile());
+        // DayCycle's sunset is 79 to 94 degrees, its sunrise 259 to 274: the day's loops are whole until sunset, the
+        // night's from its end until sunrise, and the two cross between
+        assertEquals(0D, this.atSunAngle(definitions, "nightness", 0D), 1e-9D, "noon");
+        assertEquals(0D, this.atSunAngle(definitions, "nightness", 78.9D), 1e-3D, "before sunset");
+        assertEquals(0.5D, this.atSunAngle(definitions, "nightness", 86.5D), 0.02D, "halfway through sunset");
+        assertEquals(1D, this.atSunAngle(definitions, "nightness", 94.1D), 1e-3D, "sunset over");
+        assertEquals(1D, this.atSunAngle(definitions, "nightness", 180D), 1e-9D, "midnight");
+        assertEquals(1D, this.atSunAngle(definitions, "nightness", 258.9D), 1e-3D, "before sunrise");
+        assertEquals(0.5D, this.atSunAngle(definitions, "nightness", 266.5D), 0.02D, "halfway through sunrise");
+        assertEquals(0D, this.atSunAngle(definitions, "nightness", 274.1D), 1e-3D, "sunrise over");
+        // As loud together as either alone, all the way through
+        for (double degrees = 75D; degrees <= 100D; degrees += 0.5D) {
+            double day = this.atSunAngle(definitions, "dayShare", degrees);
+            double night = this.atSunAngle(definitions, "nightShare", degrees);
+            assertEquals(1D, day * day + night * night, 1e-9D, degrees + " degrees");
+        }
+        assertEquals(List.of(), this.problems);
+    }
 }

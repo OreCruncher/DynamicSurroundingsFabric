@@ -41,6 +41,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
   * The heartbeat at low health and the rumbling stomach play on the Players slider rather than Ambient
   * Steps in the rain sound like the ground: muddy grass squelches, hard ground gives a wet slap, sand, snow and leaves stay quiet. Steps under a roof stay dry
   * Steps in water splash by how deep it is over the feet, and not at all underwater or where the feet are dry
+  * Day and night ambience cross through sunset and sunrise, where there was silence: the day's birds fade as the crickets come in (#174)
 * **Visuals**
   * Steam style: Mist as before, or Vanilla, the game's own geyser puffs, as in the 1.12.2 version
   * Waterfall mist style: Mist as before, or Vanilla, the game's own geyser puffs tinted by the water
