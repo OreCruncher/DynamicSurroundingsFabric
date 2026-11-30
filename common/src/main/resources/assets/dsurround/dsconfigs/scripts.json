@@ -18,7 +18,13 @@
     "SUNSET_FROM": 0.2194,
     "SUNSET_TO": 0.2611,
     "SUNRISE_FROM": 0.7194,
-    "SUNRISE_TO": 0.7611
+    "SUNRISE_TO": 0.7611,
+    "_calls": "How often animal calls come: the game's default chance a roll (every 4 ticks, one call in 25 s), times a share for the time of day. Fewer at midday and at night, most in the dawn chorus, a smaller rise at dusk",
+    "CALL_CHANCE": 0.008,
+    "CALLS_MIDDAY": 0.7,
+    "CALLS_NIGHT": 0.4,
+    "CALLS_DAWN": 2.0,
+    "CALLS_DUSK": 1.3
   },
   "biome": {
     "_oceans": "Deep oceans are DEEP_OCEAN alone, not OCEAN or SHALLOW_OCEAN",
@@ -50,7 +56,13 @@
     "nightness": "diurnal.getCelestialAngle() < 0.5 ? lib.smoothStep(def.SUNSET_FROM, def.SUNSET_TO, diurnal.getCelestialAngle()) : 1 - lib.smoothStep(def.SUNRISE_FROM, def.SUNRISE_TO, diurnal.getCelestialAngle())",
     "dayShare": "math.sqrt(1 - def.nightness())",
     "nightShare": "math.sqrt(def.nightness())",
-    "isScaryNight":"diurnal.isNight() && global.allowScary()",
+    "isFairNightOrTwilight": "weather.isNotRaining() && def.hasDayCycle() && !diurnal.isDay()",
+    "_callChance": "The dawn chorus from the start of sunrise to well into the morning, the dusk rise over sunset; between them midday's share, and night's as the night comes in",
+    "dawnChorus": "lib.smoothStep(0.70, 0.76, diurnal.getCelestialAngle()) * (1 - lib.smoothStep(0.80, 0.90, diurnal.getCelestialAngle()))",
+    "duskRise": "lib.smoothStep(0.17, 0.22, diurnal.getCelestialAngle()) * (1 - lib.smoothStep(0.24, 0.28, diurnal.getCelestialAngle()))",
+    "callShare": "def.CALLS_MIDDAY + (def.CALLS_NIGHT - def.CALLS_MIDDAY) * def.nightness() + (def.CALLS_DAWN - def.CALLS_MIDDAY) * def.dawnChorus() + (def.CALLS_DUSK - def.CALLS_MIDDAY) * def.duskRise()",
+    "callChance": "def.CALL_CHANCE * def.callShare()",
+    "isScaryNight": "diurnal.isNight() && global.allowScary()",
     "isOutInVillage": "state.isInVillage() && !state.isInside()",
     "isHalloween": "platform.isCurrentDateInRangeOf(10, 31, 7)",
     "halloweenFactor": "def.isHalloween() ? def.HALLOWEEN_FACTOR : 1"

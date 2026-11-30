@@ -181,16 +181,22 @@ public class ScriptDefinitionLoaderTests {
         assertEquals(List.of(), log.at(IModLog.Level.ERROR).stream().map(RecordingLog.Entry::message).toList());
     }
 
+    private static final Pattern FUNCTION_CALL = Pattern.compile("def\\.([A-Za-z_][A-Za-z0-9_]*)\\(\\)");
+
+    // A function's text with the functions it calls written in, and the sun angle in place of getCelestialAngle()
+    private static String inlined(ScriptDefinitions definitions, String function, String angle) {
+        var text = ((String) definitions.definitions().get("def." + function).value())
+                .replace("diurnal.getCelestialAngle()", angle);
+        return FUNCTION_CALL.matcher(text).replaceAll(m -> "(" + inlined(definitions, m.group(1), angle) + ")");
+    }
+
     // A conditions function of the shipped file at a sun angle, in degrees from noon: nothing ticks the test engine's
     // diurnal variables, so the angle goes into the function's text, a share of the day as getCelestialAngle() gives it
     private double atSunAngle(ScriptDefinitions definitions, String function, double degrees) {
         var log = new RecordingLog();
         var engine = conditions(log, "2026-03-15T12:00:00Z");
         engine.defineScripts(definitions, this.problems::add);
-        var text = ((String) definitions.definitions().get("def." + function).value())
-                .replace("diurnal.getCelestialAngle()", Double.toString(degrees / 360D))
-                .replace("def.nightness()", "(" + ((String) definitions.definitions().get("def.nightness").value())
-                        .replace("diurnal.getCelestialAngle()", Double.toString(degrees / 360D)) + ")");
+        var text = inlined(definitions, function, Double.toString(degrees / 360D));
         var value = ((Number) engine.eval(new Script(text))).doubleValue();
         assertEquals(List.of(), log.at(IModLog.Level.ERROR).stream().map(RecordingLog.Entry::message).toList());
         return value;
@@ -215,6 +221,29 @@ public class ScriptDefinitionLoaderTests {
             double night = this.atSunAngle(definitions, "nightShare", degrees);
             assertEquals(1D, day * day + night * night, 1e-9D, degrees + " degrees");
         }
+        assertEquals(List.of(), this.problems);
+    }
+
+    @Test
+    void animalCallsComeMostAtDawnAndLeastAtNight() {
+        var definitions = this.load(modFile());
+        double noon = this.atSunAngle(definitions, "callShare", 0D);
+        double dusk = this.atSunAngle(definitions, "callShare", 81D);
+        double midnight = this.atSunAngle(definitions, "callShare", 180D);
+        double dawn = this.atSunAngle(definitions, "callShare", 281D);
+        assertEquals(0.7D, noon, 1e-9D);
+        assertEquals(0.4D, midnight, 1e-9D);
+        assertEquals(2.0D, dawn, 1e-3D, "the dawn chorus, just after sunrise");
+        assertTrue(dusk > noon && dusk < dawn, "a smaller rise at dusk: " + dusk);
+        // Never a jump: a degree is under 70 ticks
+        double last = this.atSunAngle(definitions, "callShare", 0D);
+        for (double degrees = 1D; degrees <= 360D; degrees += 1D) {
+            double share = this.atSunAngle(definitions, "callShare", degrees % 360D);
+            assertTrue(share >= 0.4D - 1e-9D && share <= 2.0D + 1e-9D, degrees + " degrees: " + share);
+            assertTrue(Math.abs(share - last) < 0.25D, degrees + " degrees jumps from " + last + " to " + share);
+            last = share;
+        }
+        assertEquals(0.008D * dawn, this.atSunAngle(definitions, "callChance", 281D), 1e-9D);
         assertEquals(List.of(), this.problems);
     }
 }

@@ -187,6 +187,11 @@
     ]
   },
   {
+    "biomeSelector": "def.isOpenLand()",
+    "_comment": "Animal calls come by the time of day: most in the dawn chorus, fewer at midday and at night (callChance in scripts.json)",
+    "moodSoundChance": "def.callChance()"
+  },
+  {
     "biomeSelector": "FOREST && !SWAMP && !(COLD || SNOWY || DEAD)",
     "_comment": "Wolf",
     "acoustics": [
@@ -310,7 +315,8 @@
       {
         "factory": "coyote",
         "conditions": "def.isFairNight()",
-        "type": "mood"
+        "type": "mood",
+        "weight": 4
       }
     ]
   },
@@ -320,7 +326,7 @@
     "acoustics": [
       {
         "factory": "crow",
-        "conditions": "def.isFairDay()",
+        "conditions": "def.isFairDaylight()",
         "type": "mood"
       }
     ]
@@ -331,7 +337,7 @@
     "acoustics": [
       {
         "factory": "owl",
-        "conditions": "def.isFairNight()",
+        "conditions": "def.isFairNightOrTwilight()",
         "type": "mood"
       }
     ]
@@ -342,12 +348,23 @@
     "acoustics": [
       {
         "factory": "bird",
-        "conditions": "def.isFairDay()",
+        "conditions": "def.isFairDaylight()",
         "type": "mood"
       },
       {
         "factory": "nightingale",
-        "conditions": "def.isFairDay()",
+        "conditions": "def.isFairDaylight()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
+    "biomeSelector": "PLAINS && !(HOT || COLD || SNOWY || FOREST)",
+    "_comment": "Songbirds on plains, as common there as crows",
+    "acoustics": [
+      {
+        "factory": "bird",
+        "conditions": "def.isFairDaylight()",
         "type": "mood"
       }
     ]
@@ -365,19 +382,19 @@
   },
   {
     "biomeSelector": "!(UNDERGROUND || def.isShallowOcean() || def.isOtherDimension()) && !(MUSHROOM || DEAD || SWAMP || JUNGLE || WASTELAND || SNOWY)",
-    "_comment": "Raptors: hawks and eagles, as often as each other",
+    "_comment": "Raptors: hawks and eagles, as often as each other, and rarer than the common birds",
     "acoustics": [
       {
         "factory": "raptor",
         "conditions": "def.isFairDay()",
         "type": "mood",
-        "weight": 5
+        "weight": 2
       },
       {
         "factory": "eagle",
         "conditions": "def.isFairDay()",
         "type": "mood",
-        "weight": 5
+        "weight": 2
       }
     ]
   },
