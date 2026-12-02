@@ -15,6 +15,7 @@ import net.minecraft.client.gui.screens.options.SoundOptionsScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.sounds.SoundSource;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.gui.credits.CreditsScreen;
 import org.orecruncher.dsurround.gui.sound.IndividualSoundControlScreen;
@@ -79,6 +80,9 @@ public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
                 value -> {
                     soundOptions.recordDucking = value;
                     ContainerManager.resolve(Configuration.class).save();
+                    // Music doesn't tick, and the ducking handler only refreshes it while the ducking moves (nor
+                    // runs at all while singleplayer is paused here), so a record playing now lowers it to this
+                    GameUtils.getSoundManager().refreshCategoryVolume(SoundSource.MUSIC);
                 });
         this.list.addSmall(sliders);
     }

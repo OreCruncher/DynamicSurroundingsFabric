@@ -43,17 +43,23 @@ class CreditsFinderTests {
     private static final CreditsFinder.CreditsEntry OWN = new CreditsFinder.CreditsEntry(Component.literal("Dynamic Surroundings"), "# Ours\n");
 
     /**
-     * A pack with the given root files and {@code namespace -> credits.md} asset files.
+     * A pack with the given root files and {@code namespace -> credits.md} asset files, its id the game's for its
+     * source: a {@link PackSource#DEFAULT} one is from the resource pack folder.
      */
     private static PackResources pack(String title, PackSource source, Map<String, String> rootFiles, Map<String, String> assetFiles) {
-        var location = new PackLocationInfo(title, Component.literal(title), source, Optional.empty());
+        var id = source == PackSource.DEFAULT ? CreditsFinder.PLAYER_PACK_PREFIX + title + ".zip" : title;
+        return pack(id, title, source, rootFiles, assetFiles);
+    }
+
+    private static PackResources pack(String id, String title, PackSource source, Map<String, String> rootFiles, Map<String, String> assetFiles) {
+        var location = new PackLocationInfo(id, Component.literal(title), source, Optional.empty());
         return Fakes.of(PackResources.class, Map.of(
                 "location", args -> location,
                 "getRootResource", args -> supplier(rootFiles.get(((String[]) args[0])[0])),
                 "getNamespaces", args -> assetFiles.keySet(),
                 "getResource", args -> {
-                    var id = (Identifier) args[1];
-                    return id.getPath().equals(CreditsFinder.ASSET_FILE) && args[0] == PackType.CLIENT_RESOURCES ? supplier(assetFiles.get(id.getNamespace())) : null;
+                    var resource = (Identifier) args[1];
+                    return resource.getPath().equals(CreditsFinder.ASSET_FILE) && args[0] == PackType.CLIENT_RESOURCES ? supplier(assetFiles.get(resource.getNamespace())) : null;
                 }));
     }
 
@@ -104,6 +110,20 @@ class CreditsFinderTests {
     }
 
     @Test
+    void neoForgeModPacksAreModsThoughTheirSourceIsDefault() {
+        // NeoForge gives its mod packs the resource pack folder's source; only the id tells them apart
+        var modResources = pack("mod_resources", "Mod Resources", PackSource.DEFAULT, Map.of("CREDITS.md", "a jar's root"),
+                Map.of("dsurround", "# Ours\n", "othermod", "theirs"));
+        var oneMod = pack("mod/thirdmod", "Third Mod", PackSource.DEFAULT, Map.of("CREDITS.md", "its jar's root"),
+                Map.of("thirdmod", "third"));
+        var seasons = pack("Seasons", PackSource.DEFAULT, Map.of("CREDITS.md", "seasons"), Map.of());
+
+        var found = CreditsFinder.find(Optional.of(OWN), List.of(modResources, oneMod, seasons), MODS);
+        assertEquals(List.of("Dynamic Surroundings", "Seasons", "Third Mod", "Other Mod"), names(found));
+        assertEquals(List.of("# Ours\n", "seasons", "third", "theirs"), found.stream().map(CreditsFinder.CreditsEntry::markdown).toList());
+    }
+
+    @Test
     void modPackRootFileIsIgnored() {
         // A mod pack's root may be another mod's jar root, or a loader's group of them, so it would be mislabeled
         var mods = pack("Fabric Mods", PackSource.BUILT_IN, Map.of("CREDITS.md", "someone's"), Map.of());
@@ -120,7 +140,7 @@ class CreditsFinderTests {
     void blankBrokenAndBomFiles() {
         var blank = pack("Blank", PackSource.DEFAULT, Map.of("CREDITS.md", " \n\t\n"), Map.of());
         var bom = pack("Bom", PackSource.DEFAULT, Map.of("CREDITS.md", "﻿# Title"), Map.of());
-        var location = new PackLocationInfo("Broken", Component.literal("Broken"), PackSource.DEFAULT, Optional.empty());
+        var location = new PackLocationInfo(CreditsFinder.PLAYER_PACK_PREFIX + "Broken", Component.literal("Broken"), PackSource.DEFAULT, Optional.empty());
         PackResources broken = Fakes.of(PackResources.class, Map.of(
                 "location", args -> location,
                 "getRootResource", args -> (IoSupplier<InputStream>) () -> {

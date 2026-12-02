@@ -203,9 +203,10 @@ public final class ConfigFuzz {
 
     /**
      * Greedy shrinking: removes members and elements anywhere in the entry, one at a time, for as long as it keeps
-     * failing. The result is small, but not guaranteed to be the smallest possible.
+     * failing, within {@link Shrinking#LIMIT}. The result is small, but not guaranteed to be the smallest possible.
      */
-    public static JsonElement shrink(JsonElement input, Predicate<JsonElement> stillFails) {
+    public static Shrinking.Shrunk<JsonElement> shrink(JsonElement input, Predicate<JsonElement> stillFails) {
+        var budget = new Shrinking.Budget<>(stillFails, Shrinking.LIMIT);
         var current = input.deepCopy();
         boolean removed = true;
         while (removed) {
@@ -220,14 +221,14 @@ public final class ConfigFuzz {
                 var candidateNodes = new ArrayList<Node>();
                 collect(candidate, null, null, -1, candidateNodes);
                 candidateNodes.get(i).remove();
-                if (stillFails.test(candidate)) {
+                if (budget.test(candidate)) {
                     current = candidate;
                     removed = true;
                     break;
                 }
             }
         }
-        return current;
+        return budget.result(current);
     }
 
     public static List<List<Source>> loadSources() {

@@ -52,9 +52,12 @@ public class ModPickerScreen extends Screen {
     private final int total;
     private final @Nullable String current;
     private final Consumer<@Nullable String> onPick;
+    private final Runnable onLeft;
     private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, HEADER_HEIGHT, HeaderAndFooterLayout.DEFAULT_HEADER_AND_FOOTER_HEIGHT);
     private EditBox searchField;
     private ChoiceList list;
+    // Set when going back to the parent, the one way of leaving that doesn't call onLeft
+    private boolean returning;
 
     /**
      * @param parent  the sound settings screen, returned to
@@ -62,14 +65,17 @@ public class ModPickerScreen extends Screen {
      * @param total   how many sounds there are in all
      * @param current the namespace shown now, or null for all
      * @param onPick  told the namespace picked, or null for all
+     * @param onLeft  run if another screen replaces this one, so the parent is never returned to (a disconnect)
      */
-    public ModPickerScreen(Screen parent, List<IndividualSoundControlList.ModChoice> choices, int total, @Nullable String current, Consumer<@Nullable String> onPick) {
+    public ModPickerScreen(Screen parent, List<IndividualSoundControlList.ModChoice> choices, int total, @Nullable String current,
+                           Consumer<@Nullable String> onPick, Runnable onLeft) {
         super(Component.translatable("dsurround.text.soundconfig.picker.title"));
         this.parent = parent;
         this.choices = choices;
         this.total = total;
         this.current = current;
         this.onPick = onPick;
+        this.onLeft = onLeft;
     }
 
     @Override
@@ -116,7 +122,15 @@ public class ModPickerScreen extends Screen {
 
     @Override
     public void onClose() {
+        this.returning = true;
         GameUtils.setScreen(this.parent);
+    }
+
+    @Override
+    public void removed() {
+        if (!this.returning)
+            this.onLeft.run();
+        super.removed();
     }
 
     private Component label(String name, int count, boolean selected) {

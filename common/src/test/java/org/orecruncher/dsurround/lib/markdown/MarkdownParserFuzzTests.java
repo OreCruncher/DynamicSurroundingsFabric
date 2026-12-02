@@ -8,15 +8,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.orecruncher.dsurround.testing.Shrinking;
 
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.function.Predicate;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
@@ -193,9 +192,10 @@ class MarkdownParserFuzzTests {
 
             String problem = safely(property, markdown, options);
             if (problem != null) {
-                String minimal = shrink(markdown, candidate -> safely(property, candidate, options) != null);
-                fail("case %d (seed %d, options #%d): %s%n  minimal input: %s%n  minimal problem: %s%n  original input: %s"
-                        .formatted(i, SEED, optionsIndex, problem, show(minimal), safely(property, minimal, options),
+                var shrunk = Shrinking.text(markdown, candidate -> safely(property, candidate, options) != null);
+                String minimal = shrunk.value();
+                fail("case %d (seed %d, options #%d): %s%n  minimal input%s: %s%n  minimal problem: %s%n  original input: %s"
+                        .formatted(i, SEED, optionsIndex, problem, shrunk.note(), show(minimal), safely(property, minimal, options),
                                 show(markdown)));
             }
         }
@@ -206,33 +206,6 @@ class MarkdownParserFuzzTests {
             return property.apply(markdown, options);
         } catch (Throwable t) {
             return "threw " + t;
-        }
-    }
-
-    /**
-     * Greedy shrinking: repeatedly deletes chunks (large first, down to single characters) as long as the input keeps
-     * failing. The result is small, but not guaranteed to be the smallest possible.
-     */
-    private static String shrink(String input, Predicate<String> stillFails) {
-        String current = input;
-        int chunk = Math.max(1, current.length() / 2);
-        while (true) {
-            boolean removed = false;
-            for (int start = 0; start + chunk <= current.length(); ) {
-                String candidate = current.substring(0, start) + current.substring(start + chunk);
-                if (stillFails.test(candidate)) {
-                    current = candidate;
-                    removed = true;
-                } else {
-                    start += chunk;
-                }
-            }
-            if (!removed) {
-                if (chunk == 1) {
-                    return current;
-                }
-                chunk = Math.max(1, chunk / 2);
-            }
         }
     }
 
@@ -372,12 +345,5 @@ class MarkdownParserFuzzTests {
             }
             return null;
         });
-    }
-
-    @Test
-    void shrinkFindsTheSmallestFailingInput() {
-        assertEquals("AB", shrink("xxAyyBzz-AB-qq", s -> s.contains("AB")));
-        assertEquals("", shrink("anything", s -> true));
-        assertEquals("q", shrink("abcqdef", s -> s.contains("q")));
     }
 }

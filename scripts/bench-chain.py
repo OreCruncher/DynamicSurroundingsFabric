@@ -54,7 +54,8 @@ def powershell(command):
 
 
 def display_timeouts():
-    """The current scheme's display timeouts, AC and DC, in seconds"""
+    """The current scheme's display timeouts, AC and DC, in seconds; empty if powercfg's answer can't be read (it is
+    in the system's language)"""
     out = powershell("powercfg /query SCHEME_CURRENT SUB_VIDEO VIDEOIDLE")
     values = re.findall(r"Current (AC|DC) Power Setting Index: 0x([0-9a-fA-F]+)", out)
     return {kind: int(value, 16) for kind, value in values}
@@ -145,10 +146,16 @@ def main():
     log_folder = ROOT / "build" / "bench-chain" / datetime.now().strftime("%Y%m%d-%H%M%S")
     log_folder.mkdir(parents=True, exist_ok=True)
     timeouts = display_timeouts()
+    # Turned off only when they can be put back: restoring a guess would leave the user's setting lost
+    keep_display_on = "AC" in timeouts and "DC" in timeouts
+    if not keep_display_on:
+        print("Couldn't read the display timeouts from powercfg, so they are left alone: turn the display timeout off "
+              "by hand, or a sleeping display may slow the runs", flush=True)
     results = []
     chain_started = time.time()
     try:
-        set_display_timeouts(0, 0)
+        if keep_display_on:
+            set_display_timeouts(0, 0)
         for i, name in enumerate(chain, 1):
             print(f"[{i}/{len(chain)}] {name} ...", flush=True)
             r = run_scenario(args.platform, args.task, name, log_folder)
@@ -164,7 +171,8 @@ def main():
                 print("    " + describe(again), flush=True)
     finally:
         # Back to what it was, in whole minutes as powercfg sets it
-        set_display_timeouts(timeouts.get("AC", 0) // 60, timeouts.get("DC", 0) // 60)
+        if keep_display_on:
+            set_display_timeouts(timeouts["AC"] // 60, timeouts["DC"] // 60)
 
     hours = (time.time() - chain_started) / 3600
     lines = [f"Chain of {len(chain)} scenarios on {args.platform} ({args.task}), commit {commit}"

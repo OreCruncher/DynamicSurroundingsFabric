@@ -224,9 +224,9 @@ public class LibraryRulesFuzzTests {
             if (decodedAndMatched(baseline, index, source, edited, tried))
                 exercised++;
             if (failure != null) {
-                var minimal = ConfigFuzz.shrink(edited, candidate -> checkBlocks(source, baseline, index, candidate, tried) != null);
-                fail("case %d, %s entry %d: %s%nMinimal entry: %s".formatted(i, source.path(), index, failure,
-                        ConfigFuzz.abbreviate(ConfigFuzz.show(minimal))));
+                var shrunk = ConfigFuzz.shrink(edited, candidate -> checkBlocks(source, baseline, index, candidate, tried) != null);
+                fail("case %d, %s entry %d: %s%nMinimal entry%s: %s".formatted(i, source.path(), index, failure, shrunk.note(),
+                        ConfigFuzz.abbreviate(ConfigFuzz.show(shrunk.value()))));
             }
         }
         // So edited rules reach being applied, not only decoding

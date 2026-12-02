@@ -219,7 +219,7 @@ public class IndividualSoundControlScreen extends Screen {
     private void pickMod() {
         this.pickingMod = true;
         GameUtils.setScreen(new ModPickerScreen(this, this.soundConfigList.modChoices(), this.soundConfigList.totalCount(),
-                this.filter.mod(), mod -> this.setFilter(this.filter.withMod(mod))));
+                this.filter.mod(), mod -> this.setFilter(this.filter.withMod(mod)), this::leftWhilePicking));
     }
 
     /**
@@ -297,11 +297,26 @@ public class IndividualSoundControlScreen extends Screen {
     @Override
     public void removed() {
         this.soundConfigList.close();
-        if (this.enablePlay && !this.pickingMod) {
+        if (!this.pickingMod)
+            this.stopPlaying();
+        super.removed();
+    }
+
+    /**
+     * The mod picker was replaced by a screen other than this one (a disconnect), so this screen won't be back to
+     * undo what it did on opening
+     */
+    private void leftWhilePicking() {
+        this.pickingMod = false;
+        this.stopPlaying();
+    }
+
+    // Undoes what added() did: the sounds played here stop and music carries on
+    private void stopPlaying() {
+        if (this.enablePlay) {
             GameUtils.getSoundManager().stop();
             setMusicPaused(false);
         }
-        super.removed();
     }
 
     private static void setMusicPaused(boolean paused) {

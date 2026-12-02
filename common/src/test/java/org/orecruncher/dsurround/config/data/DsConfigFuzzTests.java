@@ -65,9 +65,10 @@ class DsConfigFuzzTests {
             var edited = edit(random, entries.get(index));
             var problem = check(source, index, edited);
             if (problem != null) {
-                var minimal = shrink(edited, candidate -> check(source, index, candidate) != null);
-                fail("case %d (seed %d): %s, entry %d: %s%n  minimal entry: %s%n  minimal problem: %s%n  edited entry: %s"
-                        .formatted(i, SEED, source.path(), index, problem, show(minimal), check(source, index, minimal), abbreviate(show(edited))));
+                var shrunk = shrink(edited, candidate -> check(source, index, candidate) != null);
+                var minimal = shrunk.value();
+                fail("case %d (seed %d): %s, entry %d: %s%n  minimal entry%s: %s%n  minimal problem: %s%n  edited entry: %s"
+                        .formatted(i, SEED, source.path(), index, problem, shrunk.note(), show(minimal), check(source, index, minimal), abbreviate(show(edited))));
             }
         }
     }
@@ -118,7 +119,7 @@ class DsConfigFuzzTests {
     @Test
     void shrinkRemovesWhatDoesNotMatter() {
         var entry = JsonParser.parseString("{\"a\": 1, \"b\": [1, 2, {\"bad\": true}], \"c\": \"x\"}");
-        var minimal = shrink(entry, e -> show(e).contains("bad"));
+        var minimal = shrink(entry, e -> show(e).contains("bad")).value();
         assertEquals("{\"b\":[{\"bad\":true}]}", show(minimal));
     }
 

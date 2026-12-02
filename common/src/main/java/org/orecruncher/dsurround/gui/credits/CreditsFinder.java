@@ -37,6 +37,8 @@ public final class CreditsFinder {
 
     static final List<String> ROOT_FILES = List.of("CREDITS.md", "credits.md");
     static final String ASSET_FILE = "credits.md";
+    // The id the game gives a pack from the resource pack folder (FolderRepositorySource)
+    static final String PLAYER_PACK_PREFIX = "file/";
 
     private CreditsFinder() {
     }
@@ -68,11 +70,15 @@ public final class CreditsFinder {
 
     /**
      * A pack the player, a server or a world added, as against the game's own and mods' (built in, or a loader's
-     * own source).
+     * own source). The source alone doesn't tell a player's pack from a mod's: NeoForge gives its mod packs
+     * ({@code mod/<id>}, {@code mod_resources}) the same {@link PackSource#DEFAULT} as the resource pack folder's,
+     * so those are told by the folder's {@code file/} id.
      */
     static boolean isResourcePack(PackResources pack) {
-        var source = pack.location().source();
-        return source == PackSource.DEFAULT || source == PackSource.SERVER || source == PackSource.WORLD;
+        var location = pack.location();
+        var source = location.source();
+        return source == PackSource.SERVER || source == PackSource.WORLD
+                || (source == PackSource.DEFAULT && location.id().startsWith(PLAYER_PACK_PREFIX));
     }
 
     private static Optional<String> resourcePackCredits(PackResources pack) {

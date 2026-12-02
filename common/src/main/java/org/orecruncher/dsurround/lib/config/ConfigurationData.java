@@ -14,6 +14,7 @@ import org.orecruncher.dsurround.lib.platform.ModInformation;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,6 +41,9 @@ import java.util.Optional;
  */
 public abstract class ConfigurationData {
 
+    // A refused move of the saved file over the old one is tried this many times, waiting 10, 20, 30... ms between
+    private static final int MOVE_ATTEMPTS = 5;
+    private static final long MOVE_RETRY_MILLIS = 10;
     private static final DateTimeFormatter BACKUP_SUFFIX = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final Map<Class<? extends ConfigurationData>, Collection<ConfigElement<?>>> SPECIFICATIONS = new IdentityHashMap<>();
     private static final Map<Class<? extends ConfigurationData>, ConfigurationData> CONFIGS = new IdentityHashMap<>();
@@ -262,13 +266,36 @@ public abstract class ConfigurationData {
             try (BufferedWriter writer = Files.newBufferedWriter(temp)) {
                 writer.write(CommentedJson.write(this));
             }
-            try {
-                Files.move(temp, this.configFilePath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, this.configFilePath, StandardCopyOption.REPLACE_EXISTING);
-            }
+            replace(temp, this.configFilePath);
         } finally {
             Files.deleteIfExists(temp);
+        }
+    }
+
+    /**
+     * Moves {@code temp} over {@code target}. On Windows the move is refused while another program has the target
+     * open, as a virus scanner or the search indexer briefly does with a file just written (seen as a config save
+     * failing, now and then, in the tests), so a refused move is tried again a few times before giving up.
+     */
+    private static void replace(Path temp, Path target) throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                try {
+                    Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+                return;
+            } catch (AccessDeniedException e) {
+                if (attempt == MOVE_ATTEMPTS)
+                    throw e;
+                try {
+                    Thread.sleep(MOVE_RETRY_MILLIS * attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
         }
     }
 }
