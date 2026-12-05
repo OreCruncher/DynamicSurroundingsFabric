@@ -81,6 +81,7 @@ https://github.com/OreCruncher/DynamicSurroundingsDocs.
 * Biome sounds - Various atmospheric sounds that play based on biomes in the area
   * Seamless blending of sounds as the player moves throughout the world
   * Handles Minecraft biomes as well as many modded ones
+  * Reworked sounds, every one of them cleared for commercial use, with new whales, seagulls, rain and forest and jungle loops (26.3-5.2.0+)
 * Client side wind simulation (1.21.1-0.4.7+)
   * Varying direction and speed over time
   * Influences the drift of particles of the mod, such as steam and fire jets
@@ -145,12 +146,15 @@ https://github.com/OreCruncher/DynamicSurroundingsDocs.
 * Individual Sound Control - Set a key bind and activate in-game
   * Use this feature to block, cull, and control the volume at which sounds play
   * Each sound's reset button puts it back as it was when the screen opened, or to the mod's defaults with Ctrl held (26.3-5.2.0+)
+* Volume sliders for Footsteps, Biomes, Animals and Block Ambience on the game's Music & Sounds page, from off to 400% (26.3-5.3.0+)
+* Records duck the other sounds: near a playing jukebox, the mod's biome, animal and weather sounds and the music turn down (26.3-5.3.0+)
 * Replace Minecraft's thunder sound with improved versions.
 * Remap of block step sounds to "improved" versions (basically a lighter weight Presence Footsteps)
   * Armor sounds by what it's made of: leather, chain, plate, crystal and heavy armor each have their own footstep accent, hotbar and swing sounds, modded armor included (26.3-5.3.0+)
   * Other players and humanoid mobs will also have these step sound remaps!
+* Script definitions let modpacks name constants and functions once in `scripts.json` and use them in any of the mod's scripts (26.3-5.2.0+)
 * Various "DS" client side commands for dumping configuration information. Useful for authors wanting to see how things are configured at runtime.
-* Compatibility with Serene Seasons - variations in seasons and temperatures can influence effects.
+* Compatibility with Serene Seasons and Ecliptic Seasons (26.3-5.3.0+) - variations in seasons and temperatures can influence effects.
 * Compass and clock display when holding a compass or clock
   * Compass shown as a band that slides with the heading, or as a compass rose laid flat in front of the player (1.21.1-0.4.7+)
   * Clock shown as text, or as a pocket watch (worn and round, or square in pixel art) whose hands tick from minute to minute, with windows for day or night and the season or moon phase (1.21.1-0.4.7+)

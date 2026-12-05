@@ -25,6 +25,10 @@ sound and visual effects.
     * Replaces Minecraft's bolts, and adds bolts, spider lightning, and flashes in the clouds through a thunderstorm, mostly upwind
     * Thunder from each strike arrives later the farther away it is
     * Can be turned off in the Scary Content options
+* Dynamic clouds that change with the weather (experimental) (1.21.1-0.4.8+)
+    * Fair-weather clouds build up through the afternoon; a storm closes them into a low, dark deck
+    * Cloudier over wet biomes than dry, and the same for every player in a world
+    * Lit from inside by lightning
 * Ground fog in swamps and eerie biomes (experimental) (1.21.1-0.4.7+)
     * Hugs the ground, and drifts a bit based on wind
     * Intense rain will diminish the effect, but will come back once rain has finished
@@ -71,13 +75,15 @@ sound and visual effects.
 * Individual Sound Control - Set a key bind and activate in-game
     * Use this feature to block, cull, and control the volume at which sounds play
     * Each sound's reset button puts it back as it was when the screen opened, or to the mod's defaults with Ctrl held (26.3-5.2.0+)
+* Volume sliders for Footsteps, Biomes, Animals and Block Ambience on the game's Music & Sounds page, from off to 400% (26.3-5.3.0+)
+* Records duck the other sounds: near a playing jukebox, the mod's biome, animal and weather sounds and the music turn down (26.3-5.3.0+)
 * Replace Minecraft's thunder sound with improved versions.
 * Remap of block step sounds to "improved" versions (basically a lighter weight Presence Footsteps)
     * Armor sounds by what it's made of: leather, chain, plate, crystal and heavy armor each have their own footstep accent, hotbar and swing sounds, modded armor included (26.3-5.3.0+)
     * Other players and humanoid mobs will also have these step sound remaps!
 * Script definitions let modpacks name constants and functions once in `scripts.json` and use them in any of the mod's scripts (26.3-5.2.0+)
 * Various "DS" client side commands for dumping configuration information. Useful for authors wanting to see how things are configured at runtime.
-* Compatibility with Serene Seasons - variations in seasons and temperatures can influence effects.
+* Compatibility with Serene Seasons and Ecliptic Seasons (26.3-5.3.0+) - variations in seasons and temperatures can influence effects.
 * Compass and clock display when holding a compass or clock
   * Compass shown as a band that slides with the heading, or as a compass rose laid flat in front of the player (1.21.1-0.4.7+)
   * Clock shown as text, or as a pocket watch (worn and round, or square in pixel art) whose hands tick from minute to minute, with windows for day or night and the season or moon phase (1.21.1-0.4.7+)
