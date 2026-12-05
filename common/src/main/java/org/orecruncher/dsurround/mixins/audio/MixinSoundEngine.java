@@ -100,8 +100,16 @@ public abstract class MixinSoundEngine {
      * <p>
      * Only the channel handle is taken from play()'s locals, found by its type (there is one), so a change to play()'s
      * other locals, by a Minecraft update, a NeoForge patch or another mod, doesn't stop this applying.
+     * <p>
+     * NeoForge from 26.3.0.119 keeps only the loaded check and its PlaySoundEvent in play() and hands the sound on to
+     * playWithoutEvent(), which holds the rest of vanilla's play(); so this and the other injections into the body name
+     * both, and each applies to whichever has it (#225). The HEAD injection stays on play(), before NeoForge's event,
+     * as it was before the split.
      */
-    @Inject(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/ChannelAccess$ChannelHandle;execute(Ljava/util/function/Consumer;)V", shift = At.Shift.AFTER))
+    @Inject(method = {
+            "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;",
+            "playWithoutEvent(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;"
+    }, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/ChannelAccess$ChannelHandle;execute(Ljava/util/function/Consumer;)V", shift = At.Shift.AFTER))
     public void dsurround$onSoundPlay(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir, @Local ChannelAccess.ChannelHandle handle) {
         try {
             EnhancedSoundProcessor.onSoundPlay(instance, handle);
@@ -145,6 +153,7 @@ public abstract class MixinSoundEngine {
      */
     @WrapOperation(method = {
             "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;",
+            "playWithoutEvent(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;",
             "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F"
     }, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"))
     private float dsurround$calculateVolume(SoundEngine soundEngine, float volume, SoundSource soundsource, Operation<Float> original, @Local(argsOnly = true) SoundInstance sound) {
@@ -158,7 +167,10 @@ public abstract class MixinSoundEngine {
         }
     }
 
-    @Inject(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;<init>(DDD)V"), cancellable = true)
+    @Inject(method = {
+            "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;",
+            "playWithoutEvent(Lnet/minecraft/client/resources/sounds/SoundInstance;)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;"
+    }, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;<init>(DDD)V"), cancellable = true)
     private void dsurround$soundRangeCheck(SoundInstance soundInstance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
         try {
             // A sound out of range plays silently in the game, so one that is over before it could be heard is

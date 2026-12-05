@@ -91,6 +91,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
   * Fixed an error from a mod's item that can be worn but has no equip sound
   * Tags could be read half-rebuilt by another thread (Async Particles' weather) during a reload
   * A crash on every tick when another mod handed the world a biome the game's biome registry doesn't hold (#221)
+  * A crash at startup with NeoForge 26.3.0.119 and later, which moved the body of the game's sound playing to a method of its own (#225)
 
 > ### DynamicSurroundings-26.3-5.2.0
 

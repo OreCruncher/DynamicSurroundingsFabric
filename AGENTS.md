@@ -290,6 +290,10 @@ is known of 26.4.
   `WeatherEffectRenderer.render` takes the level render state too, and the vanilla one only forwards to it), so give
   the descriptor, or every overload's, wherever NeoForge might add one: the injection still "applies", to a method
   nothing calls, and neither `OptionalHook` nor a clean launch notices.
+  NeoForge also moves a method's body into a new one in a later build: 26.3.0.119 left `SoundEngine.play` only its
+  event and moved the rest to `playWithoutEvent`, and our injections into the body crashed every launch (#225). Name
+  both methods for an injection into the body (the one that has it applies), and keep HEAD on the public one. A
+  newer NeoForge is tried with `-Pneoforge_version=<build>` on any run.
 
 ## Test conventions
 - Anything touching `Blocks`, `BiomeTrait`, tag classes, etc. needs the game bootstrapped first. Use a static block
@@ -701,7 +705,7 @@ is known of 26.4.
 - The user commits; don't commit unless asked.
 
 ## Branches
-- `main`: the 26.x line, on 26.3 (NeoForge 26.3.0.101, Architectury 22.0.5, Cloth Config 26.3.159; NeoForge's
+- `main`: the 26.x line, on 26.3 (NeoForge 26.3.0.119 to build and run, 26.3.0.101+ for players, Architectury 22.0.5, Cloth Config 26.3.159; NeoForge's
   client launch class is `net.neoforged.fml.startup.Client`). 5.2.0 is the latest release (tag `26.3-5.2.0`); the 26.x line has the
   realistic aurora, which 1.21.11 doesn't (see Versions). Never rebase it.
   - It came from `OreCruncher/26.2`, the 26.2 port, started from 0.4.5 and carrying 0.4.6 through 0.4.9, moved to 26.3
