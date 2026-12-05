@@ -82,6 +82,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
 * **Visuals**
   * Beach waves rolled foam over water-logged blocks at the water's edge (a dock of slabs or stairs) onto the ground behind
   * Beach waves took seagrass and kelp reaching the surface for a shore and rolled foam onto it
+  * With Particles at Decreased, snow never stuck to the sides of walls and trees, rain never ran down windows, and rain blown in under cover left no splashes or damp spots
 * **Music**
   * The music toast showed for only a moment, and long credits overflowed its background
 * **Commands and diagnostics**

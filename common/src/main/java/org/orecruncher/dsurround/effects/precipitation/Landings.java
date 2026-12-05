@@ -107,12 +107,13 @@ public final class Landings {
                        ParticleStatus status, RandomSource random) {
         if (status == ParticleStatus.MINIMAL)
             return;
-        int landings = status == ParticleStatus.DECREASED ? field.landings() / 2 : field.landings();
+        int landings = field.landings();
+        int step = landingStep(status);
         int maxSpots = PrecipitationField.forArea(MAX_DAMP_SPOTS_PER_TICK, field.radius());
         int spots = 0;
         int traces = 0;
 
-        for (int i = 0; i < landings; i++) {
+        for (int i = 0; i < landings; i += step) {
             double x = field.landingX(i);
             double z = field.landingZ(i);
             if (field.landingBlownIn(i)) {
@@ -146,6 +147,15 @@ public final class Landings {
                 level.addParticle(ParticleTypes.RAIN, x, y, z, 0D, 0D, 0D);
             }
         }
+    }
+
+    /**
+     * Every how many landings one is followed on: every other one with particles Decreased. Taken across the whole list,
+     * not its first half: those blown in come last (the world answers for them after the step), and a first half left
+     * them all out, so no snow stuck to walls and no rain ran down windows.
+     */
+    static int landingStep(ParticleStatus status) {
+        return status == ParticleStatus.DECREASED ? 2 : 1;
     }
 
     /**
