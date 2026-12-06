@@ -20,6 +20,7 @@ import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.runtime.weather.WindService;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 import org.orecruncher.dsurround.sound.ISoundFactory;
+import org.orecruncher.dsurround.sound.VolumeCategories;
 
 public final class BiomeSoundHandler extends AbstractClientHandler {
 
@@ -64,6 +65,9 @@ public final class BiomeSoundHandler extends AbstractClientHandler {
                 var acoustic = entry.getAcoustic();
                 // Where the air is still, there is no wind to hear
                 if (acoustic.followsWind() && this.windService.isStill())
+                    continue;
+                // Not played at all while its category volume (Biomes, Animals) is off
+                if (VolumeCategories.isSilenced(acoustic, this.config.soundOptions.categoryVolumes))
                     continue;
                 // An entry's own volume (a blend by height, say) scales its share; at 0 it isn't playing
                 var own = entry.volume();
@@ -122,9 +126,10 @@ public final class BiomeSoundHandler extends AbstractClientHandler {
                 playerSounds.addAll(internalVillageBiomeInfo.findBiomeSoundMatches());
             }
 
+            var volumes = this.config.soundOptions.categoryVolumes;
             playerSounds.forEach(entry -> {
                 var own = entry.volume();
-                if (own > 0F)
+                if (own > 0F && !VolumeCategories.isSilenced(entry.getAcoustic(), volumes))
                     this.workMap.put(entry.getAcoustic(), own);
             });
 
@@ -144,15 +149,21 @@ public final class BiomeSoundHandler extends AbstractClientHandler {
         if (player == null || info == null)
             return;
 
-        info.getExtraSound(SoundEventType.MOOD, RANDOM).ifPresent(s -> {
-            var instance = s.createAsMood(player, MOOD_SOUND_MIN_RANGE, MOOD_SOUND_MAX_RANGE);
-            this.audioPlayer.play(instance);
-        });
+        // Calls in a category turned off (Animals, Biomes) aren't played at all
+        var volumes = this.config.soundOptions.categoryVolumes;
+        info.getExtraSound(SoundEventType.MOOD, RANDOM)
+                .filter(s -> !VolumeCategories.isSilenced(s, volumes))
+                .ifPresent(s -> {
+                    var instance = s.createAsMood(player, MOOD_SOUND_MIN_RANGE, MOOD_SOUND_MAX_RANGE);
+                    this.audioPlayer.play(instance);
+                });
 
-        info.getExtraSound(SoundEventType.ADDITION, RANDOM).ifPresent(s -> {
-            var instance = s.createAsAdditional();
-            this.audioPlayer.play(instance);
-        });
+        info.getExtraSound(SoundEventType.ADDITION, RANDOM)
+                .filter(s -> !VolumeCategories.isSilenced(s, volumes))
+                .ifPresent(s -> {
+                    var instance = s.createAsAdditional();
+                    this.audioPlayer.play(instance);
+                });
     }
 
     private void queueAmbientSounds() {

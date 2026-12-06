@@ -51,6 +51,11 @@ DEFAULTS = {
     # Spiky clips (sparks, clicks) can't reach the target level under the ceiling: a fast limiter shaves the spikes,
     # a few milliseconds each, so the rest can. Only what would cross the ceiling is touched. False leaves them quieter
     "limit": True,
+    # A gentle gate for background left between calls after cleaning: {"threshold": dBFS, "range": dB, "ratio",
+    # "attack": ms, "release": ms, "knee"}, applied once the clip is at its level (so the threshold is against the
+    # target), turning sound under the threshold down by at most range dB. A deep range or a fast release cuts the
+    # calls' tails: the barred owl's -12 dB and 300 ms were the middle between too much background and too little tail
+    "gate": None,
     "quality": 5,               # libvorbis -q:a
 }
 
@@ -159,6 +164,10 @@ def main():
             # within half a dB
             for _ in range(4 if limit else 1):
                 chain = [f"volume={gain:.2f}dB"]
+                if s["gate"]:
+                    g = dict({"ratio": 3, "attack": 8, "release": 300, "knee": 3}, **s["gate"])
+                    chain.append(f"agate=threshold={10 ** (g['threshold'] / 20):.5f}:range={10 ** (-g['range'] / 20):.4f}"
+                                 f":ratio={g['ratio']}:attack={g['attack']}:release={g['release']}:knee={g['knee']}")
                 if limit:
                     # Sample peaks a dB under the ceiling, as true peaks sit a little over them; at 4x, so they're caught
                     ceiling = 10 ** ((s["max_true_peak"] - 1.0) / 20)

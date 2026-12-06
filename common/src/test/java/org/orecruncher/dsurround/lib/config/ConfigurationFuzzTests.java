@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.testing.Shrinking;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -28,7 +29,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Function;
-import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -169,12 +169,6 @@ class ConfigurationFuzzTests {
         // The base the text edits start from must itself pass
         var problem = this.check(new Case(defaultsText, Map.of()));
         assertEquals(null, problem);
-    }
-
-    @Test
-    void shrinkFindsTheSmallestFailingInput() {
-        assertEquals("AB", shrink("xxAyyBzz-AB-qq", s -> s.contains("AB")));
-        assertEquals("", shrink("anything", s -> true));
     }
 
     // ---- The properties --------------------------------------------------------------------------------------
@@ -431,9 +425,10 @@ class ConfigurationFuzzTests {
             var problem = this.safely(c);
             if (problem != null) {
                 // Shrink the text alone: the settings to keep would no longer match it
-                var minimal = shrink(c.input(), candidate -> this.safely(new Case(candidate, Map.of())) != null);
-                fail("case %d (seed %d): %s%n  minimal input: %s%n  minimal problem: %s%n  original input: %s"
-                        .formatted(i, SEED, problem, show(minimal), this.safely(new Case(minimal, Map.of())), show(c.input())));
+                var shrunk = Shrinking.text(c.input(), candidate -> this.safely(new Case(candidate, Map.of())) != null);
+                var minimal = shrunk.value();
+                fail("case %d (seed %d): %s%n  minimal input%s: %s%n  minimal problem: %s%n  original input: %s"
+                        .formatted(i, SEED, problem, shrunk.note(), show(minimal), this.safely(new Case(minimal, Map.of())), show(c.input())));
             }
         }
     }
@@ -443,32 +438,6 @@ class ConfigurationFuzzTests {
             return this.check(c);
         } catch (Throwable t) {
             return "threw " + t;
-        }
-    }
-
-    /**
-     * Greedy shrinking: repeatedly deletes chunks (large first, down to single characters) as long as the input keeps
-     * failing. The result is small, but not guaranteed to be the smallest possible.
-     */
-    private static String shrink(String input, Predicate<String> stillFails) {
-        String current = input;
-        int chunk = Math.max(1, current.length() / 2);
-        while (true) {
-            boolean removed = false;
-            for (int start = 0; start + chunk <= current.length(); ) {
-                String candidate = current.substring(0, start) + current.substring(start + chunk);
-                if (stillFails.test(candidate)) {
-                    current = candidate;
-                    removed = true;
-                } else {
-                    start += chunk;
-                }
-            }
-            if (!removed) {
-                if (chunk == 1)
-                    return current;
-                chunk = Math.max(1, chunk / 2);
-            }
         }
     }
 

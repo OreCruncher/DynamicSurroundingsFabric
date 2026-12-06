@@ -25,6 +25,18 @@ public class LandingsTests {
     }
 
     @Test
+    void decreasedParticlesStillFollowTheLandingsBlownIn() {
+        // Regression: Decreased followed the first half of the landings only, and those blown in come last, so snow
+        // never stuck to the sides of things. Every other one, across the whole list, reaches them.
+        assertEquals(1, Landings.landingStep(net.minecraft.server.level.ParticleStatus.ALL));
+        int step = Landings.landingStep(net.minecraft.server.level.ParticleStatus.DECREASED);
+        assertEquals(2, step);
+        int landings = 10;
+        int lastFollowed = (landings - 1) / step * step;
+        assertTrue(lastFollowed >= landings - step, "the end of the list, where blown-in landings are, is reached");
+    }
+
+    @Test
     void aFleckLiesOnTheFaceThatWasHit() {
         for (var direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
             byte face = Landings.face(direction);

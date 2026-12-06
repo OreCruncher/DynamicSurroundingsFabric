@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.effects.precipitation;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.orecruncher.dsurround.effects.QuadWriter;
 import org.orecruncher.dsurround.lib.logging.IModLog;
@@ -19,10 +20,11 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 /**
- * The weather's quads, built ahead on another thread: as the level starts to be drawn ({@link #begin}), once the camera
- * is set for the frame, so they are written while the render thread draws the terrain, and the weather's pass only
+ * The weather's quads, built ahead on another thread: as soon as the camera is set for the frame ({@link #begin}), so
+ * they are written while the render thread extracts and draws the level, and the weather's pass only
  * uploads and draws them ({@link #draw}). Writing them, every drop facing the camera and placed between its ticks, was
  * the largest part of the weather's time on the render thread.
  * <p>
@@ -77,6 +79,16 @@ public final class DropMeshes implements AutoCloseable {
         }
 
         /**
+         * Says the snow flecks, window streaks and damp spots changed, so the next build packs them again for the GPU (see
+         * {@link PackedMarks}): once a tick, by the client tick, after it has changed them. The drops say so themselves.
+         */
+        public void marksChanged() {
+            this.flecks.packed.invalidate();
+            this.streaks.packed.invalidate();
+            this.spots.packed.invalidate();
+        }
+
+        /**
          * Whether there is nothing of any kind to draw
          */
         public boolean isEmpty() {
@@ -93,9 +105,11 @@ public final class DropMeshes implements AutoCloseable {
      * @param scales     how big rain and snow are drawn
      * @param rainColor  the rain's color, the drops on windows' too
      * @param spot       the damp spots' sprite, from the particle atlas
+     * @param gpuDrops   whether the drops and what they left are made on the GPU (see {@link GpuDrops} and
+     *                   {@link GpuMarks}), and not built here
      */
     public record Style(List<Snowflakes.Flake> snowflakes, int largest, TextureAtlasSprite[] dust, DropScales scales,
-                        RainColor rainColor, TextureAtlasSprite spot) {
+                        RainColor rainColor, TextureAtlasSprite spot, boolean gpuDrops) {
 
         List<String> differences(Style other) {
             var changed = new ArrayList<String>();
@@ -111,6 +125,8 @@ public final class DropMeshes implements AutoCloseable {
                 changed.add("rain color %s to %s".formatted(this.rainColor, other.rainColor));
             if (this.spot != other.spot)
                 changed.add("damp spot sprite");
+            if (this.gpuDrops != other.gpuDrops)
+                changed.add("rain, snow and dust made on the GPU");
             return changed;
         }
     }
@@ -157,7 +173,8 @@ public final class DropMeshes implements AutoCloseable {
 
         /**
          * What differs in {@code now} from what these were built for, the first difference found; null if they are for
-         * it
+         * it. The sides of the view aren't compared: built ahead, they are the last frame's, which
+         * {@link PrecipitationRenderer.Sides#SLACK} allows for.
          */
         @Nullable
         Mismatch mismatch(Request now) {
@@ -194,9 +211,59 @@ public final class DropMeshes implements AutoCloseable {
         }
     }
 
+    /**
+     * One frame's drawing: the drops, the camera, the partial tick and the settings every kind is drawn with, so all of
+     * them are checked against what was built ahead alike. The view is worked out once, when the first kind is written
+     * by the CPU; drawn on the GPU, it never is.
+     */
+    public final class Frame {
+        private final Sources sources;
+        private final Camera camera;
+        private final float partialTick;
+        private final Style style;
+        @Nullable
+        private Request request;
+
+        private Frame(Sources sources, Camera camera, float partialTick, Style style) {
+            this.sources = sources;
+            this.camera = camera;
+            this.partialTick = partialTick;
+            this.style = style;
+        }
+
+        public Sources sources() {
+            return this.sources;
+        }
+
+        public Camera camera() {
+            return this.camera;
+        }
+
+        public float partialTick() {
+            return this.partialTick;
+        }
+
+        public Style style() {
+            return this.style;
+        }
+
+        Request request() {
+            var request = this.request;
+            if (request == null) {
+                request = new Request(this.sources, PrecipitationRenderer.View.of(this.camera, DropMeshes.this.projection.get()),
+                        this.partialTick, this.style);
+                this.request = request;
+            }
+            return request;
+        }
+    }
+
     private static final Kind[] KINDS = Kind.values();
 
     private final IModLog logger;
+    // The projection the level is drawn with, for leaving out what is outside the view; null to leave out only what is
+    // behind the camera. Asked as the build starts, before this frame's is made, so it is the last frame's.
+    private final Supplier<@Nullable Matrix4fc> projection;
     // What has been logged, once each, for a session
     private final EnumSet<Behind> reported = EnumSet.noneOf(Behind.class);
     // Each kind, built ahead
@@ -213,7 +280,16 @@ public final class DropMeshes implements AutoCloseable {
     private int drawnBehind;
 
     public DropMeshes(IModLog logger) {
+        this(logger, () -> null);
+    }
+
+    /**
+     * @param projection the projection the level is drawn with (see LevelProjection), asked on the render thread as
+     *                   a frame's quads are begun or written; what returns null leaves out only what is behind the camera
+     */
+    public DropMeshes(IModLog logger, Supplier<@Nullable Matrix4fc> projection) {
         this.logger = logger;
+        this.projection = projection;
         for (var kind : KINDS)
             this.ahead[kind.ordinal()] = new QuadWriter(kind.format);
         for (var format : QuadWriter.Format.values())
@@ -228,15 +304,34 @@ public final class DropMeshes implements AutoCloseable {
         this.discard();
         if (sources.isEmpty())
             return;
-        var request = new Request(sources, PrecipitationRenderer.View.of(camera), partialTick, style);
+        var request = new Request(sources, PrecipitationRenderer.View.of(camera, this.projection.get()), partialTick, style);
         this.request = request;
         this.pending = CompletableFuture.runAsync(() -> this.build(request), executor);
     }
 
     // On the executor's thread
     private void build(Request request) {
+        if (request.style().gpuDrops()) {
+            // All made on the GPU: what is left here is packing what changed since the last tick, so the render thread
+            // only uploads it
+            pack(request);
+            return;
+        }
         for (var kind : KINDS)
             build(kind, this.ahead[kind.ordinal()], request);
+    }
+
+    /**
+     * Packs the drops and what they left, if they changed since they were last, for the GPU (see {@link GpuDrops},
+     * {@link GpuMarks}), around the request's camera
+     */
+    static void pack(Request request) {
+        var sources = request.sources();
+        var cam = request.view().position();
+        sources.field().packed(cam.x, cam.y, cam.z);
+        sources.flecks().packed(cam.x, cam.y, cam.z);
+        sources.streaks().packed(cam.x, cam.y, cam.z);
+        sources.spots().packed(cam.x, cam.y, cam.z);
     }
 
     /**
@@ -246,29 +341,36 @@ public final class DropMeshes implements AutoCloseable {
     static void build(Kind kind, QuadWriter quads, Request request) {
         var sources = request.sources();
         var style = request.style();
-        var cam = request.view().position();
+        var view = request.view();
         float partialTick = request.partialTick();
         switch (kind) {
-            case DROPS, DUST -> PrecipitationRenderer.build(sources.field(), quads, request.view(), partialTick,
+            case DROPS, DUST -> PrecipitationRenderer.build(sources.field(), quads, view, partialTick,
                     kind == Kind.DUST, style.snowflakes(), style.largest(), style.dust(), style.scales(), style.rainColor());
-            case FLECKS -> PrecipitationRenderer.build(sources.flecks(), quads, cam, partialTick, style.snowflakes(),
+            case FLECKS -> PrecipitationRenderer.build(sources.flecks(), quads, view, partialTick, style.snowflakes(),
                     style.largest(), style.scales().snow());
-            case STREAKS -> PrecipitationRenderer.build(sources.streaks(), quads, cam, partialTick, style.rainColor());
-            case SPOTS -> PrecipitationRenderer.build(sources.spots(), quads, cam, partialTick, style.spot());
+            case STREAKS -> PrecipitationRenderer.build(sources.streaks(), quads, view, partialTick, style.rainColor());
+            case SPOTS -> PrecipitationRenderer.build(sources.spots(), quads, view, partialTick, style.spot());
         }
     }
 
     /**
-     * Draws the quads of a kind with {@code drawer}: those built ahead, if they were built for this camera, partial
-     * tick and settings and not drawn yet; otherwise written now
+     * A frame's drawing, for {@link #draw}: once a frame, as its drawing starts
+     */
+    public Frame frame(Sources sources, Camera camera, float partialTick, Style style) {
+        return new Frame(sources, camera, partialTick, style);
+    }
+
+    /**
+     * Draws the quads of a kind with {@code drawer}: those built ahead, if they were built for the frame's camera,
+     * partial tick and settings and not drawn yet; otherwise written now
      *
      * @return how many quads were drawn
      * @throws RuntimeException what the build threw, if it failed
      */
-    public int draw(Kind kind, Sources sources, Camera camera, float partialTick, Style style, Drawer drawer) {
-        if (!sources.hasAny(kind))
+    public int draw(Kind kind, Frame frame, Drawer drawer) {
+        if (!frame.sources().hasAny(kind))
             return 0;
-        var now = new Request(sources, PrecipitationRenderer.View.of(camera), partialTick, style);
+        var now = frame.request();
         var mismatch = this.mismatch(kind, now);
         if (mismatch != null) {
             this.drawnBehind++;

@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
+import org.orecruncher.dsurround.profiling.BlockQuerySamples;
 import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
 
 import java.util.Optional;
@@ -55,8 +56,18 @@ public abstract class AbstractSeasonProvider implements ISeasonalInformation {
     @Override
     public abstract boolean isLate();
 
+    // The temperature and precipitation questions are timed here while /dsprofile records (BlockQuerySamples), whatever
+    // the provider: a seasons mod answers them with its own hooks, past the level oracle. Providers answer them in
+    // temperatureAt, precipitationAt and precipitates
     @Override
-    public abstract float getTemperatureAt(BlockPos blockPos);
+    public final float getTemperatureAt(BlockPos blockPos) {
+        final long began = BlockQuerySamples.SEASON_TEMPERATURE.begin();
+        var temperature = this.temperatureAt(blockPos);
+        BlockQuerySamples.SEASON_TEMPERATURE.end(began);
+        return temperature;
+    }
+
+    protected abstract float temperatureAt(BlockPos blockPos);
 
     @Override
     public boolean isColdTemperature(BlockPos blockPos) {
@@ -69,7 +80,23 @@ public abstract class AbstractSeasonProvider implements ISeasonalInformation {
     }
 
     @Override
-    public boolean hasPrecipitationAt(BlockPos blockPos) {
+    public boolean snowsAt(BlockPos blockPos, float temperature) {
+        return temperature < SNOW_TEMPERATURE;
+    }
+
+    @Override
+    public final boolean hasPrecipitationAt(BlockPos blockPos) {
+        final long began = BlockQuerySamples.SEASON_PRECIPITATION.begin();
+        var precipitates = this.precipitates(blockPos);
+        BlockQuerySamples.SEASON_PRECIPITATION.end(began);
+        return precipitates;
+    }
+
+    /**
+     * Whether anything falls at all in the biome at {@code blockPos}: the biome's own setting, unless a seasons mod's
+     * seasons decide
+     */
+    protected boolean precipitates(BlockPos blockPos) {
         return this.levelOracle.biomeHolder(blockPos).value().hasPrecipitation();
     }
 
@@ -79,7 +106,14 @@ public abstract class AbstractSeasonProvider implements ISeasonalInformation {
     }
 
     @Override
-    public abstract Biome.Precipitation getPrecipitationAt(BlockPos blockPos);
+    public final Biome.Precipitation getPrecipitationAt(BlockPos blockPos) {
+        final long began = BlockQuerySamples.SEASON_PRECIPITATION.begin();
+        var precipitation = this.precipitationAt(blockPos);
+        BlockQuerySamples.SEASON_PRECIPITATION.end(began);
+        return precipitation;
+    }
+
+    protected abstract Biome.Precipitation precipitationAt(BlockPos blockPos);
 
     @Override
     public Biome.Precipitation getActivePrecipitationAt(BlockPos pos) {
@@ -98,8 +132,8 @@ public abstract class AbstractSeasonProvider implements ISeasonalInformation {
             return Biome.Precipitation.NONE;
         }
 
-        // Use the temperature of the biome to get whether it is raining or snowing
-        return this.isSnowTemperature(pos) ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN;
+        // Rain or snow: by the temperature, or the seasons mod's own say
+        return this.snowsAt(pos, this.getTemperatureAt(pos)) ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN;
     }
 
     @Override

@@ -45,6 +45,11 @@ public abstract class SoftPuffParticle extends SingleQuadParticle {
      * How far it turns each tick, in radians
      */
     protected float rollSpeed;
+    /**
+     * Eases its fades (smoothstep) rather than fading linearly, so it lingers faintly before it is gone. For solid
+     * sprites (the vanilla styles'), whose outline shows to the end of a linear fade, where the mist's soft edges hide it.
+     */
+    protected boolean easedFade;
 
     /**
      * @param sprite  its sprite, kept for its life
@@ -108,7 +113,10 @@ public abstract class SoftPuffParticle extends SingleQuadParticle {
     @Override
     public void extract(@NotNull QuadParticleRenderState state, @NotNull Camera camera, float partialTick) {
         // Set each frame, so the fades are smooth rather than stepping once a tick
-        this.alpha = this.peakAlpha * fade(this.lifeFraction(partialTick), this.fadeIn, this.fadeOut);
+        var fade = fade(this.lifeFraction(partialTick), this.fadeIn, this.fadeOut);
+        if (this.easedFade)
+            fade = fade * fade * (3F - 2F * fade);
+        this.alpha = this.peakAlpha * fade;
         super.extract(state, camera, partialTick);
     }
 

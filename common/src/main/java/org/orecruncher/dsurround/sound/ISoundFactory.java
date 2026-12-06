@@ -7,10 +7,14 @@ import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.sounds.Music;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.lib.math.MathStuff;
+import org.orecruncher.dsurround.runtime.audio.FixedFilter;
 
 @SuppressWarnings("unused")
 public interface ISoundFactory {
@@ -19,6 +23,11 @@ public interface ISoundFactory {
      * Gets the resource location of this sound factory instance.
      */
     Identifier getLocation();
+
+    /**
+     * The sound event it plays
+     */
+    SoundEvent soundEvent();
 
     /**
      * Creates an attenuated sound instance that is attached to the entity and will move as
@@ -32,7 +41,15 @@ public interface ISoundFactory {
      * Creates an attenuated sound instance that is attached to the entity and will move as the entity moves. The
      * provided factor scales the sound volume. The sound instance is not repeated.
      */
-    EntityBoundSoundInstance attachToEntity(Entity entity, float volumeScale);
+    default EntityBoundSoundInstance attachToEntity(Entity entity, float volumeScale) {
+        return this.attachToEntity(entity, volumeScale, 1F, null);
+    }
+
+    /**
+     * As {@link #attachToEntity(Entity, float)}, its pitch scaled as well, and with a fixed filter of its own if given
+     * ({@link FilteredEntitySoundInstance})
+     */
+    EntityBoundSoundInstance attachToEntity(Entity entity, float volumeScale, float pitchScale, @Nullable FixedFilter filter);
 
     /**
      * Whether, as a biome's ambient loop, it plays as loud as the wind blows: wind sounds
@@ -119,6 +136,12 @@ public interface ISoundFactory {
      * factory settings.
      */
     SimpleSoundInstance createAtLocation(double posX, double posY, double posZ, float volumeScale);
+
+    /**
+     * As {@link #createAtLocation(double, double, double, float)}, but played in the given category rather than the
+     * factory's: a sound standing in for another (a remapped step) keeps the category of the one it replaces
+     */
+    SimpleSoundInstance createAtLocation(double posX, double posY, double posZ, float volumeScale, SoundSource category);
 
     /**
      * Creates a Music instance to be used with Minecraft's music manager

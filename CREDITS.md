@@ -83,7 +83,7 @@ Others:
 
 *dsurround:biome.ocean / dsurround:biome.ocean.deep*
 
-* S: [ocean waves surround me.wav](https://freesound.org/people/bohitomi/sounds/240219/) by [bohitomi](https://freesound.org/people/bohitomi/) | License: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/)
+* S: [ocean waves surround me.wav](https://freesound.org/people/bohitomi/sounds/240219/) by [bohitomi](https://freesound.org/people/bohitomi/) | License: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) | Modified: the loop's last second crossfaded into its start, so it repeats without a click
 
 *dsurround:biome.bog*
 
@@ -164,6 +164,22 @@ Others:
 *dsurround:owl*
 
 * S: [Great Horned Owl Duet at Canaveral Seashore](https://freesound.org/people/felix.blume/sounds/612651/) by [felix.blume](https://freesound.org/people/felix.blume/) | License: Creative Commons 0 | Modified: hoot sequences cut, made mono, filtered, surf reduced, levels matched
+
+*dsurround:owl.barred*
+
+* S: [Gallant.Alabama.BarredOwl.wav](https://freesound.org/people/JPBILLINGSLEYJR/sounds/467414/) by [JPBILLINGSLEYJR](https://freesound.org/people/JPBILLINGSLEYJR/) | License: Creative Commons 0 | Modified: phrases cut, filtered, denoised, gated between hoots, levels matched
+
+*dsurround:raven*
+
+* S: [Raven, Crow, Ravens, Cry, Scream, Rabe, Kolkrabe, Kraehe](https://freesound.org/people/Borgory/sounds/651186/) by [Borgory](https://freesound.org/people/Borgory/) | License: Creative Commons 0 | Modified: croaks cut, made mono, high-passed, levels matched
+
+*dsurround:blackbird*
+
+* S: [Red Winged Blackbird cronk a lee 6pm A TTP 190325](https://freesound.org/people/TRP/sounds/574381/) by [TRP](https://freesound.org/people/TRP/) | License: Creative Commons 0 | Modified: songs cut, made mono, high-passed, levels matched
+
+*dsurround:chickadee*
+
+* S: [210411 Black-capped Chickadee, main and high ptiched calls, urban residential, para, TORONTO 2pm](https://freesound.org/people/TRP/sounds/616954/) by [TRP](https://freesound.org/people/TRP/) | License: Creative Commons 0 | Modified: calls cut, made mono, high-passed, highs softened, levels matched
 
 *dsurround:seagulls*
 
@@ -250,6 +266,22 @@ Others:
 *dsurround:weather.rain.medium*
 
 * S: [Medium rain](https://freesound.org/people/Ryding/sounds/718518/) by [Ryding](https://freesound.org/people/Ryding/) | License: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) | Modified: four stretches cut, made mono, faded in and out, levels matched
+
+*dsurround:weather.rain.leaves*
+
+* S: [rain in the forest atmo field recording](https://freesound.org/people/Garuda1982/sounds/536843/) by [Garuda1982](https://freesound.org/people/Garuda1982/) | License: Creative Commons 0 | Modified: four stretches cut, made mono, high-passed, faded in and out, levels matched
+
+*dsurround:weather.rain.metal*
+
+* S: [Medium rain on a tin roof](https://freesound.org/people/Sassaby/sounds/771981/) by [Sassaby](https://freesound.org/people/Sassaby/) | License: Creative Commons 0 | Modified: four stretches cut, made mono, high-passed, faded in and out, levels matched
+
+*dsurround:weather.rain.glass*
+
+* S: [120503 rain on skylight window interior 2012](https://freesound.org/people/TRP/sounds/616530/) by [TRP](https://freesound.org/people/TRP/) | License: Creative Commons 0 | Modified: four stretches cut, made mono, high-passed, faded in and out, levels matched
+
+*dsurround:weather.rain.water*
+
+* S: [Kevyt sade veden pintaan / Light rain on surface of a lake water](https://freesound.org/people/YleArkisto/sounds/248282/) by [YleArkisto](https://freesound.org/people/YleArkisto/) | License: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) | Modified: four stretches cut, made mono, high-passed, faded in and out, levels matched
 
 *dsurround:weather.dust*
 

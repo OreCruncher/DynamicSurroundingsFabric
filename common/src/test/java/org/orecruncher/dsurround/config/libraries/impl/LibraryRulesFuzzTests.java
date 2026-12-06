@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.config.libraries.impl;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -12,33 +13,31 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.ConfigServices;
+import org.orecruncher.dsurround.config.ScriptDefinitionLoader;
 import org.orecruncher.dsurround.config.block.BlockInfoBuilder;
 import org.orecruncher.dsurround.config.data.BlockConfigRule;
-import org.orecruncher.dsurround.config.libraries.IBiomeLibrary;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.random.Randomizer;
+import org.orecruncher.dsurround.lib.resources.DiscoveredResource;
 import org.orecruncher.dsurround.lib.scripting.Script;
-import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
 import org.orecruncher.dsurround.lib.system.ISystemClock;
 import org.orecruncher.dsurround.lib.threading.RecordingLog;
-import org.orecruncher.dsurround.runtime.ConditionEvaluator;
 import org.orecruncher.dsurround.runtime.IConditionEvaluator;
-import org.orecruncher.dsurround.runtime.PlatformFunctions;
-import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
-import org.orecruncher.dsurround.runtime.variables.*;
-import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 import org.orecruncher.dsurround.sound.ISoundFactory;
 import org.orecruncher.dsurround.sound.SoundFactory;
-import org.orecruncher.dsurround.testing.ConfigFuzz;
 import org.orecruncher.dsurround.testing.ConfigFuzz.Source;
+import org.orecruncher.dsurround.testing.ConfigFuzz;
+import org.orecruncher.dsurround.testing.Evaluators;
 import org.orecruncher.dsurround.testing.Fakes;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.RecordComponent;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -93,7 +92,7 @@ public class LibraryRulesFuzzTests {
         var evaluator = evaluator(log);
         // So garbled scripts reach compiling and running, not only the lexer: most shipped ones run cleanly here (67
         // of 80 on 2026-11-07; the rest are biome selectors such as @underground, which aren't scripts, and state.*,
-        // whose scanner isn't here)
+        // whose scanner isn't here). The shipped scripts.json is defined, as the game does, or every def. name fails
         long clean = scripts.stream().filter(text -> {
             int before = log.entries.size();
             evaluator.check(new Script(text));
@@ -121,17 +120,17 @@ public class LibraryRulesFuzzTests {
         }
     }
 
-    // The evaluator as the game builds it, with every variable set and function the scripts can name. Their values
-    // are never updated (nothing ticks them), and what they would read the world through is never asked
+    // The evaluator as the game builds it (see Evaluators)
     private static IConditionEvaluator evaluator(IModLog log) {
-        var oracle = Fakes.of(ILevelOracle.class, Map.of());
-        var seasons = Fakes.of(ISeasonalInformation.class, Map.of());
-        var clock = Fakes.of(ISystemClock.class, Map.of());
-        return new ConditionEvaluator(log, new PlatformFunctions(clock),
-                new BiomeVariables(Fakes.of(IBiomeLibrary.class, Map.of())), new DimensionVariables(),
-                new DiurnalVariables(oracle), new PlayerVariables(oracle),
-                new WeatherVariables(oracle, seasons, Fakes.of(IWeatherSimulation.class, Map.of()), null),
-                new EnvironmentState(null), new GlobalVariables(new Configuration()), new SeasonVariables(seasons));
+        var evaluator = Evaluators.conditions(log, Fakes.of(ISystemClock.class, Map.of()));
+        try (var stream = LibraryRulesFuzzTests.class.getResourceAsStream("/assets/dsurround/dsconfigs/scripts.json")) {
+            var json = JsonParser.parseReader(new InputStreamReader(Objects.requireNonNull(stream), StandardCharsets.UTF_8));
+            var definitions = ScriptDefinitionLoader.load(List.of(new DiscoveredResource<>("dsurround", json)), problem -> fail(problem), replaced -> { });
+            evaluator.defineScripts(definitions, problem -> fail(problem));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        return evaluator;
     }
 
     // Every script in every shipped file, as decoded
@@ -225,9 +224,9 @@ public class LibraryRulesFuzzTests {
             if (decodedAndMatched(baseline, index, source, edited, tried))
                 exercised++;
             if (failure != null) {
-                var minimal = ConfigFuzz.shrink(edited, candidate -> checkBlocks(source, baseline, index, candidate, tried) != null);
-                fail("case %d, %s entry %d: %s%nMinimal entry: %s".formatted(i, source.path(), index, failure,
-                        ConfigFuzz.abbreviate(ConfigFuzz.show(minimal))));
+                var shrunk = ConfigFuzz.shrink(edited, candidate -> checkBlocks(source, baseline, index, candidate, tried) != null);
+                fail("case %d, %s entry %d: %s%nMinimal entry%s: %s".formatted(i, source.path(), index, failure, shrunk.note(),
+                        ConfigFuzz.abbreviate(ConfigFuzz.show(shrunk.value()))));
             }
         }
         // So edited rules reach being applied, not only decoding

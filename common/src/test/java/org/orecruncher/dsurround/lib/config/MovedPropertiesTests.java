@@ -285,24 +285,42 @@ public class MovedPropertiesTests {
     void theGroundFogQualitysNoneBecomesItsSwitch() throws IOException {
         // 0.4.8 kept the switch as the quality's NONE: off, at the default quality
         var off = loadModConfig("{\"weatherOptions\": {\"groundFogQuality\": \"NONE\"}}");
-        assertFalse(off.weatherOptions.enableGroundFog);
-        assertEquals(GroundFogQuality.FANCY, off.weatherOptions.groundFogQuality);
-        var weather = written("dsurround.json").getAsJsonObject("weatherOptions");
-        assertFalse(weather.get("enableGroundFog").getAsBoolean());
-        assertEquals("FANCY", weather.get("groundFogQuality").getAsString());
+        assertFalse(off.fogOptions.enableGroundFog);
+        assertEquals(GroundFogQuality.FANCY, off.fogOptions.groundFogQuality);
+        var fog = written("dsurround.json").getAsJsonObject("fogOptions");
+        assertFalse(fog.get("enableGroundFog").getAsBoolean());
+        assertEquals("FANCY", fog.get("groundFogQuality").getAsString());
 
         // Any other quality is on, at that quality
         var fast = loadModConfig("{\"weatherOptions\": {\"groundFogQuality\": \"FAST\"}}");
-        assertTrue(fast.weatherOptions.enableGroundFog);
-        assertEquals(GroundFogQuality.FAST, fast.weatherOptions.groundFogQuality);
+        assertTrue(fast.fogOptions.enableGroundFog);
+        assertEquals(GroundFogQuality.FAST, fast.fogOptions.groundFogQuality);
     }
 
     @Test
     void theGroundFogSwitchFromBefore048IsReadAsItIs() throws IOException {
-        // Before 0.4.8 the switch had this name: it reads straight into it again
+        // Before 0.4.8 the switch had this name, and from 0.4.9 to 5.2.0 again, in the weather options
         var config = loadModConfig("{\"weatherOptions\": {\"enableGroundFog\": false}}");
-        assertFalse(config.weatherOptions.enableGroundFog);
-        assertEquals(GroundFogQuality.FANCY, config.weatherOptions.groundFogQuality);
+        assertFalse(config.fogOptions.enableGroundFog);
+        assertEquals(GroundFogQuality.FANCY, config.fogOptions.groundFogQuality);
+    }
+
+    @Test
+    void theWeatherOptionsMoveIntoTheirGroups() throws IOException {
+        // 5.3.0 grouped the weather options, and moved the ground fog to the fog options
+        var config = loadModConfig("""
+                {"weatherOptions": {"minStormIntensity": 30, "rainTint": 50, "enableDynamicClouds": false,
+                 "enableGroundFog": true, "groundFogQuality": "FAST"}}
+                """);
+        assertEquals(30, config.weatherOptions.storms.minStormIntensity);
+        assertEquals(50, config.weatherOptions.precipitation.rainTint);
+        assertFalse(config.weatherOptions.sky.enableDynamicClouds);
+        assertTrue(config.fogOptions.enableGroundFog);
+        assertEquals(GroundFogQuality.FAST, config.fogOptions.groundFogQuality);
+        var weather = written("dsurround.json").getAsJsonObject("weatherOptions");
+        assertFalse(weather.has("minStormIntensity"), "written in its new place only");
+        assertFalse(weather.has("groundFogQuality"));
+        assertEquals(30, weather.getAsJsonObject("storms").get("minStormIntensity").getAsInt());
     }
 
     @Test
@@ -382,6 +400,22 @@ public class MovedPropertiesTests {
         config.scaryContent.enableLightning = true;
         config.scaryContent.allowScaryContent = false;
         assertFalse(config.scaryContent.lightningAllowed());
+    }
+
+    @Test
+    void theAmbientScalingIsCarriedIntoTheAmbientCategoryVolumes() throws IOException {
+        // 5.3.0 retired Ambient volume scaling for the category volumes: a player's value gives each of the three it
+        // covered, so nothing they hear changes; Footsteps, which it never reached, keeps its default
+        var config = loadModConfig("{\"soundOptions\": {\"ambientVolumeScaling\": 250}}");
+        var volumes = config.soundOptions.categoryVolumes;
+        assertEquals(250, volumes.biomes);
+        assertEquals(250, volumes.animals);
+        assertEquals(250, volumes.blockAmbience);
+        assertEquals(100, volumes.footsteps);
+        // A value already at the new place wins
+        config = loadModConfig("{\"soundOptions\": {\"ambientVolumeScaling\": 250, \"categoryVolumes\": {\"biomes\": 40}}}");
+        assertEquals(40, config.soundOptions.categoryVolumes.biomes);
+        assertEquals(250, config.soundOptions.categoryVolumes.animals);
     }
 
     @Test

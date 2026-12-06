@@ -12,6 +12,7 @@ import org.orecruncher.dsurround.eventing.IEntityStep;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.processing.accents.FootstepAccents;
 import org.orecruncher.dsurround.processing.accents.StepAccents;
+import org.orecruncher.dsurround.sound.FootstepSounds;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 
 /**
@@ -36,9 +37,18 @@ public class StepAccentGenerator extends AbstractClientHandler {
             if (living.isSilent() || living.isSpectator())
                 return;
 
+            // Not worked out while footsteps are turned all the way down
+            if (!FootstepSounds.audible(this.config.soundOptions.categoryVolumes))
+                return;
+
             this.accents.clear();
             this.footstepAccents.collect(living, blockPos, blockState, this.accents);
-            this.accents.forEach((factory, volumeScale) -> this.audioPlayer.play(factory.attachToEntity(living, volumeScale)));
+            this.accents.forEach((factory, volumeScale, pitchScale, filter) -> {
+                var sound = factory.attachToEntity(living, volumeScale, pitchScale, filter);
+                // A footstep for the Footsteps volume: armor accents play the armor's equip sounds
+                FootstepSounds.markStep(sound);
+                this.audioPlayer.play(sound);
+            });
         }
     }
 }

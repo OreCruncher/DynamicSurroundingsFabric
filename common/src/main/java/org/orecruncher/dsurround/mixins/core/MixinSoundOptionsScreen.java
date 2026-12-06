@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.mixins.core;
 
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -14,15 +15,20 @@ import net.minecraft.client.gui.screens.options.SoundOptionsScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import org.orecruncher.dsurround.Constants;
-import org.orecruncher.dsurround.gui.ComponentDisplayScreen;
+import net.minecraft.sounds.SoundSource;
+import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.gui.credits.CreditsScreen;
 import org.orecruncher.dsurround.gui.sound.IndividualSoundControlScreen;
 import org.orecruncher.dsurround.lib.GameUtils;
-import org.orecruncher.dsurround.lib.text.Localization;
+import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
-import org.orecruncher.dsurround.lib.resources.FileResourceUtil;
+import org.orecruncher.dsurround.mixinutils.MixinHelpers;
+import org.orecruncher.dsurround.sound.VolumeCategory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SoundOptionsScreen.class)
 public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
@@ -32,6 +38,53 @@ public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
 
     public MixinSoundOptionsScreen(Screen screen, Options options, Component component) {
         super(screen, options, component);
+    }
+
+    /**
+     * The mod's category volumes (Footsteps, Biomes, Animals: {@link VolumeCategory}) as sliders of their own, after
+     * the game's, each multiplying the sliders a sound already has, then the volume under a record. Saved in the mod's
+     * configuration when a slider is let go; looping sounds (the biome loops) follow on their next tick.
+     */
+    @Inject(method = "addOptions()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/OptionsList;addSmall([Lnet/minecraft/client/OptionInstance;)V", ordinal = 0, shift = At.Shift.AFTER))
+    private void dsurround$addCategoryVolumes(CallbackInfo ci) {
+        if (this.list == null)
+            return;
+        var volumes = MixinHelpers.soundOptions.categoryVolumes;
+        var categories = VolumeCategory.values();
+        var sliders = new OptionInstance<?>[categories.length + 1];
+        for (int i = 0; i < categories.length; i++) {
+            var category = categories[i];
+            sliders[i] = new OptionInstance<>(
+                    category.translationKey(),
+                    OptionInstance.cachedConstantTooltip(Component.translatable(category.translationKey() + ".tooltip")),
+                    // Gold, as the mod's buttons below are, to set it apart from the game's sliders
+                    (caption, value) -> (value == 0
+                            ? Component.translatable("options.generic_value", caption, CommonComponents.OPTION_OFF)
+                            : Component.translatable("options.percent_value", caption, value)).withStyle(dsurround$STYLE),
+                    new OptionInstance.IntRange(0, 400, false),
+                    category.percent(volumes),
+                    value -> {
+                        category.setPercent(volumes, value);
+                        ContainerManager.resolve(Configuration.class).save();
+                    });
+        }
+        // The volume those sounds fall to under a record (see RecordDucking): 0 to 100, where 100 doesn't duck at all,
+        // so a short caption of its own says what the percentage is
+        var soundOptions = MixinHelpers.soundOptions;
+        sliders[categories.length] = new OptionInstance<>(
+                "dsurround.config.soundOptions.recordDucking.short",
+                OptionInstance.cachedConstantTooltip(Component.translatable("dsurround.config.soundOptions.recordDucking.tooltip")),
+                (caption, value) -> Component.translatable("options.percent_value", caption, value).withStyle(dsurround$STYLE),
+                new OptionInstance.IntRange(0, 100, false),
+                soundOptions.recordDucking,
+                value -> {
+                    soundOptions.recordDucking = value;
+                    ContainerManager.resolve(Configuration.class).save();
+                    // Music doesn't tick, and the ducking handler only refreshes it while the ducking moves (nor
+                    // runs at all while singleplayer is paused here), so a record playing now lowers it to this
+                    GameUtils.getSoundManager().refreshCategoryVolume(SoundSource.MUSIC);
+                });
+        this.list.addSmall(sliders);
     }
 
     @Override
@@ -75,9 +128,6 @@ public abstract class MixinSoundOptionsScreen extends OptionsSubScreen {
 
     @Unique
     private void dsurround$activateCreditsScreen(Button button) {
-        String body = FileResourceUtil.readResourceFromJar("assets/" + Constants.MOD_ID + "/credits.md")
-                .orElse(Localization.load("dsurround.text.config.resourcenotfound"));
-        var screen = ComponentDisplayScreen.createFromMarkdown(this, Component.translatable("dsurround.text.config.credits.title").withStyle(dsurround$STYLE), body);
-        GameUtils.setScreen(screen);
+        CreditsScreen.open(this);
     }
 }

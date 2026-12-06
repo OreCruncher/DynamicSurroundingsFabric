@@ -55,7 +55,8 @@
       },
       {
         "factory": "biome.crickets",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -100,11 +101,13 @@
     "acoustics": [
       {
         "factory": "biome.savanna.day",
-        "conditions": "def.isFairDay()"
+        "conditions": "def.isFairDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.savanna.night",
-        "conditions": "def.isFairNight()"
+        "conditions": "def.isFairDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -114,11 +117,13 @@
     "acoustics": [
       {
         "factory": "biome.plains",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -128,11 +133,13 @@
     "acoustics": [
       {
         "factory": "biome.forest",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -142,11 +149,13 @@
     "acoustics": [
       {
         "factory": "biome.forest.sparse",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
@@ -156,7 +165,8 @@
     "acoustics": [
       {
         "factory": "biome.forest.pine",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       }
     ]
   },
@@ -166,17 +176,35 @@
     "acoustics": [
       {
         "factory": "biome.forest.deep",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets.deep",
-        "conditions": "def.isMildNight()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.nightShare()"
       }
     ]
   },
   {
+    "biomeSelector": "def.isOpenLand()",
+    "_comment": "Animal calls come by the time of day: most in the dawn chorus, fewer at midday and at night (callChance in scripts.json)",
+    "moodSoundChance": "def.callChance()"
+  },
+  {
     "biomeSelector": "FOREST && !SWAMP && !(COLD || SNOWY || DEAD)",
     "_comment": "Wolf",
+    "acoustics": [
+      {
+        "factory": "wolf",
+        "conditions": "def.isFairNight() && global.allowScary()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
+    "biomeSelector": "def.isWooded() && (SNOWY || COLD) && !(SWAMP || DEAD || def.isOtherDimension())",
+    "_comment": "Wolves in snowy and cold woods too",
     "acoustics": [
       {
         "factory": "wolf",
@@ -274,11 +302,13 @@
     "acoustics": [
       {
         "factory": "biome.bog",
-        "conditions": "def.isMildDay()"
+        "conditions": "def.isMildDayOrNight()",
+        "volume": "def.dayShare()"
       },
       {
         "factory": "biome.crickets",
-        "conditions": "!weather.canWaterFreeze() && diurnal.isNight()"
+        "conditions": "!weather.canWaterFreeze() && def.hasDayCycle()",
+        "volume": "def.nightShare()"
       }
     ],
     "fogColor": "#808080",
@@ -296,7 +326,8 @@
       {
         "factory": "coyote",
         "conditions": "def.isFairNight()",
-        "type": "mood"
+        "type": "mood",
+        "weight": 4
       }
     ]
   },
@@ -306,7 +337,7 @@
     "acoustics": [
       {
         "factory": "crow",
-        "conditions": "def.isFairDay()",
+        "conditions": "def.isFairDaylight()",
         "type": "mood"
       }
     ]
@@ -317,7 +348,7 @@
     "acoustics": [
       {
         "factory": "owl",
-        "conditions": "def.isFairNight()",
+        "conditions": "def.isFairNightOrTwilight()",
         "type": "mood"
       }
     ]
@@ -328,12 +359,23 @@
     "acoustics": [
       {
         "factory": "bird",
-        "conditions": "def.isFairDay()",
+        "conditions": "def.isFairDaylight()",
         "type": "mood"
       },
       {
         "factory": "nightingale",
-        "conditions": "def.isFairDay()",
+        "conditions": "def.isFairDaylight()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
+    "biomeSelector": "PLAINS && !(HOT || COLD || SNOWY || FOREST)",
+    "_comment": "Songbirds on plains, as common there as crows",
+    "acoustics": [
+      {
+        "factory": "bird",
+        "conditions": "def.isFairDaylight()",
         "type": "mood"
       }
     ]
@@ -351,19 +393,19 @@
   },
   {
     "biomeSelector": "!(UNDERGROUND || def.isShallowOcean() || def.isOtherDimension()) && !(MUSHROOM || DEAD || SWAMP || JUNGLE || WASTELAND || SNOWY)",
-    "_comment": "Raptors: hawks and eagles, as often as each other",
+    "_comment": "Raptors: hawks and eagles, as often as each other, and rarer than the common birds",
     "acoustics": [
       {
         "factory": "raptor",
         "conditions": "def.isFairDay()",
         "type": "mood",
-        "weight": 5
+        "weight": 2
       },
       {
         "factory": "eagle",
         "conditions": "def.isFairDay()",
         "type": "mood",
-        "weight": 5
+        "weight": 2
       }
     ]
   },
@@ -384,6 +426,45 @@
     "acoustics": [
       {
         "factory": "turtledove",
+        "conditions": "def.isFairDaylight()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
+    "biomeSelector": "def.isOpenLand() && SWAMP && !(JUNGLE || SNOWY)",
+    "_comment": "Swamps: red-winged blackbirds by day, the usual call there; barred owls through the night",
+    "acoustics": [
+      {
+        "factory": "blackbird",
+        "conditions": "def.isFairDaylight()",
+        "type": "mood",
+        "weight": 15
+      },
+      {
+        "factory": "owl.barred",
+        "conditions": "def.isFairNightOrTwilight()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
+    "biomeSelector": "def.isOpenLand() && (SNOWY || COLD) && !(SWAMP || def.isAnyOcean())",
+    "_comment": "Ravens in snowy and cold lands, where crows aren't",
+    "acoustics": [
+      {
+        "factory": "raven",
+        "conditions": "def.isFairDaylight()",
+        "type": "mood"
+      }
+    ]
+  },
+  {
+    "biomeSelector": "def.isWooded() && (SNOWY || COLD) && !(SWAMP || DEAD || def.isOtherDimension())",
+    "_comment": "Chickadees in snowy and cold woods",
+    "acoustics": [
+      {
+        "factory": "chickadee",
         "conditions": "def.isFairDaylight()",
         "type": "mood"
       }

@@ -5,10 +5,13 @@ package org.orecruncher.dsurround.effects.particles;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.NotNull;
+import org.orecruncher.dsurround.config.PuffStyle;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.runtime.weather.SceneWind;
 import org.orecruncher.dsurround.runtime.weather.Shelter;
@@ -24,18 +27,33 @@ import org.orecruncher.dsurround.runtime.weather.Shelter;
  * Puffs circulate around a ring encircling the impact the same way, and wobble a little each in its own rhythm so no
  * two follow the same path.
  * <p>
- * Uses the waterfall_mist sprites (textures/particle/waterfall_mist_0 to 5), one picked at random and kept for the
- * puff's life rather than animated.
+ * Its look follows the mist style ({@link PuffStyle}): the waterfall_mist sprites (textures/particle/waterfall_mist_0
+ * to 5), drawn soft; or the game's geyser puffs, the poof's and base's frames that are one blob, at half the size and
+ * with longer, eased fades ({@link SoftPuffParticle#easedFade}), as they are solid where the mist's are soft, cut off
+ * where they meet blocks, as the vanilla steam is ({@link SteamPuff}). Either way one sprite is picked at random and
+ * kept for the puff's life: played through as it aged, the geyser's frames looked jerky. Neither stops at blocks: the
+ * churn carries puffs along the water and against the falling water and rock, where collision would leave them stuck.
  */
 public class WaterfallMist extends SoftPuffParticle {
 
     // Fractions of its life spent fading in at the start and out at the end
     private static final float FADE_IN = 0.15F;
     private static final float FADE_OUT = 0.5F;
+    // The vanilla style's, longer and eased (see SoftPuffParticle.easedFade): its puffs are solid to their edges
+    private static final float VANILLA_FADE_OUT = 0.7F;
     // How much it grows over its life: 1.5 makes it 2.5 times its starting size by the end
     private static final float GROWTH = 1.5F;
     // How far toward white the biome's water color is shifted
     private static final float WHITENESS = 0.65F;
+    // Its alpha once faded in: this, and up to this much more. Many overlap, so each is faint.
+    private static final float MIN_ALPHA = 0.2F;
+    private static final float ALPHA_RANGE = 0.2F;
+    // The vanilla style's: half size. Its solid puffs at full size cost ten times what the game's smoke did to draw
+    // (0.24 against 0.02 ms a frame, waterfall-mist.json at 1080p); half size is a quarter of the area.
+    private static final float VANILLA_SIZE = 0.5F;
+    // Thicker than the mist's for the smaller puffs, to cover about as much
+    private static final float VANILLA_MIN_ALPHA = 0.25F;
+    private static final float VANILLA_ALPHA_RANGE = 0.15F;
 
     // The roll: how hard puffs are pushed around the ring, in blocks per tick per tick, at its core. Against the drag
     // that settles at about 0.1 blocks a tick, so a puff makes part of a turn in its life.
@@ -76,19 +94,26 @@ public class WaterfallMist extends SoftPuffParticle {
      * @param surfaceY the height of the water's surface there
      * @param strength the waterfall's strength, the height of its drop: a bigger waterfall makes bigger puffs and a
      *                 bigger, stronger roll
+     * @param style    how it looks
      */
     public static Particle create(ClientLevel level, double x, double y, double z, double xd, double yd, double zd,
-                                  double centerX, double surfaceY, double centerZ, int strength) {
+                                  double centerX, double surfaceY, double centerZ, int strength, PuffStyle style) {
+        var vanilla = style == PuffStyle.VANILLA;
         return new WaterfallMist(level, x, y, z, xd, yd, zd, centerX, surfaceY, centerZ,
-                DSurroundParticleSprites.WATERFALL_MIST, strength);
+                vanilla ? DSurroundParticleSprites.VANILLA_MIST : DSurroundParticleSprites.WATERFALL_MIST, strength, vanilla);
     }
+
+    // Drawn as the vanilla style has it
+    private final boolean vanilla;
 
     // How much of the wind reaches it, 0 to 1, from where it began
     private final float windExposure;
 
     protected WaterfallMist(ClientLevel level, double x, double y, double z, double xd, double yd, double zd,
-                            double centerX, double surfaceY, double centerZ, SpriteSet sprites, int strength) {
-        super(level, x, y, z, sprites.get(level.getRandom()), FADE_IN, FADE_OUT, GROWTH);
+                            double centerX, double surfaceY, double centerZ, SpriteSet sprites, int strength, boolean vanilla) {
+        super(level, x, y, z, sprites.get(level.getRandom()), FADE_IN, vanilla ? VANILLA_FADE_OUT : FADE_OUT, GROWTH);
+        this.vanilla = vanilla;
+        this.easedFade = vanilla;
         this.xd = xd;
         this.yd = yd;
         this.zd = zd;
@@ -106,9 +131,11 @@ public class WaterfallMist extends SoftPuffParticle {
         // makes the same number of puffs, so a bigger one fills its bigger cloud with bigger puffs: its ring (see
         // RING_RADIUS) covers about 4.7 times the area at strength 10 as at 1, and this makes its puffs about 2.2
         // times as wide, to cover it about as densely.
-        this.startSize = (0.2F + random.nextFloat() * 0.2F) * (1F + strength * 0.15F);
+        this.startSize = (0.2F + random.nextFloat() * 0.2F) * (1F + strength * 0.15F) * (vanilla ? VANILLA_SIZE : 1F);
         this.quadSize = this.startSize;
-        this.peakAlpha = 0.2F + random.nextFloat() * 0.2F;
+        this.peakAlpha = vanilla
+                ? VANILLA_MIN_ALPHA + random.nextFloat() * VANILLA_ALPHA_RANGE
+                : MIN_ALPHA + random.nextFloat() * ALPHA_RANGE;
 
         this.friction = 0.92F;
         this.windExposure = Shelter.exposure(level, BlockPos.containing(x, y, z));
@@ -132,6 +159,12 @@ public class WaterfallMist extends SoftPuffParticle {
         this.rCol = ColorPalette.getRed(colorRgb) / 255F;
         this.gCol = ColorPalette.getGreen(colorRgb) / 255F;
         this.bCol = ColorPalette.getBlue(colorRgb) / 255F;
+    }
+
+    @Override
+    public @NotNull SingleQuadParticle.Layer getLayer() {
+        // Drawn as vanilla draws particles (SoftParticles.vanillaPuffLayer), no depth written, after the other particles as the mist is
+        return this.vanilla ? SoftParticles.vanillaPuffLayer() : super.getLayer();
     }
 
     @Override

@@ -12,6 +12,14 @@ import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.UnboundedMapCodec;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -45,19 +53,13 @@ import org.orecruncher.dsurround.lib.platform.IMinecraftDirectories;
 import org.orecruncher.dsurround.lib.registry.Comparers;
 import org.orecruncher.dsurround.lib.resources.DiscoveredResource;
 import org.orecruncher.dsurround.lib.resources.ResourceUtilities;
+import org.orecruncher.dsurround.sound.FootstepSounds;
+import org.orecruncher.dsurround.sound.VolumeCategories;
+import org.orecruncher.dsurround.sound.VolumeCategory;
 import org.orecruncher.dsurround.sound.ISoundFactory;
 import org.orecruncher.dsurround.sound.SoundFactory;
 import org.orecruncher.dsurround.sound.SoundFactoryBuilder;
 import org.orecruncher.dsurround.sound.SoundMetadata;
-
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static java.nio.file.StandardOpenOption.*;
 
@@ -98,7 +100,8 @@ public final class SoundLibrary implements ISoundLibrary {
     private final Set<Identifier> culledSounds = new ObjectOpenHashSet<>();
     private final Map<Identifier, SoundMapping> soundMappings = new Object2ObjectOpenHashMap<>();
     // Metadata for sounds that have none configured, built on first request instead of on every request
-    private final Map<Identifier, SoundMetadata> defaultMetadata = new Object2ObjectOpenHashMap<>();
+    // The category each sound is played in by the factory configured for it, the first such (see getSoundCategory)
+    private final Map<Identifier, SoundSource> factoryCategories = new Object2ObjectOpenHashMap<>();
     private List<IndividualSoundConfigEntry> soundConfiguration = new ArrayList<>();
     private int version;
 
@@ -131,7 +134,7 @@ public final class SoundLibrary implements ISoundLibrary {
         this.soundMetadata.clear();
         this.soundFactories.clear();
         this.soundMappings.clear();
-        this.defaultMetadata.clear();
+        this.factoryCategories.clear();
         this.missingSounds.reset();
         this.loadSoundConfiguration();
 
@@ -144,6 +147,19 @@ public final class SoundLibrary implements ISoundLibrary {
         // sounds to be added client side.
         var soundFiles = resourceUtilities.findResources(SOUND_FILE_CODEC, SOUNDS_JSON);
         soundFiles.forEach(this::registerSoundFile);
+
+        // The category volumes' sounds: those sounds.json files tag, and for footsteps every block's step sound, once
+        // every mod's blocks are registered
+        var tagged = new HashMap<Identifier, VolumeCategory>();
+        this.soundMetadata.forEach((id, metadata) -> {
+            if (metadata.getVolumeCategory() != null)
+                tagged.put(id, metadata.getVolumeCategory());
+        });
+        VolumeCategories.rebuild(tagged);
+        FootstepSounds.rebuild(tagged.entrySet().stream()
+                .filter(e -> e.getValue() == VolumeCategory.FOOTSTEPS)
+                .map(Map.Entry::getKey)
+                .toList());
 
         // Gather the sound factory definitions. We scan the local data directory as well.
         var findResults = resourceUtilities.findModResources(FACTORY_FILE_CODEC, FACTORY_JSON);
@@ -186,7 +202,40 @@ public final class SoundLibrary implements ISoundLibrary {
     @Override
     public SoundMetadata getSoundMetadata(final Identifier sound) {
         var result = this.soundMetadata.get(Objects.requireNonNull(sound));
-        return result.isDefault() ? this.defaultMetadata.computeIfAbsent(sound, SoundMetadata::new) : result;
+        return result;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The category of the first factory configured to play it (sound_factories.json), or else a guess from its ID.
+     * Remapped steps take the category of the step they replace, so a footstep's guess is the player's.
+     */
+    @Override
+    public SoundSource getSoundCategory(final Identifier sound) {
+        var category = this.factoryCategories.get(sound);
+        return category != null ? category : estimateCategory(sound);
+    }
+
+    /**
+     * A sound's likely category from its ID, for a sound no factory is configured for
+     */
+    static SoundSource estimateCategory(Identifier sound) {
+        var path = sound.getPath();
+        if (path.startsWith("music"))
+            return SoundSource.MUSIC;
+        if (path.startsWith("footsteps."))
+            return SoundSource.PLAYERS;
+        if (path.startsWith("block"))
+            return SoundSource.BLOCKS;
+        if (path.startsWith("entity") && path.endsWith("step"))
+            return SoundSource.NEUTRAL;
+        if (path.startsWith("entity"))
+            return SoundSource.HOSTILE;
+        if (path.startsWith("weather"))
+            return SoundSource.WEATHER;
+        // Including "ambient" sounds
+        return SoundSource.AMBIENT;
     }
 
     @Override
@@ -226,9 +275,6 @@ public final class SoundLibrary implements ISoundLibrary {
             scale = entry.volumeScale / 100F;
         }
 
-        // For ambient sounds from the mod, it is further scaled by user configuration.
-        if (category == SoundSource.AMBIENT && sound.getNamespace().equals(Library.MOD_ID))
-            scale *= this.config.soundOptions.ambientVolumeScaling / 100F;
 
         // All done!
         return scale;
@@ -297,7 +343,9 @@ public final class SoundLibrary implements ISoundLibrary {
                 // Need to force a sound to be selected so we can get the volume
                 soundInstance.getOrResolve(GameUtils.getSoundManager());
                 var volumeScale = soundInstance.getVolume();
-                return Optional.of(soundFactory.get().createAtLocation(soundInstance.getX(), soundInstance.getY(), soundInstance.getZ(), volumeScale));
+                // In the category of the sound it replaces: a player's step stays on the Players slider, a zombie's on
+                // Hostile, as the game's own steps are
+                return Optional.of(soundFactory.get().createAtLocation(soundInstance.getX(), soundInstance.getY(), soundInstance.getZ(), volumeScale, soundInstance.getSource()));
             }
         }
 
@@ -336,8 +384,11 @@ public final class SoundLibrary implements ISoundLibrary {
                 this.myRegistry.put(loc, SoundEvent.createVariableRangeEvent(loc));
             }
             if (!value.isDefault()) {
-                final SoundMetadata data = new SoundMetadata(loc, value);
+                final SoundMetadata data = new SoundMetadata(value);
                 this.soundMetadata.put(loc, data);
+                value.volumeCategory()
+                        .filter(name -> data.getVolumeCategory() == null)
+                        .ifPresent(name -> this.logger.warn("Sound %s: unknown ds_volume_category '%s'", loc, name));
             }
         });
         this.logger.debug("Registered %d sounds for namespace %s", soundFile.resourceContent().size(), soundFile.namespace());
@@ -357,7 +408,10 @@ public final class SoundLibrary implements ISoundLibrary {
     }
 
     private void registerSoundFactories(DiscoveredResource<List<SoundFactory>> factories) {
-        factories.resourceContent().forEach(factory -> this.soundFactories.put(factory.getLocation(), factory));
+        factories.resourceContent().forEach(factory -> {
+            this.soundFactories.put(factory.getLocation(), factory);
+            this.factoryCategories.putIfAbsent(factory.soundEvent().location(), factory.category());
+        });
         this.logger.debug("Registered %d sound factories for namespace %s", factories.resourceContent().size(), factories.namespace());
     }
 

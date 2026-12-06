@@ -1,0 +1,53 @@
+// Record ducking (RecordDucking, RecordDuckingHandler), to listen to rather than measure: a jukebox playing "cat" 4
+// blocks from the player in a forest at midday, so the forest's loop and birds play around it. First with the
+// ducking at 30% (the default: the forest and birds drop to 30%, music to 9%), then turned off (100), where they play
+// over the record as before. The record is started by putting the disc in the jukebox ("item replace"), and keeps
+// playing into the second run. Music is left on, to hear it duck too. The ducking shows in the diagnostics overlay's
+// Sounds section ("Record ducking: 100% (record 4 blocks)"). See README.md for the format.
+{
+  "world": "bench",
+  "seed": 20261030,
+  "setup": [
+    "gamemode creative",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false"
+  ],
+  "volume": 1.0,
+  "warmup": 5,
+  "record": 20,
+  "repeats": 1,
+  "screenshots": false,
+  "scenes": {
+    "forest-jukebox": {
+      "biome": "minecraft:forest",
+      "yaw": -90,
+      "pitch": 10,
+      "commands": [
+        "time set 6000",
+        "weather clear",
+        "setblock ~4 ~ ~ jukebox",
+        "item replace block ~4 ~ ~ container.0 with minecraft:music_disc_cat"
+      ],
+      "profile": "general"
+    }
+  },
+  "runs": [
+    {
+      "label": "ducked",
+      "caption": "record ducking at 30%: the forest, birds and music drop under the record",
+      "scene": "forest-jukebox",
+      "settings": {
+        "soundOptions.recordDucking": 30
+      }
+    },
+    {
+      "label": "off",
+      "caption": "record ducking off: everything plays over the record",
+      "scene": "forest-jukebox",
+      "settings": {
+        "soundOptions.recordDucking": 100
+      }
+    }
+  ]
+}

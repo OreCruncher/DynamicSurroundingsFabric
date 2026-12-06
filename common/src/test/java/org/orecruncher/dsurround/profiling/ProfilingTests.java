@@ -5,20 +5,28 @@ package org.orecruncher.dsurround.profiling;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import jdk.jfr.EventType;
+import jdk.jfr.FlightRecorder;
 import jdk.jfr.Recording;
 import jdk.jfr.consumer.RecordingFile;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.config.AuroraQuality;
 import org.orecruncher.dsurround.effects.RenderTimers;
 import org.orecruncher.dsurround.effects.aurora.Aurora;
+import org.orecruncher.dsurround.effects.aurora.RealisticAurora;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.lib.random.Randomizer;
+import org.orecruncher.dsurround.lib.seasons.compat.VanillaSeasons;
 import org.orecruncher.dsurround.lib.threading.RecordingLog;
+import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
+import org.orecruncher.dsurround.testing.Fakes;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -30,8 +38,10 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipInputStream;
 
@@ -189,7 +199,40 @@ public class ProfilingTests {
                 "discrete", "4.6.0 Test Driver 1.2.3", "OpenGL", "fabulous, improved transparency on", false, 12,
                 3840, 2160, 260, false, "clientPotato", ProfileEnvironment.javaRuntime(), ProfileEnvironment.operatingSystem(),
                 List.of(new ProfileFeature(ProfileFeature.HOOK, "DYNAMIC_CLOUDS", "MISSING", false),
-                        new ProfileFeature(ProfileFeature.SETTING, "weatherOptions.enableDustStorms", "true", true)));
+                        new ProfileFeature(ProfileFeature.SETTING, "weatherOptions.precipitation.enableDustStorms", "true", true)),
+                ProfileMod.of(Map.of("dsurround", "26.2-0.4.7", "fabricloader", "0.18.4", "minecraft", "26.2")));
+    }
+
+    @Test
+    void modsAreSortedById() {
+        var mods = ProfileMod.of(Map.of("sodium", "0.7.0", "architectury", "22.0.5", "minecraft", "26.3"));
+        assertEquals(List.of(new ProfileMod("architectury", "22.0.5"), new ProfileMod("minecraft", "26.3"),
+                new ProfileMod("sodium", "0.7.0")), mods);
+    }
+
+    @Test
+    void aModsMetadataIsCleaned() {
+        // Versions are the mod's own text: nothing that could be a path, no control characters, nothing endless
+        assertEquals("1.0.0+mc26.3-beta.2", ProfileMod.clean("1.0.0+mc26.3-beta.2"));
+        assertEquals("C??Users?someone?mods", ProfileMod.clean("C:\\Users\\someone\\mods"));
+        assertEquals("?home?someone", ProfileMod.clean("/home/someone"));
+        assertEquals("1.0?2", ProfileMod.clean("1.0\n2"));
+        assertEquals("?", ProfileMod.clean(""));
+        assertEquals("?", ProfileMod.clean(null));
+        assertEquals(ProfileMod.MAX_LENGTH, ProfileMod.clean("9".repeat(500)).length());
+    }
+
+    @Test
+    void aRecordingNamesTheMods() throws Exception {
+        var file = this.folder.resolve("test.jfr");
+        var environment = environment();
+        ProfileRecording.record(file, Duration.ofSeconds(1), environment);
+
+        var mods = RecordingFile.readAllEvents(file).stream()
+                .filter(e -> e.getEventType().getName().equals("dsurround.Mod"))
+                .map(e -> new ProfileMod(e.getString("id"), e.getString("version")))
+                .toList();
+        assertEquals(environment.modList(), mods);
     }
 
     private static List<ProfileFeature> features(Configuration config) {
@@ -205,7 +248,7 @@ public class ProfilingTests {
     @Test
     void theFeaturesSayWhatIsOffAndWhatWasChanged() {
         var config = new Configuration();
-        config.weatherOptions.enableDustStorms = false;
+        config.weatherOptions.precipitation.enableDustStorms = false;
         config.entityEffects.entityEffectRange = 16;
         var features = features(config);
 
@@ -214,11 +257,11 @@ public class ProfilingTests {
         assertEquals(new ProfileFeature(ProfileFeature.CONFLICT, "PARTICLE_WEATHER", "off (particlerain installed)", false),
                 named(features, "PARTICLE_WEATHER"));
         assertEquals(new ProfileFeature(ProfileFeature.CONFLICT, "RAIN_RIPPLES", "on", true), named(features, "RAIN_RIPPLES"));
-        assertEquals(new ProfileFeature(ProfileFeature.SETTING, "weatherOptions.enableDustStorms", "false", false),
-                named(features, "weatherOptions.enableDustStorms"));
+        assertEquals(new ProfileFeature(ProfileFeature.SETTING, "weatherOptions.precipitation.enableDustStorms", "false", false),
+                named(features, "weatherOptions.precipitation.enableDustStorms"));
         assertEquals(new ProfileFeature(ProfileFeature.SETTING, "entityEffects.entityEffectRange", "16", false),
                 named(features, "entityEffects.entityEffectRange"));
-        assertTrue(named(features, "weatherOptions.enableDynamicClouds").usual());
+        assertTrue(named(features, "weatherOptions.sky.enableDynamicClouds").usual());
         // Every setting is named by its group, and every hook and conflict is there
         assertTrue(features.stream().filter(f -> f.kind().equals(ProfileFeature.SETTING)).allMatch(f -> f.name().contains(".")));
         assertEquals(OptionalHook.values().length, features.stream().filter(f -> f.kind().equals(ProfileFeature.HOOK)).count());
@@ -234,6 +277,20 @@ public class ProfilingTests {
     }
 
     @Test
+    void theAllowedEventsAreKnownAndNoneIsPrivate() {
+        // A misspelled name would leave that event out without a word: each of the JDK's is one this Java has
+        var known = FlightRecorder.getFlightRecorder().getEventTypes().stream().map(EventType::getName).collect(Collectors.toSet());
+        for (var type : ProfileRecording.ALLOWED) {
+            assertFalse(ProfileRecording.PRIVATE.contains(type), type + " is allowed and private");
+            if (type.startsWith("jdk."))
+                assertTrue(known.contains(type), type + " isn't an event type");
+        }
+        assertTrue(ProfileRecording.isAllowed("dsurround.Frames"));
+        assertFalse(ProfileRecording.isAllowed("minecraft.NetworkSummary"));
+        assertFalse(ProfileRecording.isAllowed("othermod.WorldName"));
+    }
+
+    @Test
     void aRecordingIsWrittenWithNothingPrivate() throws Exception {
         var file = this.folder.resolve("test.jfr");
         ProfileRecording.record(file, Duration.ofSeconds(2), environment());
@@ -241,13 +298,17 @@ public class ProfilingTests {
         assertFalse(Files.exists(this.folder.resolve("test.jfr" + ProfileFiles.UNFINISHED)), "the unfinished file is left");
 
         try (var recording = new RecordingFile(file)) {
-            // The mod's event is there, and none of the private ones
+            // The mod's event is there, the JDK's allowed ones still come through, and nothing not allowed
             var types = recording.readEventTypes();
             assertTrue(types.stream().anyMatch(type -> type.getName().equals("dsurround.RenderTimer")));
+            var recorded = new HashSet<String>();
             while (recording.hasMoreEvents()) {
                 var name = recording.readEvent().getEventType().getName();
+                assertTrue(ProfileRecording.isAllowed(name), "recorded " + name);
                 assertFalse(ProfileRecording.PRIVATE.contains(name), "recorded " + name);
+                recorded.add(name);
             }
+            assertTrue(recorded.contains("jdk.CPULoad"), "no JDK events: " + recorded);
         }
 
         // Nor anything that names the player's account, folders or machine, anywhere in the file
@@ -555,6 +616,125 @@ public class ProfilingTests {
     }
 
     @Test
+    void aRecordingHasTheRealisticAurora() throws Exception {
+        var file = this.folder.resolve("test.jfr");
+        var recorder = new Thread(() -> {
+            try {
+                ProfileRecording.record(file, Duration.ofSeconds(2), environment());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+        recorder.start();
+        // Drawn as the renderer would each frame: at Fast, to a 960x540 target, 0.6 of it above the horizon
+        var aurora = RealisticAurora.create(11, 25);
+        var moment = aurora.at(aurora.progressOf(RealisticAurora.Phase.EXPANSION));
+        while (recorder.isAlive()) {
+            RealisticAuroraSamples.drawn(aurora, moment, AuroraQuality.FAST, 0.75F, 960, 540, 0.6);
+            Thread.sleep(20);
+        }
+        recorder.join();
+
+        var events = RecordingFile.readAllEvents(file).stream()
+                .filter(e -> e.getEventType().getName().equals("dsurround.RealisticAurora"))
+                .toList();
+        assertFalse(events.isEmpty());
+        for (var event : events) {
+            assertTrue(event.getInt("frames") > 0);
+            assertEquals(aurora.activity().name(), event.getString("activity"));
+            assertEquals(aurora.color().name(), event.getString("color"));
+            assertEquals(moment.phase().name(), event.getString("phase"));
+            assertEquals(Math.min(aurora.arcs().size(), RealisticAurora.MAX_ARCS), event.getInt("arcs"));
+            assertEquals(moment.rayField() * moment.gain(), event.getFloat("rayField"), 1e-6);
+            assertEquals("FAST", event.getString("quality"));
+            assertEquals(AuroraQuality.FAST.fieldSamples(), event.getInt("fieldSamples"));
+            assertEquals(960, event.getInt("width"));
+            assertEquals(540, event.getInt("height"));
+            assertEquals(0.75F, event.getFloat("strength"), 1e-6);
+            assertEquals(0.6, event.getDouble("marchedShare"), 1e-9);
+            assertEquals(0.6 * 960 * 540, event.getDouble("pixels"), 1e-6);
+        }
+        // Not recording any more: nothing is kept for the next
+        assertFalse(RealisticAuroraSamples.isRecording());
+    }
+
+    // Stands in for one of the mod's particles: in the mod's package, so counted under its own name
+    private static final class TestParticle {
+    }
+
+    @Test
+    void particlesAreCountedByKindTheModsApartFromAllOthers() {
+        ParticleSamples.take();
+        ParticleSamples.tick();
+        ParticleSamples.tick();
+        ParticleSamples.frame();
+        ParticleSamples.ticked(new TestParticle(), 1000);
+        ParticleSamples.ticked(new TestParticle(), 3000);
+        ParticleSamples.extracted(new TestParticle(), 500);
+        ParticleSamples.ticked("a vanilla particle", 200);
+        ParticleSamples.ticked(42, 100);
+
+        var second = ParticleSamples.take();
+        assertEquals(2, second.ticks());
+        assertEquals(1, second.frames());
+        var ours = second.types().stream().filter(t -> t.type().equals("ProfilingTests$TestParticle")).findFirst().orElseThrow();
+        assertEquals(2, ours.ticked());
+        assertEquals(4000, ours.tickNanos());
+        assertEquals(1, ours.extracted());
+        assertEquals(500, ours.extractNanos());
+        var others = second.types().stream().filter(t -> t.type().equals(ParticleSamples.OTHERS)).findFirst().orElseThrow();
+        assertEquals(2, others.ticked());
+        assertEquals(300, others.tickNanos());
+        assertEquals(2, second.types().size());
+        // Taken: counted afresh
+        assertTrue(ParticleSamples.take().types().isEmpty());
+    }
+
+    @Test
+    void aRecordingHasTheParticles() throws Exception {
+        var file = this.folder.resolve("test.jfr");
+        var recorder = new Thread(() -> {
+            try {
+                ProfileRecording.record(file, Duration.ofSeconds(2), environment());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+        recorder.start();
+        // As the game would tick and draw them: three of ours a tick, 20 microseconds each
+        while (recorder.isAlive()) {
+            if (ParticleSamples.isRecording()) {
+                ParticleSamples.tick();
+                ParticleSamples.frame();
+                for (int i = 0; i < 3; i++) {
+                    ParticleSamples.ticked(new TestParticle(), 20_000);
+                    ParticleSamples.extracted(new TestParticle(), 5_000);
+                }
+            }
+            Thread.sleep(20);
+        }
+        recorder.join();
+
+        var events = RecordingFile.readAllEvents(file).stream()
+                .filter(e -> e.getEventType().getName().equals("dsurround.Particles"))
+                .toList();
+        assertFalse(events.isEmpty());
+        long ticks = 0;
+        for (var event : events) {
+            assertEquals("ProfilingTests$TestParticle", event.getString("type"));
+            long eventTicks = event.getLong("ticks");
+            assertEquals(3 * eventTicks, event.getLong("ticked"));
+            assertEquals(3 * eventTicks * 20_000, event.getDuration("tickTime").toNanos());
+            assertEquals(3 * event.getLong("frames"), event.getLong("extracted"));
+            assertEquals(3 * event.getLong("frames") * 5_000, event.getDuration("extractTime").toNanos());
+            ticks += eventTicks;
+        }
+        assertTrue(ticks > 0);
+        // Not recording any more
+        assertFalse(ParticleSamples.isRecording());
+    }
+
+    @Test
     void aRecordingHasTheEnhancedSounds() throws Exception {
         var file = this.folder.resolve("test.jfr");
         // Counted before the recording: not in it
@@ -595,6 +775,162 @@ public class ProfilingTests {
         }
         assertTrue(passes > 0);
         assertFalse(SoundSamples.isRecording());
+    }
+
+    @Test
+    void blockQueriesAreCountedOnlyWhileRecording() throws Exception {
+        var file = this.folder.resolve("test.jfr");
+        // Counted before the recording: not in it
+        BlockQuerySamples.scanned(9_000_000, 1000);
+        assertFalse(BlockQuerySamples.isRecording());
+        var recorder = new Thread(() -> {
+            try {
+                ProfileRecording.record(file, Duration.ofSeconds(2), environment());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+        recorder.start();
+        // A scanner tick a tick, as the scanner would
+        while (recorder.isAlive()) {
+            if (BlockQuerySamples.isRecording())
+                BlockQuerySamples.scanned(100_000, 1000);
+            Thread.sleep(50);
+        }
+        recorder.join();
+
+        var events = RecordingFile.readAllEvents(file).stream()
+                .filter(e -> e.getEventType().getName().equals("dsurround.BlockQueries"))
+                .toList();
+        assertFalse(events.isEmpty());
+        long blocks = 0, nanos = 0;
+        for (var event : events) {
+            blocks += event.getLong("scannerBlocks");
+            nanos += event.getLong("scannerNanos");
+        }
+        assertTrue(blocks > 0);
+        // Every tick counted was 100 ns a block: the one before the recording, 9000 ns a block, isn't there
+        assertEquals(100.0, (double) nanos / blocks, 1e-9);
+        assertFalse(BlockQuerySamples.isRecording());
+    }
+
+    @Test
+    void aLookupIsTimedOnlyWhileRecording() {
+        var lookup = BlockQuerySamples.BIOME;
+        BlockQuerySamples.stop();
+        lookup.take();
+        // Not recording: no clock read, nothing counted
+        long began = lookup.begin();
+        assertEquals(0L, began);
+        lookup.end(began);
+        assertEquals(0L, lookup.take().units());
+
+        BlockQuerySamples.start();
+        try {
+            began = lookup.begin();
+            assertNotEquals(0L, began);
+            lookup.end(began);
+            var taken = lookup.take();
+            assertEquals(1L, taken.batches());
+            assertEquals(1L, taken.units());
+            assertTrue(taken.nanos() >= 0L);
+            // One begun before the recording started isn't counted when it ends
+            lookup.end(0L);
+            assertEquals(0L, lookup.take().units());
+        } finally {
+            BlockQuerySamples.stop();
+        }
+    }
+
+    @Test
+    void blockQueriesEventsHoldWhatWasCounted() throws Exception {
+        var file = this.folder.resolve("test.jfr");
+        try (var recording = new Recording()) {
+            recording.enable(BlockQueriesEvent.class);
+            recording.start();
+            BlockQuerySamples.start();
+            try {
+                BlockQuerySamples.scanned(200_000, 2000);
+                BlockQuerySamples.scanned(50_000, 0);
+                BlockQuerySamples.traced(30_000, 12, 300);
+                BlockQuerySamples.sampled(400_000, 1400);
+                BlockQuerySamples.BIOME.add(60);
+                BlockQuerySamples.BIOME.add(40);
+                BlockQuerySamples.TEMPERATURE.add(90);
+                BlockQuerySamples.PRECIPITATION.add(80);
+                BlockQuerySamples.SEASON_TEMPERATURE.add(700);
+                BlockQuerySamples.SEASON_PRECIPITATION.add(300);
+                BlockQuerySamples.SEASON_PRECIPITATION.add(500);
+                BlockQueriesEvent.write(BlockQuerySamples.take());
+            } finally {
+                BlockQuerySamples.stop();
+            }
+            recording.stop();
+            recording.dump(file);
+        }
+
+        var events = RecordingFile.readAllEvents(file).stream()
+                .filter(e -> e.getEventType().getName().equals("dsurround.BlockQueries"))
+                .toList();
+        assertEquals(1, events.size());
+        var event = events.getFirst();
+        // A tick that read no blocks isn't a scanner tick
+        assertEquals(1, event.getInt("scannerTicks"));
+        assertEquals(2000, event.getLong("scannerBlocks"));
+        assertEquals(200_000, event.getLong("scannerNanos"));
+        assertEquals(1, event.getInt("traceCalculations"));
+        assertEquals(12, event.getLong("rays"));
+        assertEquals(300, event.getLong("rayBlocks"));
+        assertEquals(30_000, event.getLong("traceNanos"));
+        assertEquals(1, event.getInt("randomTicks"));
+        assertEquals(1400, event.getLong("randomSamples"));
+        assertEquals(400_000, event.getLong("randomNanos"));
+        assertEquals(2, event.getLong("biomeLookups"));
+        assertEquals(100, event.getLong("biomeNanos"));
+        assertEquals(1, event.getLong("temperatureLookups"));
+        assertEquals(90, event.getLong("temperatureNanos"));
+        assertEquals(1, event.getLong("precipitationLookups"));
+        assertEquals(80, event.getLong("precipitationNanos"));
+        assertEquals(1, event.getLong("seasonTemperatureLookups"));
+        assertEquals(700, event.getLong("seasonTemperatureNanos"));
+        assertEquals(2, event.getLong("seasonPrecipitationLookups"));
+        assertEquals(800, event.getLong("seasonPrecipitationNanos"));
+    }
+
+    @Test
+    void theSeasonProvidersQuestionsAreTimedWhateverTheProvider() {
+        var oracle = Fakes.of(ILevelOracle.class, Map.of(
+                "temperatureAt", _ -> 0.1F,
+                "precipitationAt", _ -> Biome.Precipitation.SNOW));
+        var seasons = new VanillaSeasons(oracle);
+        var pos = new BlockPos(0, 64, 0);
+        // Not recording: nothing counted
+        seasons.getTemperatureAt(pos);
+        BlockQuerySamples.start();
+        try {
+            seasons.getTemperatureAt(pos);
+            // Through the provider's own helpers too, each one question
+            assertTrue(seasons.isColdTemperature(pos));
+            assertTrue(seasons.isSnowTemperature(pos));
+            seasons.getPrecipitationAt(pos);
+            var second = BlockQuerySamples.take();
+            assertEquals(3, second.seasonTemperature().units());
+            assertEquals(1, second.seasonPrecipitation().units());
+        } finally {
+            BlockQuerySamples.stop();
+        }
+    }
+
+    @Test
+    void theSummaryGivesAQuerysTimeAUnit() {
+        var summary = new ProfileSummary();
+        summary.query("scanner", "block", 2000, 200_000);
+        summary.query("scanner", "block", 2000, 600_000);
+        summary.query("rays", "block", 0, 0);
+        summary.query("biome", "", 4, 240);
+        var text = summary.text("general");
+        // Added up over the seconds, then divided; a kind with nothing counted is left out
+        assertTrue(text.contains("Queries (ns): scanner/block 200, biome 60"), text);
     }
 
     @Test
@@ -696,6 +1032,18 @@ public class ProfilingTests {
     }
 
     @Test
+    void everyEventOfTheModIsASource() throws IOException {
+        // An event class left out of the table would never be registered, enabled or written, and its sampler never
+        // started: each is a row, once
+        var types = ProfileRecording.sources().stream().map(source -> source.type().getSimpleName() + ".java").toList();
+        assertEquals(types.size(), new HashSet<>(types).size(), "a type is in the table twice: " + types);
+        try (Stream<Path> files = Files.list(Path.of("src/main/java/org/orecruncher/dsurround/profiling"))) {
+            var events = files.map(p -> p.getFileName().toString()).filter(name -> name.endsWith("Event.java")).sorted().toList();
+            assertEquals(events, types.stream().sorted().toList());
+        }
+    }
+
+    @Test
     void onlyTheRecordingUsesJfr() throws IOException {
         // Anywhere else, a class using jdk.jfr would fail to load in a Java without that module, and could take the
         // game down with it
@@ -712,7 +1060,7 @@ public class ProfilingTests {
                     .map(p -> p.getFileName().toString())
                     .sorted()
                     .toList();
-            assertEquals(List.of("AuroraEvent.java", "EnhancedSoundsEvent.java", "EnvironmentEvent.java", "FeatureEvent.java", "FramesEvent.java", "HandlerTickEvent.java", "ProfileRecording.java", "ProfileSummary.java", "RandomBlockSamplesEvent.java", "RenderTimerEvent.java"), users);
+            assertEquals(List.of("AuroraEvent.java", "BlockQueriesEvent.java", "EnhancedSoundsEvent.java", "EnvironmentEvent.java", "FeatureEvent.java", "FramesEvent.java", "HandlerTickEvent.java", "ModEvent.java", "ParticlesEvent.java", "ProfileRecording.java", "ProfileSummary.java", "RandomBlockSamplesEvent.java", "RealisticAuroraEvent.java", "RenderTimerEvent.java"), users);
         }
     }
 }

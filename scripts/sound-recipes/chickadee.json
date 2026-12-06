@@ -1,0 +1,60 @@
+{
+  "name": "chickadee",
+  "source": {
+    "title": "210411 Black-capped Chickadee, main and high ptiched calls, urban residential, para, TORONTO 2pm",
+    "url": "https://freesound.org/people/TRP/sounds/616954/",
+    "author": "TRP",
+    "license": "CC0",
+    "file": "616954__trp__210411-black-capped-chickadee-main-and-high-ptiched-calls-urban-residential-para-toronto-2pm.wav",
+    "notes": "48 kHz 24-bit stereo, homemade parabolic, Toronto residential, 47 s: a black-capped chickadee's chick-a-dee calls and high notes (2.5-8 kHz), 30-50 dB over the floor; the town's noise lies under 3 kHz and goes with the 2 kHz high-pass. High and sharp, in the ear's most sensitive range: a high shelf (-8 dB above 4 kHz) takes the edge off, as the eagle's did."
+  },
+  "settings": {
+    "highpass": 2000,
+    "pad_before": 0.02,
+    "pad_after": 0.06,
+    "fade_in": 0.02,
+    "fade_out": 0.1,
+    "target_rms_peak": -22.0,
+    "treble": [
+      -8,
+      4000
+    ]
+  },
+  "clips": [
+    {
+      "file": "ambient/birds/chickadee1",
+      "start": 1.16,
+      "end": 7.18
+    },
+    {
+      "file": "ambient/birds/chickadee2",
+      "start": 12.46,
+      "end": 14.28
+    },
+    {
+      "file": "ambient/birds/chickadee3",
+      "start": 18.12,
+      "end": 20.42
+    },
+    {
+      "file": "ambient/birds/chickadee4",
+      "start": 22.82,
+      "end": 24.84
+    },
+    {
+      "file": "ambient/birds/chickadee5",
+      "start": 28.76,
+      "end": 30.7
+    },
+    {
+      "file": "ambient/birds/chickadee6",
+      "start": 33.44,
+      "end": 34.44
+    },
+    {
+      "file": "ambient/birds/chickadee7",
+      "start": 40.66,
+      "end": 42.36
+    }
+  ]
+}

@@ -14,13 +14,12 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.PackType;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
+import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.IndividualSoundConfigEntry;
 import org.orecruncher.dsurround.config.SoundConfigDefaults;
 import org.orecruncher.dsurround.config.SoundAction;
@@ -30,9 +29,9 @@ import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.gui.GuiHelpers;
 import org.orecruncher.dsurround.lib.gui.TextWidget;
-import org.orecruncher.dsurround.lib.platform.ModInformation;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 import org.orecruncher.dsurround.sound.SoundMetadata;
+import org.orecruncher.dsurround.sound.VolumeCategories;
 
 import java.util.*;
 
@@ -45,12 +44,14 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
 
     private static final ISoundLibrary SOUND_LIBRARY = ContainerManager.resolve(ISoundLibrary.class);
     private static final IAudioPlayer AUDIO_PLAYER = ContainerManager.resolve(IAudioPlayer.class);
+    private static final Configuration.SoundOptions SOUND_OPTIONS = ContainerManager.resolve(Configuration.SoundOptions.class);
 
     private static final int TOOLTIP_WIDTH = 300;
 
     private static final Style STYLE_MOD_NAME = Style.EMPTY.withColor(ColorPalette.GOLD);
     private static final Style STYLE_ID = Style.EMPTY.withColor(ColorPalette.SLATEGRAY);
     private static final Style STYLE_CATEGORY = Style.EMPTY.withColor(ColorPalette.FRESH_AIR);
+    private static final Style STYLE_VOLUME_CATEGORY = Style.EMPTY.withColor(ColorPalette.GOLD);
     private static final Style STYLE_SUBTITLE = Style.EMPTY.withColor(ColorPalette.APRICOT).withItalic(true);
     private static final Style STYLE_CREDIT_NAME = Style.EMPTY.withColor(ColorPalette.GREEN);
     private static final Style STYLE_CREDIT_AUTHOR = Style.EMPTY.withColor(ColorPalette.WHITE);
@@ -224,9 +225,8 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
     private void setPlaying(boolean play) {
         this.stopSound();
         if (play) {
-            var metadata = SOUND_LIBRARY.getSoundMetadata(this.config.soundEventId);
             // The volume is read live, so moving the slider changes a sound that is already playing
-            this.soundPlay = ConfigSoundInstance.create(this.config.soundEventId, metadata.getCategory(), () -> this.config.volumeScale / 100F);
+            this.soundPlay = ConfigSoundInstance.create(this.config.soundEventId, SOUND_LIBRARY.getSoundCategory(this.config.soundEventId), () -> this.config.volumeScale / 100F);
             AUDIO_PLAYER.play(this.soundPlay);
         }
     }
@@ -291,7 +291,7 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
      */
     private void buildSoundInfo(List<FormattedCharSequence> lines) {
         Identifier id = this.config.soundEventId;
-        this.resolveDisplayName(id.getNamespace())
+        IndividualSoundControlList.resolveDisplayName(id.getNamespace())
                 .ifPresent(name -> lines.add(FormattedCharSequence.forward(Objects.requireNonNull(ChatFormatting.stripFormatting(name)), STYLE_MOD_NAME)));
 
         lines.add(FormattedCharSequence.forward(id.toString(), STYLE_ID));
@@ -301,12 +301,20 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
         if (metadata.hasTitle())
             lines.add(metadata.getTitle().getVisualOrderText());
 
-        var soundSource = metadata.getCategory();
+        var soundSource = SOUND_LIBRARY.getSoundCategory(id);
         int volumePercent = soundSource == SoundSource.MASTER ? 100 : (int) (GameUtils.getGameSettings().getSoundSourceVolume(soundSource) * 100);
         lines.add(Component.translatable("soundCategory." + soundSource.getName())
                 .append(" (" + volumePercent + "%)")
                 .withStyle(STYLE_CATEGORY)
                 .getVisualOrderText());
+
+        // The mod's category volume it belongs to (Footsteps, Biomes, Animals), in gold as its slider is
+        var volumeCategory = VolumeCategories.of(id);
+        if (volumeCategory != null)
+            lines.add(Component.translatable(volumeCategory.translationKey())
+                    .append(" (" + volumeCategory.percent(SOUND_OPTIONS.categoryVolumes) + "%)")
+                    .withStyle(STYLE_VOLUME_CATEGORY)
+                    .getVisualOrderText());
 
         if (metadata.hasSubTitle())
             lines.add(metadata.getSubTitle().copy().withStyle(STYLE_SUBTITLE).getVisualOrderText());
@@ -321,17 +329,5 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
 
         if (id.getNamespace().equals("minecraft"))
             lines.add(Component.translatable(VANILLA_CREDIT_KEY).getVisualOrderText());
-    }
-
-    private Optional<String> resolveDisplayName(String namespace) {
-        var displayName = ModInformation.getModDisplayName(namespace);
-        if (displayName.isPresent())
-            return displayName;
-
-        // Could be a resource pack
-        return GameUtils.getResourceManager().listPacks()
-                .filter(pack -> pack.getNamespaces(PackType.CLIENT_RESOURCES).contains(namespace))
-                .map(PackResources::packId)
-                .findAny();
     }
 }

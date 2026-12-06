@@ -5,39 +5,63 @@ package org.orecruncher.dsurround.gui.sound;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.config.IndividualSoundConfigEntry;
+import org.orecruncher.dsurround.config.SoundConfigDefaults;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
+import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
+import org.orecruncher.dsurround.lib.platform.ModInformation;
+import org.orecruncher.dsurround.sound.VolumeCategories;
+import org.orecruncher.dsurround.sound.VolumeCategory;
 
 import java.util.*;
-import java.util.function.Predicate;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
+import java.util.stream.Collectors;
 
 /**
- * One row per sound. The rows are built once; the search filter only changes which of them are shown, so their
- * widgets (and any sound a row is playing) survive filtering.
+ * One row per sound. The rows are built once; the filter only changes which of them are shown, so their widgets (and
+ * any sound a row is playing) survive filtering.
  */
 public class IndividualSoundControlList extends ContainerObjectSelectionList<IndividualSoundControlListEntry> implements AutoCloseable {
 
+    /**
+     * A mod with sounds in the list, for the mod picker.
+     *
+     * @param namespace its namespace
+     * @param name      its name, or its namespace when it has none
+     * @param count     how many sounds it has
+     */
+    public record ModChoice(String namespace, String name, int count) {
+    }
+
+    // A row and what the filter knows of it
+    private record Item(IndividualSoundControlListEntry entry, SoundFilter.Row row) {
+    }
+
     private final ISoundLibrary soundLibrary;
+    private final List<Item> allItems;
     private final List<IndividualSoundControlListEntry> allEntries;
     private int rowWidth;
-    private @Nullable String lastSearchText = null;
+    private @Nullable SoundFilter lastFilter = null;
 
     public IndividualSoundControlList(final Minecraft mc, int width, int height, int y, int itemHeight, boolean enablePlay) {
         super(mc, width, height, y, itemHeight);
 
         this.soundLibrary = ContainerManager.resolve(ISoundLibrary.class);
-        this.allEntries = this.getSortedSoundConfigurations().stream()
-                .map(cfg -> new IndividualSoundControlListEntry(cfg, enablePlay))
+        var modNames = new HashMap<String, String>();
+        this.allItems = this.getSortedSoundConfigurations().stream()
+                .map(cfg -> new Item(new IndividualSoundControlListEntry(cfg, enablePlay), this.describe(cfg, modNames)))
                 .toList();
+        this.allEntries = this.allItems.stream().map(Item::entry).toList();
         this.rowWidth = width;
 
-        this.setSearchFilter("");
+        this.setFilter(SoundFilter.NONE);
     }
 
     @Override
@@ -58,34 +82,101 @@ public class IndividualSoundControlList extends ContainerObjectSelectionList<Ind
     }
 
     /**
-     * Shows only the sounds whose id matches the filter. The filter is tried as a case-insensitive regular
-     * expression first; if it isn't a valid one, it is matched as plain text, also ignoring case.
+     * Shows only the sounds the filter matches. A row whose settings change so that it no longer matches stays until
+     * the filter is set again, so it doesn't vanish from under the mouse.
      */
-    public void setSearchFilter(@Nullable String filter) {
-        if (filter == null)
-            filter = "";
-
-        if (filter.equals(this.lastSearchText))
+    public void setFilter(SoundFilter filter) {
+        if (filter.equals(this.lastFilter))
             return;
+        this.lastFilter = filter;
 
-        this.lastSearchText = filter;
+        var test = filter.compile();
+        this.replaceEntries(this.allItems.stream().filter(i -> test.test(i.row())).map(Item::entry).toList());
+        this.setScrollAmount(0);
+    }
 
-        Predicate<IndividualSoundConfigEntry> matches;
-        if (filter.isEmpty()) {
-            matches = cfg -> true;
+    /**
+     * How many sounds the filter shows.
+     */
+    public int shownCount() {
+        return this.children().size();
+    }
+
+    /**
+     * How many sounds there are.
+     */
+    public int totalCount() {
+        return this.allItems.size();
+    }
+
+    /**
+     * The mods with sounds in the list, by name.
+     */
+    public List<ModChoice> modChoices() {
+        var counts = this.allItems.stream().map(Item::row)
+                .collect(Collectors.groupingBy(SoundFilter.Row::namespace, Collectors.toList()));
+        return counts.values().stream()
+                .map(rows -> new ModChoice(rows.getFirst().namespace(), rows.getFirst().modName(), rows.size()))
+                .sorted(Comparator.comparing(ModChoice::name, String.CASE_INSENSITIVE_ORDER).thenComparing(ModChoice::namespace))
+                .toList();
+    }
+
+    /**
+     * Every category with sounds in the list: the game's in their order, then the mod's category volumes, after the
+     * choice of all of them.
+     */
+    public List<SoundFilter.Category> categoryChoices() {
+        var sources = EnumSet.noneOf(SoundSource.class);
+        var volumes = EnumSet.noneOf(VolumeCategory.class);
+        for (var item : this.allItems) {
+            sources.add(item.row().source());
+            if (item.row().volumeCategory() != null)
+                volumes.add(item.row().volumeCategory());
+        }
+        var result = new ArrayList<SoundFilter.Category>();
+        result.add(SoundFilter.Category.ALL);
+        sources.forEach(s -> result.add(SoundFilter.Category.of(s)));
+        volumes.forEach(v -> result.add(SoundFilter.Category.of(v)));
+        return result;
+    }
+
+    // What the filter needs of a sound, worked out once
+    private SoundFilter.Row describe(IndividualSoundConfigEntry cfg, Map<String, String> modNames) {
+        var id = cfg.soundEventId;
+        var modName = modNames.computeIfAbsent(id.getNamespace(), ns -> resolveDisplayName(ns).orElse(ns));
+
+        // Lines apart, so a word can't match across two of them
+        var text = new StringBuilder(id.toString()).append('\n').append(modName);
+        var metadata = this.soundLibrary.getSoundMetadata(id);
+        if (metadata.hasTitle())
+            text.append('\n').append(metadata.getTitle().getString());
+        if (metadata.hasSubTitle()) {
+            text.append('\n').append(metadata.getSubTitle().getString());
         } else {
-            try {
-                var pattern = Pattern.compile(filter, Pattern.CASE_INSENSITIVE);
-                matches = cfg -> pattern.matcher(cfg.soundEventIdProjected).find();
-            } catch (PatternSyntaxException e) {
-                var text = filter.toLowerCase(Locale.ROOT);
-                matches = cfg -> cfg.soundEventIdProjected.toLowerCase(Locale.ROOT).contains(text);
-            }
+            // The game's own, as its subtitles show it
+            var events = GameUtils.getSoundManager().getSoundEvent(id);
+            Component subtitle = events == null ? null : events.getSubtitle();
+            if (subtitle != null)
+                text.append('\n').append(subtitle.getString());
         }
 
-        final var test = matches;
-        this.replaceEntries(this.allEntries.stream().filter(e -> test.test(e.getData())).toList());
-        this.setScrollAmount(0);
+        return new SoundFilter.Row(cfg, SoundConfigDefaults.forSound(id), modName, text.toString().toLowerCase(Locale.ROOT),
+                this.soundLibrary.getSoundCategory(id), VolumeCategories.of(id));
+    }
+
+    /**
+     * The name of the mod with the namespace, or of the resource pack bringing it.
+     */
+    static Optional<String> resolveDisplayName(String namespace) {
+        var displayName = ModInformation.getModDisplayName(namespace);
+        if (displayName.isPresent())
+            return displayName;
+
+        // Could be a resource pack
+        return GameUtils.getResourceManager().listPacks()
+                .filter(pack -> pack.getNamespaces(PackType.CLIENT_RESOURCES).contains(namespace))
+                .map(PackResources::packId)
+                .findAny();
     }
 
     /**

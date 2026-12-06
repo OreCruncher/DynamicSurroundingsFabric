@@ -8,22 +8,18 @@ import com.google.gson.JsonParser;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
-import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.IBiomeLibrary;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.resources.DiscoveredResource;
 import org.orecruncher.dsurround.lib.scripting.Script;
-import org.orecruncher.dsurround.lib.scripting.ScriptDefinitions;
 import org.orecruncher.dsurround.lib.scripting.ScriptDefinitions.Section;
-import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
+import org.orecruncher.dsurround.lib.scripting.ScriptDefinitions;
 import org.orecruncher.dsurround.lib.system.ISystemClock;
 import org.orecruncher.dsurround.lib.threading.RecordingLog;
 import org.orecruncher.dsurround.runtime.BiomeConditionEvaluator;
 import org.orecruncher.dsurround.runtime.ConditionEvaluator;
 import org.orecruncher.dsurround.runtime.PlatformFunctions;
-import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
-import org.orecruncher.dsurround.runtime.variables.*;
-import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
+import org.orecruncher.dsurround.testing.Evaluators;
 import org.orecruncher.dsurround.testing.Fakes;
 
 import java.io.InputStreamReader;
@@ -135,14 +131,7 @@ public class ScriptDefinitionLoaderTests {
 
     // The game's conditions engine, with every variable set, and the time of day it is told
     private static ConditionEvaluator conditions(RecordingLog log, String now) {
-        var oracle = Fakes.of(ILevelOracle.class, Map.of());
-        var seasons = Fakes.of(ISeasonalInformation.class, Map.of());
-        var clock = Fakes.of(ISystemClock.class, Map.of("getUtcNow", args -> Instant.parse(now)));
-        return new ConditionEvaluator(log, new PlatformFunctions(clock),
-                new BiomeVariables(Fakes.of(IBiomeLibrary.class, Map.of())), new DimensionVariables(),
-                new DiurnalVariables(oracle), new PlayerVariables(oracle),
-                new WeatherVariables(oracle, seasons, Fakes.of(IWeatherSimulation.class, Map.of()), null),
-                new EnvironmentState(null), new GlobalVariables(new Configuration()), new SeasonVariables(seasons));
+        return Evaluators.conditions(log, Fakes.of(ISystemClock.class, Map.of("getUtcNow", args -> Instant.parse(now))));
     }
 
     @Test
@@ -190,5 +179,71 @@ public class ScriptDefinitionLoaderTests {
         march.defineScripts(definitions, this.problems::add);
         assertEquals(0.1D, (Double) march.eval(chance), 1e-9D);
         assertEquals(List.of(), log.at(IModLog.Level.ERROR).stream().map(RecordingLog.Entry::message).toList());
+    }
+
+    private static final Pattern FUNCTION_CALL = Pattern.compile("def\\.([A-Za-z_][A-Za-z0-9_]*)\\(\\)");
+
+    // A function's text with the functions it calls written in, and the sun angle in place of getCelestialAngle()
+    private static String inlined(ScriptDefinitions definitions, String function, String angle) {
+        var text = ((String) definitions.definitions().get("def." + function).value())
+                .replace("diurnal.getCelestialAngle()", angle);
+        return FUNCTION_CALL.matcher(text).replaceAll(m -> "(" + inlined(definitions, m.group(1), angle) + ")");
+    }
+
+    // A conditions function of the shipped file at a sun angle, in degrees from noon: nothing ticks the test engine's
+    // diurnal variables, so the angle goes into the function's text, a share of the day as getCelestialAngle() gives it
+    private double atSunAngle(ScriptDefinitions definitions, String function, double degrees) {
+        var log = new RecordingLog();
+        var engine = conditions(log, "2026-03-15T12:00:00Z");
+        engine.defineScripts(definitions, this.problems::add);
+        var text = inlined(definitions, function, Double.toString(degrees / 360D));
+        var value = ((Number) engine.eval(new Script(text))).doubleValue();
+        assertEquals(List.of(), log.at(IModLog.Level.ERROR).stream().map(RecordingLog.Entry::message).toList());
+        return value;
+    }
+
+    @Test
+    void dayAndNightLoopsCrossThroughSunsetAndSunrise() {
+        var definitions = this.load(modFile());
+        // DayCycle's sunset is 79 to 94 degrees, its sunrise 259 to 274: the day's loops are whole until sunset, the
+        // night's from its end until sunrise, and the two cross between
+        assertEquals(0D, this.atSunAngle(definitions, "nightness", 0D), 1e-9D, "noon");
+        assertEquals(0D, this.atSunAngle(definitions, "nightness", 78.9D), 1e-3D, "before sunset");
+        assertEquals(0.5D, this.atSunAngle(definitions, "nightness", 86.5D), 0.02D, "halfway through sunset");
+        assertEquals(1D, this.atSunAngle(definitions, "nightness", 94.1D), 1e-3D, "sunset over");
+        assertEquals(1D, this.atSunAngle(definitions, "nightness", 180D), 1e-9D, "midnight");
+        assertEquals(1D, this.atSunAngle(definitions, "nightness", 258.9D), 1e-3D, "before sunrise");
+        assertEquals(0.5D, this.atSunAngle(definitions, "nightness", 266.5D), 0.02D, "halfway through sunrise");
+        assertEquals(0D, this.atSunAngle(definitions, "nightness", 274.1D), 1e-3D, "sunrise over");
+        // As loud together as either alone, all the way through
+        for (double degrees = 75D; degrees <= 100D; degrees += 0.5D) {
+            double day = this.atSunAngle(definitions, "dayShare", degrees);
+            double night = this.atSunAngle(definitions, "nightShare", degrees);
+            assertEquals(1D, day * day + night * night, 1e-9D, degrees + " degrees");
+        }
+        assertEquals(List.of(), this.problems);
+    }
+
+    @Test
+    void animalCallsComeMostAtDawnAndLeastAtNight() {
+        var definitions = this.load(modFile());
+        double noon = this.atSunAngle(definitions, "callShare", 0D);
+        double dusk = this.atSunAngle(definitions, "callShare", 81D);
+        double midnight = this.atSunAngle(definitions, "callShare", 180D);
+        double dawn = this.atSunAngle(definitions, "callShare", 281D);
+        assertEquals(0.7D, noon, 1e-9D);
+        assertEquals(0.4D, midnight, 1e-9D);
+        assertEquals(2.0D, dawn, 1e-3D, "the dawn chorus, just after sunrise");
+        assertTrue(dusk > noon && dusk < dawn, "a smaller rise at dusk: " + dusk);
+        // Never a jump: a degree is under 70 ticks
+        double last = this.atSunAngle(definitions, "callShare", 0D);
+        for (double degrees = 1D; degrees <= 360D; degrees += 1D) {
+            double share = this.atSunAngle(definitions, "callShare", degrees % 360D);
+            assertTrue(share >= 0.4D - 1e-9D && share <= 2.0D + 1e-9D, degrees + " degrees: " + share);
+            assertTrue(Math.abs(share - last) < 0.25D, degrees + " degrees jumps from " + last + " to " + share);
+            last = share;
+        }
+        assertEquals(0.008D * dawn, this.atSunAngle(definitions, "callChance", 281D), 1e-9D);
+        assertEquals(List.of(), this.problems);
     }
 }

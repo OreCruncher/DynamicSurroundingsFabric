@@ -31,6 +31,12 @@ public class BlockEffectTags {
     public static final TagKey<Block> SKULL_FLAMES = of("skull_flames");
     public static final TagKey<Block> SOUL_SKULL_FLAMES = of("soul_skull_flames");
     public static final TagKey<Block> RAIN_ABSORBING = of("rain_absorbing");
+    // What rain sounds like it falls on, where the block's sound type says otherwise (see RainSurface); rain_absorbing
+    // is the soft ground
+    public static final TagKey<Block> RAIN_ON_METAL = of("rain_on_metal");
+    public static final TagKey<Block> RAIN_ON_GLASS = of("rain_on_glass");
+    public static final TagKey<Block> RAIN_ON_LEAVES = of("rain_on_leaves");
+    public static final TagKey<Block> RAIN_ON_WOOD = of("rain_on_wood");
     public static final TagKey<Block> DUST_SOURCES = of("dust_sources");
     // Dry plants a dust devil lifts and whirls about with it
     public static final TagKey<Block> DUST_DEVIL_DEBRIS = of("dust_devil_debris");
@@ -43,6 +49,10 @@ public class BlockEffectTags {
     // Canopies ground fog lies under, not on: leaves, huge mushrooms' caps, giant flowers' heads. The fog looks down
     // through them, and the air beneath, for the ground
     public static final TagKey<Block> FOG_CANOPY = of("fog_canopy");
+    // What overhead doesn't make a roof (see Roofs): not at all (leaves, fences, walls), or only not for being inside
+    // (glass: a roof for the weather, but the biome is still heard)
+    public static final TagKey<Block> NOT_ROOFS = of("not_roofs");
+    public static final TagKey<Block> OPEN_ROOFS = of("open_roofs");
     public static final TagKey<Block> WINDOWS = of("windows");
     public static final TagKey<Block> FROSTED_WINDOWS = of("frosted_windows");
     // Blocks feet leave prints in, besides those that sound like sand, gravel, snow or mud underfoot

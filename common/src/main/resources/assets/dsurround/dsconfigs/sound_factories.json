@@ -230,6 +230,106 @@
     }
   },
   {
+    "location": "dsurround:armor.leather.equip",
+    "soundEvent": "minecraft:item.armor.equip_leather",
+    "category": "PLAYER",
+    "volume": 0.25,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.2
+    }
+  },
+  {
+    "location": "dsurround:armor.leather.step",
+    "soundEvent": "minecraft:item.armor.equip_leather",
+    "category": "PLAYER",
+    "volume": 0.07,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.0
+    }
+  },
+  {
+    "location": "dsurround:armor.chain.equip",
+    "soundEvent": "minecraft:item.armor.equip_chain",
+    "category": "PLAYER",
+    "volume": 0.25,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.2
+    }
+  },
+  {
+    "location": "dsurround:armor.chain.step",
+    "soundEvent": "minecraft:block.chain.step",
+    "category": "PLAYER",
+    "volume": 0.07,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.0
+    }
+  },
+  {
+    "location": "dsurround:armor.plate.equip",
+    "soundEvent": "minecraft:item.armor.equip_iron",
+    "category": "PLAYER",
+    "volume": 0.25,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.2
+    }
+  },
+  {
+    "location": "dsurround:armor.plate.step",
+    "soundEvent": "minecraft:item.armor.equip_iron",
+    "category": "PLAYER",
+    "volume": 0.07,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.0
+    }
+  },
+  {
+    "location": "dsurround:armor.crystal.equip",
+    "soundEvent": "minecraft:item.armor.equip_diamond",
+    "category": "PLAYER",
+    "volume": 0.25,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.2
+    }
+  },
+  {
+    "location": "dsurround:armor.crystal.step",
+    "soundEvent": "minecraft:item.armor.equip_diamond",
+    "category": "PLAYER",
+    "volume": 0.07,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.0
+    }
+  },
+  {
+    "location": "dsurround:armor.heavy.equip",
+    "soundEvent": "minecraft:item.armor.equip_netherite",
+    "category": "PLAYER",
+    "volume": 0.25,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.2
+    }
+  },
+  {
+    "location": "dsurround:armor.heavy.step",
+    "soundEvent": "minecraft:item.armor.equip_netherite",
+    "category": "PLAYER",
+    "volume": 0.07,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.0
+    }
+  },
+  {
     "location": "dsurround:fire_ambient",
     "soundEvent": "minecraft:block.fire.ambient"
   },
@@ -312,7 +412,18 @@
   {
     "location": "dsurround:footstep/wetsurface",
     "soundEvent": "dsurround:footsteps.water_through",
+    "category": "PLAYER",
     "volume": 0.3,
+    "pitch": {
+      "min": 0.8,
+      "max": 1.2
+    }
+  },
+  {
+    "location": "dsurround:footstep/mud",
+    "soundEvent": "dsurround:footsteps.mud",
+    "category": "PLAYER",
+    "volume": 0.25,
     "pitch": {
       "min": 0.8,
       "max": 1.2
@@ -327,6 +438,7 @@
   {
     "location": "dsurround:bow_pull",
     "soundEvent": "dsurround:item.bow.pull",
+    "category": "PLAYER",
     "pitch": {
       "min": 0.9,
       "max": 1.1
@@ -351,8 +463,19 @@
     }
   },
   {
+    "location": "dsurround:player.heartbeat",
+    "soundEvent": "dsurround:player.heartbeat",
+    "category": "PLAYER"
+  },
+  {
+    "location": "dsurround:player.tummy",
+    "soundEvent": "dsurround:player.tummy",
+    "category": "PLAYER"
+  },
+  {
     "location": "dsurround:player_jump",
     "soundEvent": "dsurround:player.jump",
+    "category": "PLAYER",
     "pitch": {
       "min": 1.0,
       "max": 1.2
@@ -571,6 +694,38 @@
   {
     "location": "dsurround:owl",
     "soundEvent": "dsurround:owl",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
+  },
+  {
+    "location": "dsurround:owl.barred",
+    "soundEvent": "dsurround:owl.barred",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
+  },
+  {
+    "location": "dsurround:raven",
+    "soundEvent": "dsurround:raven",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
+  },
+  {
+    "location": "dsurround:blackbird",
+    "soundEvent": "dsurround:blackbird",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
+  },
+  {
+    "location": "dsurround:chickadee",
+    "soundEvent": "dsurround:chickadee",
     "pitch": {
       "min": 0.9,
       "max": 1.1

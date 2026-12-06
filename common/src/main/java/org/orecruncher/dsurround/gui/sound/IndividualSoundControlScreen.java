@@ -7,8 +7,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,12 +20,14 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
+import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.gui.TooltipDelay;
 import org.orecruncher.dsurround.lib.music.DSurroundMusicManager;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
@@ -40,13 +44,19 @@ import org.orecruncher.dsurround.sound.IAudioPlayer;
  */
 public class IndividualSoundControlScreen extends Screen {
 
-    private static final int HEADER_HEIGHT = 50;
+    private static final int HEADER_HEIGHT = 84;
     private static final int FOOTER_HEIGHT = HeaderAndFooterLayout.DEFAULT_HEADER_AND_FOOTER_HEIGHT;
-    private static final int HEADER_SPACING = 6;
+    private static final int HEADER_SPACING = 4;
+    private static final int FILTER_SPACING = 4;
     private static final int FOOTER_SPACING = 8;
 
     private static final int SEARCH_BAR_WIDTH = 200;
     private static final int SEARCH_BAR_HEIGHT = 20;
+    private static final int CLEAR_WIDTH = 60;
+    private static final int MOD_WIDTH = 140;
+    private static final int SHOW_WIDTH = 110;
+    private static final int CATEGORY_WIDTH = 130;
+    private static final int CONTROL_HEIGHT = 20;
     // Shown in the empty search bar. Vanilla's, as its social interactions screen shows it, so it is translated
     private static final Component SEARCH_HINT = Component.translatable("gui.socialInteractions.search_hint")
             .withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY);
@@ -59,11 +69,23 @@ public class IndividualSoundControlScreen extends Screen {
 
     private static final int TOOLTIP_Y_OFFSET = 30;
 
+    private static final Style STYLE_VOLUME_CATEGORY = Style.EMPTY.withColor(ColorPalette.GOLD);
+    private static final Style STYLE_COUNT = Style.EMPTY.withColor(ColorPalette.LGRAY);
+    private static final String FILTER_KEY = "dsurround.text.soundconfig.filter.";
+
     private final @Nullable Screen parent;
     private final boolean enablePlay;
     private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, HEADER_HEIGHT, FOOTER_HEIGHT);
     private EditBox searchField;
     private IndividualSoundControlList soundConfigList;
+    private Button clearButton;
+    private Button modButton;
+    private CycleButton<SoundFilter.Show> showButton;
+    private CycleButton<SoundFilter.Category> categoryButton;
+    private StringWidget countText;
+    private SoundFilter filter = SoundFilter.NONE;
+    // Set while the mod picker is open, so leaving for it keeps the music paused
+    private boolean pickingMod;
     // The row the mouse was last over, and how long it has rested on it
     @Nullable
     private IndividualSoundControlListEntry tooltipEntry;
@@ -83,6 +105,7 @@ public class IndividualSoundControlScreen extends Screen {
     @Override
     public void added() {
         super.added();
+        this.pickingMod = false;
         if (this.enablePlay) {
             setMusicPaused(true);
             ContainerManager.resolve(IAudioPlayer.class).stopAll();
@@ -94,24 +117,109 @@ public class IndividualSoundControlScreen extends Screen {
         LinearLayout header = this.layout.addToHeader(LinearLayout.vertical().spacing(HEADER_SPACING));
         header.defaultCellSetting().alignHorizontallyCenter();
         header.addChild(new StringWidget(this.title, this.font));
-        this.searchField = header.addChild(new SearchBox(this.font, SEARCH_BAR_WIDTH, SEARCH_BAR_HEIGHT));
 
-        this.soundConfigList = this.layout.addToContents(new IndividualSoundControlList(
+        LinearLayout searchRow = header.addChild(LinearLayout.horizontal().spacing(FILTER_SPACING));
+        this.searchField = searchRow.addChild(new SearchBox(this.font, SEARCH_BAR_WIDTH, SEARCH_BAR_HEIGHT));
+        this.searchField.setTooltip(Tooltip.create(Component.translatable(FILTER_KEY + "search.tooltip")));
+        this.clearButton = searchRow.addChild(Button.builder(Component.translatable(FILTER_KEY + "clear"), button -> this.clearFilter())
+                .size(CLEAR_WIDTH, CONTROL_HEIGHT)
+                .tooltip(Tooltip.create(Component.translatable(FILTER_KEY + "clear.tooltip")))
+                .build());
+
+        // Made before the filter row, whose category button lists the categories it has
+        this.soundConfigList = new IndividualSoundControlList(
                 GameUtils.getMC(),
                 this.width,
                 this.layout.getContentHeight(),
                 this.layout.getHeaderHeight(),
                 ROW_HEIGHT,
-                this.enablePlay));
-        this.searchField.setResponder(this.soundConfigList::setSearchFilter);
+                this.enablePlay);
+
+        LinearLayout filterRow = header.addChild(LinearLayout.horizontal().spacing(FILTER_SPACING));
+        this.modButton = filterRow.addChild(Button.builder(Component.empty(), button -> this.pickMod())
+                .size(MOD_WIDTH, CONTROL_HEIGHT)
+                .tooltip(Tooltip.create(Component.translatable(FILTER_KEY + "mod.tooltip")))
+                .build());
+        this.showButton = filterRow.addChild(CycleButton.<SoundFilter.Show>builder(show -> Component.translatable(show.translationKey()), SoundFilter.Show.ALL)
+                .withValues(SoundFilter.Show.values())
+                .withTooltip(show -> Tooltip.create(Component.translatable(show.translationKey() + ".tooltip")))
+                .displayOnlyValue()
+                .create(0, 0, SHOW_WIDTH, CONTROL_HEIGHT, Component.translatable(FILTER_KEY + "show"),
+                        (button, show) -> this.setFilter(this.filter.withShow(show))));
+        this.categoryButton = filterRow.addChild(CycleButton.builder(IndividualSoundControlScreen::categoryLabel, SoundFilter.Category.ALL)
+                .withValues(this.soundConfigList.categoryChoices())
+                .withTooltip(category -> Tooltip.create(Component.translatable(FILTER_KEY + "category.tooltip")))
+                .displayOnlyValue()
+                .create(0, 0, CATEGORY_WIDTH, CONTROL_HEIGHT, Component.translatable(FILTER_KEY + "category"),
+                        (button, category) -> this.setFilter(this.filter.withCategory(category))));
+
+        this.countText = header.addChild(new StringWidget(Component.empty(), this.font));
+
+        this.layout.addToContents(this.soundConfigList);
+        this.searchField.setResponder(text -> this.setFilter(this.filter.withSearch(text)));
 
         LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(FOOTER_SPACING));
         footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> this.save()).build());
         footer.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> this.onClose()).build());
 
         this.layout.visitWidgets(this::addRenderableWidget);
+        this.updateFilterControls();
         this.repositionElements();
         this.setInitialFocus(this.searchField);
+    }
+
+    private static Component categoryLabel(SoundFilter.Category category) {
+        if (category.source() != null)
+            return Component.translatable("soundCategory." + category.source().getName());
+        if (category.volume() != null)
+            return Component.translatable(category.volume().translationKey()).withStyle(STYLE_VOLUME_CATEGORY);
+        return Component.translatable(FILTER_KEY + "category.all");
+    }
+
+    // ---- Filtering -------------------------------------------------------------------------------------------
+
+    private void setFilter(SoundFilter filter) {
+        this.filter = filter;
+        this.soundConfigList.setFilter(filter);
+        this.updateFilterControls();
+    }
+
+    // The mod button's name, whether there is anything to clear, and the count
+    private void updateFilterControls() {
+        Component modName = Component.translatable(FILTER_KEY + "mod.all");
+        var mod = this.filter.mod();
+        if (mod != null) {
+            modName = Component.literal(this.soundConfigList.modChoices().stream()
+                    .filter(c -> c.namespace().equals(mod))
+                    .map(IndividualSoundControlList.ModChoice::name)
+                    .findFirst()
+                    .orElse(mod));
+        }
+        this.modButton.setMessage(modName);
+        this.clearButton.active = !this.filter.isNone();
+
+        int shown = this.soundConfigList.shownCount();
+        int total = this.soundConfigList.totalCount();
+        this.countText.setMessage((shown == total
+                ? Component.translatable(FILTER_KEY + "count.all", total)
+                : Component.translatable(FILTER_KEY + "count", shown, total)).withStyle(STYLE_COUNT));
+        // Its width changed, and the header centers it
+        this.layout.arrangeElements();
+    }
+
+    private void clearFilter() {
+        // A value set on a cycle button isn't passed to its listener, so nothing filters until the end
+        this.showButton.setValue(SoundFilter.Show.ALL);
+        this.categoryButton.setValue(SoundFilter.Category.ALL);
+        this.filter = SoundFilter.NONE;
+        this.searchField.setValue("");
+        this.setFilter(SoundFilter.NONE);
+    }
+
+    private void pickMod() {
+        this.pickingMod = true;
+        GameUtils.setScreen(new ModPickerScreen(this, this.soundConfigList.modChoices(), this.soundConfigList.totalCount(),
+                this.filter.mod(), mod -> this.setFilter(this.filter.withMod(mod)), this::leftWhilePicking));
     }
 
     /**
@@ -189,11 +297,26 @@ public class IndividualSoundControlScreen extends Screen {
     @Override
     public void removed() {
         this.soundConfigList.close();
+        if (!this.pickingMod)
+            this.stopPlaying();
+        super.removed();
+    }
+
+    /**
+     * The mod picker was replaced by a screen other than this one (a disconnect), so this screen won't be back to
+     * undo what it did on opening
+     */
+    private void leftWhilePicking() {
+        this.pickingMod = false;
+        this.stopPlaying();
+    }
+
+    // Undoes what added() did: the sounds played here stop and music carries on
+    private void stopPlaying() {
         if (this.enablePlay) {
             GameUtils.getSoundManager().stop();
             setMusicPaused(false);
         }
-        super.removed();
     }
 
     private static void setMusicPaused(boolean paused) {

@@ -28,6 +28,7 @@ import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
+import org.orecruncher.dsurround.lib.time.DayCycle;
 import org.orecruncher.dsurround.runtime.oracle.IDimensionOracle;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 import org.orecruncher.dsurround.runtime.weather.Shelter;
@@ -114,7 +115,7 @@ public class GroundFogHandler extends AbstractClientHandler {
      * Whether the mist is drawn
      */
     public boolean isActive() {
-        return this.config.weatherOptions.enableGroundFog && !FeatureConflict.GROUND_FOG.isBlocked() && this.shaderUsable()
+        return this.config.fogOptions.enableGroundFog && !FeatureConflict.GROUND_FOG.isBlocked() && this.shaderUsable()
                 && GameUtils.isInGame() && this.dimensionInformation.groundFog();
     }
 
@@ -147,12 +148,12 @@ public class GroundFogHandler extends AbstractClientHandler {
         this.driftZ = wrap(this.driftZ + dz);
         this.ticks++;
 
-        // The time of day, the wind, rain, and whether the player is out in it; all of it when set by command
+        // The time of day (by the sun), the wind, rain, and whether the player is out in it; all of it when set by command
         if (Float.isNaN(this.forced)) {
             var exposure = Shelter.exposure(level, BlockPos.containing(player.getEyePosition()));
-            var rainLevel = this.weatherSimulation.rainLevel(level.getRainLevel(1F));
+            var rainLevel = this.weatherSimulation.precipitationLevel(level.getRainLevel(1F));
             var windPercent = Wind.percentOfFullStorm(this.windService.steadySpeed());
-            this.target = GroundFogConditions.strength(level.getDefaultClockTime(), windPercent, rainLevel, exposure);
+            this.target = GroundFogConditions.strength(DayCycle.getCelestialAngle(level, player.position()), windPercent, rainLevel, exposure);
         } else {
             this.target = 1F;
         }
@@ -183,7 +184,7 @@ public class GroundFogHandler extends AbstractClientHandler {
         var partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float seconds = ((this.ticks % 72000) + partialTick) / 20F;
         GroundFogVolume.render(this.field, camera, minecraft.gameRenderer.mainRenderTarget(),
-                this.config.weatherOptions.groundFogQuality, this.strength, this.driftX, this.driftZ, seconds);
+                this.config.fogOptions.groundFogQuality, this.strength, this.driftX, this.driftZ, seconds);
     }
 
     /**
@@ -213,8 +214,8 @@ public class GroundFogHandler extends AbstractClientHandler {
     @Override
     protected void gatherDiagnostics(CollectDiagnosticsEvent event) {
         String text;
-        var quality = this.config.weatherOptions.groundFogQuality;
-        if (!this.config.weatherOptions.enableGroundFog)
+        var quality = this.config.fogOptions.groundFogQuality;
+        if (!this.config.fogOptions.enableGroundFog)
             text = "Ground fog: off";
         else if (FeatureConflict.GROUND_FOG.isBlocked())
             text = "Ground fog: another mod's (" + FeatureConflict.GROUND_FOG.blockingMod().orElseThrow().ids().getFirst() + ")";

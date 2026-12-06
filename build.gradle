@@ -13,6 +13,209 @@ allprojects {
     version = rootProject.mod_version
 }
 
+// The resource packs in packs/ (a folder each, with its pack.mcmeta), zipped into build/libs beside the jars for
+// release. Each zip is named after its folder, which the game shows as the pack's name. They aren't versioned with
+// the mod: their pack.mcmeta says which game versions they suit.
+def resourcePackDirs = file('packs').listFiles()
+        .findAll { it.isDirectory() && new File(it, 'pack.mcmeta').isFile() }
+        .sort { it.name }
+
+// A pack's problems, each a line naming its file. The game reports none of them in a way anyone sees: a file that
+// doesn't parse loses everything in it (a missing comma in Seasons' sound_factories.json left its music unplayed,
+// the music manager flickering on missing_sound), and an OGG whose first stream isn't Vorbis plays silence with
+// nothing logged (Canon in D, with the MP3's cover art carried over as a Theora stream).
+def resourcePackProblems = { File dir ->
+    def problems = []
+    def rel = { File f -> dir.toPath().relativize(f.toPath()).toString().replace('\\', '/') }
+    def gson = new com.google.gson.Gson()
+    // Strict, as the game's reader is: a missing comma, a trailing one or anything after the end is an error
+    def parse = { File f ->
+        try {
+            f.withReader('UTF-8') { r ->
+                def reader = new com.google.gson.stream.JsonReader(r)
+                reader.setLenient(false)
+                def element = gson.getAdapter(com.google.gson.JsonElement).read(reader)
+                if (reader.peek() != com.google.gson.stream.JsonToken.END_DOCUMENT)
+                    throw new IOException('more after the end of the document')
+                element
+            }
+        } catch (Exception e) {
+            problems << "${rel(f)}: doesn't parse: ${e.message}"
+            null
+        }
+    }
+    def parsed = [:]
+    dir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+        if (f.name.endsWith('.json') || f.name.endsWith('.mcmeta'))
+            parsed[f] = parse(f)
+    }
+
+    // pack.mcmeta: formats from 1.21.1's (34) on are read by 26.3 only with pack_format and supported_formats
+    // beside min_format and max_format, as long as min_format is at or under 64, the last format without a minor part
+    def mcmeta = parsed[new File(dir, 'pack.mcmeta')]?.getAsJsonObject()?.getAsJsonObject('pack')
+    if (mcmeta == null) {
+        problems << 'pack.mcmeta: no "pack" object'
+    } else {
+        ['min_format', 'max_format'].each { if (!mcmeta.has(it)) problems << "pack.mcmeta: no $it" }
+        def min = mcmeta.get('min_format')
+        def major = min == null ? null : (min.isJsonArray() ? min.getAsJsonArray().get(0).getAsInt() : min.getAsInt())
+        if (major != null && major <= 64)
+            ['pack_format', 'supported_formats'].each {
+                if (!mcmeta.has(it)) problems << "pack.mcmeta: min_format $major needs $it as well, or 26.3 rejects the pack"
+            }
+    }
+
+    def assets = new File(dir, 'assets')
+    def namespaces = assets.isDirectory() ? assets.listFiles().findAll { it.isDirectory() }*.name as Set : [] as Set
+    def splitId = { String id, String ns -> id.contains(':') ? id.split(':', 2) as List : [ns, id] }
+
+    // Sound events and the files they play, from each namespace's sounds.json
+    def events = [] as Set
+    def soundsUnread = false
+    def usedOggs = [] as Set
+    namespaces.each { ns ->
+        def soundsFile = new File(assets, "$ns/sounds.json")
+        def sounds = parsed[soundsFile]
+        soundsUnread |= soundsFile.isFile() && sounds == null
+        if (sounds == null)
+            return
+        sounds.getAsJsonObject().entrySet().each { event ->
+            events << "$ns:${event.key}".toString()
+            event.value.getAsJsonObject().getAsJsonArray('sounds')?.each { s ->
+                def name = s.isJsonPrimitive() ? s.getAsString() : s.getAsJsonObject().get('name')?.getAsString()
+                def type = s.isJsonObject() && s.getAsJsonObject().has('type') ? s.getAsJsonObject().get('type').getAsString() : 'file'
+                if (name == null || type != 'file')
+                    return
+                def (sns, path) = splitId(name, 'minecraft')
+                if (!(sns in namespaces))
+                    return
+                def ogg = new File(assets, "$sns/sounds/${path}.ogg")
+                usedOggs << ogg.canonicalFile
+                if (!ogg.isFile())
+                    problems << "${rel(soundsFile)}: ${event.key} plays $name, and ${rel(ogg)} doesn't exist"
+            }
+        }
+    }
+
+    // Sound factories name an event; biome acoustics name a factory
+    def factories = [] as Set
+    // A file that doesn't parse has its own line; what refers into it would only repeat it
+    def unreadFactories = [] as Set
+    namespaces.each { ns ->
+        def factoriesFile = new File(assets, "$ns/dsconfigs/sound_factories.json")
+        if (factoriesFile.isFile() && parsed[factoriesFile] == null)
+            unreadFactories << ns
+        parsed[factoriesFile]?.getAsJsonArray()?.each { e ->
+            def o = e.getAsJsonObject()
+            def location = o.get('location')?.getAsString()
+            def event = o.get('soundEvent')?.getAsString()
+            if (location != null && !factories.add(location))
+                problems << "${rel(factoriesFile)}: $location is defined twice"
+            if (event != null && !soundsUnread && splitId(event, 'minecraft')[0] in namespaces && !(event in events))
+                problems << "${rel(factoriesFile)}: $location plays $event, which no sounds.json in the pack defines"
+        }
+    }
+    def eachFactory
+    eachFactory = { com.google.gson.JsonElement e, Closure action ->
+        if (e == null || e.isJsonNull() || e.isJsonPrimitive())
+            return
+        if (e.isJsonArray()) {
+            e.getAsJsonArray().each { eachFactory(it, action) }
+            return
+        }
+        e.getAsJsonObject().entrySet().each { entry ->
+            if (entry.key == 'factory' && entry.value.isJsonPrimitive())
+                action(entry.value.getAsString())
+            else
+                eachFactory(entry.value, action)
+        }
+    }
+    namespaces.each { ns ->
+        def biomesFile = new File(assets, "$ns/dsconfigs/biomes.json")
+        if (!unreadFactories.isEmpty())
+            return
+        eachFactory(parsed[biomesFile]) { String factory ->
+            if (splitId(factory, 'minecraft')[0] in namespaces && !(factory in factories))
+                problems << "${rel(biomesFile)}: $factory isn't in the pack's sound_factories.json"
+        }
+    }
+
+    // Each OGG: one logical stream, Vorbis, and played by some event. The beginning-of-stream pages come first, each
+    // holding its stream's identification header
+    namespaces.each { ns ->
+        def soundsDir = new File(assets, "$ns/sounds")
+        if (!soundsDir.isDirectory())
+            return
+        soundsDir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            if (!f.name.endsWith('.ogg'))
+                return
+            if (!(f.canonicalFile in usedOggs))
+                problems << "${rel(f)}: no sound event plays it"
+            def codecs = []
+            new DataInputStream(new BufferedInputStream(new FileInputStream(f))).withCloseable { input ->
+                def header = new byte[27]
+                while (true) {
+                    try { input.readFully(header) } catch (EOFException ignored) { break }
+                    if (new String(header, 0, 4, 'ISO-8859-1') != 'OggS') {
+                        codecs << 'not an Ogg page'
+                        break
+                    }
+                    if ((header[5] & 0x02) == 0)
+                        break
+                    def segments = new byte[header[26] & 0xFF]
+                    input.readFully(segments)
+                    def body = new byte[segments.collect { it & 0xFF }.sum(0) as int]
+                    input.readFully(body)
+                    def magic = new String(body, 0, Math.min(7, body.length), 'ISO-8859-1')
+                    codecs << (magic == '\u0001vorbis' ? 'vorbis' : magic == '\u0080theora' ? 'theora'
+                            : magic.startsWith('OpusHead') ? 'opus' : 'unknown')
+                }
+            }
+            if (codecs != ['vorbis'])
+                problems << "${rel(f)}: streams ${codecs ?: 'none'}, where the game plays only a lone Vorbis stream" +
+                        " (re-encode with -map 0:a or -vn to drop cover art)"
+        }
+    }
+    problems
+}
+
+def checkResourcePacks = tasks.register('checkResourcePacks') {
+    group = 'verification'
+    description = 'Checks each resource pack in packs/: its JSON parses, every reference resolves, every OGG is lone Vorbis'
+    def marker = layout.buildDirectory.file('resource-pack-check.txt')
+    inputs.files(resourcePackDirs).withPropertyName('packs')
+    outputs.file(marker)
+    doLast {
+        def problems = resourcePackDirs.collectMany { dir -> resourcePackProblems(dir).collect { "${dir.name}/$it" } }
+        if (!problems.isEmpty())
+            throw new GradleException("Resource pack problems:\n  " + problems.join('\n  '))
+        marker.get().asFile.text = resourcePackDirs*.name.join('\n') + '\n'
+        logger.lifecycle("Resource packs checked: ${resourcePackDirs*.name.join(', ')}")
+    }
+}
+
+def resourcePackZips = resourcePackDirs
+        .collect { dir ->
+            tasks.register("zipResourcePack${dir.name.replaceAll(/[^A-Za-z0-9]/, '')}", Zip) {
+                description = "Zips the $dir.name resource pack into build/libs"
+                dependsOn checkResourcePacks
+                from dir
+                archiveFileName = "${dir.name}.zip"
+                destinationDirectory = layout.buildDirectory.dir('libs')
+                // The same files give the same zip
+                preserveFileTimestamps = false
+                reproducibleFileOrder = true
+                // After the platforms' syncs into build/libs, which keep what isn't their own jars anyway
+                mustRunAfter subprojects.collect { it.tasks.matching { t -> t.name == 'copyJarToMain' } }
+            }
+        }
+ext.resourcePackZips = resourcePackZips
+tasks.register('zipResourcePacks') {
+    group = 'build'
+    description = 'Zips every resource pack in packs/ into build/libs'
+    dependsOn resourcePackZips
+}
+
 // Every subproject is a Minecraft module except the annotation processor, which is plain Java used at build time
 configure(subprojects.findAll { it.name != 'processor' }) {
     apply plugin: 'dev.architectury.loom-no-remap'
@@ -38,6 +241,15 @@ configure(subprojects.findAll { it.name != 'processor' }) {
         maven {
             url = "https://maven.maxhenkel.de/repository/public"
             content { includeGroup "de.maxhenkel.voicechat" }
+        }
+        // Plasmo Voice's client addon API
+        maven {
+            url = "https://repo.plasmoverse.com/releases"
+            content {
+                includeGroup "su.plo.voice.api"
+                includeGroup "su.plo.voice"
+                includeGroup "su.plo.config"
+            }
         }
         // CurseForge files by project and file id, for mods only released there (Twilight Forest)
         maven {
@@ -91,10 +303,19 @@ configure(subprojects.findAll { it.name != 'processor' }) {
     }
 
     if (project.name != "common" && project.name != "stubs") {
-        tasks.named('build') { finalizedBy 'copyJarToMain' }
-        potatoRuns(project)
-        benchJarExclusion(project)
-        accessInJar(project)
+        tasks.named('build') { finalizedBy 'copyJarToMain', ':zipResourcePacks', 'installResourcePacks' }
+        // Through the script (this), not the project: Gradle 10 drops looking methods up in parent projects
+        this.installResourcePacks(project)
+        // Before the platform's own script, which picks its dev mods by it, and before the other runs are made from
+        // the client run, so they tell the game what to expect too (not a modpack run's: the pack has its own)
+        project.ext.seasonsMod = this.seasonsModOf(project)
+        project.ext.voiceChat = this.voiceChatOf(project)
+        project.ext.plasmoVoice = this.devFlagOf(project, 'plasmoVoice')
+        if (!project.rootProject.hasProperty('pack'))
+            project.loom.runs.client.vmArg "-Ddsurround.seasonsMod=${project.ext.seasonsMod}"
+        this.potatoRuns(project)
+        this.benchJarExclusion(project)
+        this.accessInJar(project)
     }
 
     // Configure Maven publishing.
@@ -114,6 +335,78 @@ configure(subprojects.findAll { it.name != 'processor' }) {
             // retrieving dependencies.
         }
     }
+}
+
+// Which seasons mod a platform's development client plays with (lib/seasons): serene, ecliptic or none.
+//  - -Pseasons=<one> for this run;
+//  - else the seasons line of dev.properties at the root (gitignored; read at each Gradle run and sync, so the IDE's
+//    runs follow it after a reload);
+//  - else Serene Seasons for a bench run, whose scenarios set the season with its command;
+//  - else by platform: Ecliptic Seasons on Fabric, Serene Seasons on NeoForge, so both are in daily use (each release
+//    launches each loader with the other one too, AGENTS.md, Versions).
+// The game is told which (-Ddsurround.seasonsMod) and fails to start in development if its season provider isn't that
+// one (a classpath left over from an earlier sync). A modpack run (-Ppack) plays with the pack's own, if any.
+String seasonsModOf(Project p) {
+    def choices = ['serene', 'ecliptic', 'none']
+    def chosen = p.rootProject.findProperty('seasons')
+    def from = '-Pseasons'
+    if (chosen == null) {
+        def devFile = p.rootProject.file('dev.properties')
+        if (devFile.isFile()) {
+            def props = new Properties()
+            devFile.withInputStream { props.load(it) }
+            chosen = props.getProperty('seasons')
+            from = 'dev.properties'
+        }
+    }
+    if (chosen == null) {
+        def bench = gradle.startParameter.taskNames.any { it.contains('runClientBench') }
+        chosen = bench ? 'serene' : (p.name == 'fabric' ? 'ecliptic' : 'serene')
+        from = bench ? 'bench runs' : "$p.name's default"
+    }
+    chosen = chosen.toString().trim()
+    if (!(chosen in choices))
+        throw new GradleException("seasons ($from) is '$chosen': it can be ${choices.join(', ')}")
+    return chosen
+}
+
+// Whether a platform's development client loads Simple Voice Chat (runtime/audio/voicechat): only when asked, with
+// -PvoiceChat (or -PvoiceChat=false to override dev.properties) or a voiceChat=true line in dev.properties. Loaded, even
+// with its disabled=true, it connects and opens its own OpenAL context on joining a world, and game sounds rose in volume
+// over 10-15 s after each join (2026-11-29; AGENTS.md, Simple Voice Chat). A modpack run (-Ppack) never loads ours.
+boolean voiceChatOf(Project p) {
+    def chosen = p.rootProject.findProperty('voiceChat')
+    if (chosen == null) {
+        def devFile = p.rootProject.file('dev.properties')
+        if (devFile.isFile()) {
+            def props = new Properties()
+            devFile.withInputStream { props.load(it) }
+            chosen = props.getProperty('voiceChat')
+        }
+    }
+    if (chosen == null)
+        return false
+    // A bare -PvoiceChat is an empty string
+    def text = chosen.toString().trim()
+    return text.isEmpty() || text.equalsIgnoreCase('true')
+}
+
+// Whether a dev-run flag is set: -P<name> (or -P<name>=false to override dev.properties) or a <name>=true line in
+// dev.properties. A bare -P<name> is an empty string. plasmoVoice loads Plasmo Voice in the dev clients.
+boolean devFlagOf(Project p, String name) {
+    def chosen = p.rootProject.findProperty(name)
+    if (chosen == null) {
+        def devFile = p.rootProject.file('dev.properties')
+        if (devFile.isFile()) {
+            def props = new Properties()
+            devFile.withInputStream { props.load(it) }
+            chosen = props.getProperty(name)
+        }
+    }
+    if (chosen == null)
+        return false
+    def text = chosen.toString().trim()
+    return text.isEmpty() || text.equalsIgnoreCase('true')
 }
 
 // Dev clients that stand in for a low-end PC, to see what the mod's effects cost there (each also has an IDE run config):
@@ -188,6 +481,89 @@ def potatoRuns(Project p) {
             }
         }
     }
+
+    // A scenario run whose game never gets as far as the bench would wait for good, as no one is there to close it: a
+    // loader's error screen (a mod's missing dependency: NeoForge's, Fabric's dialog) comes before any mod code runs.
+    // Until the log says the bench is running, a thread watches it for the loaders' failures and for a time limit
+    // (-PbenchStartMinutes, 10 by default: a large pack takes several to load), and stops the game, failing the task.
+    // Past that the bench's own steps have time limits.
+    if (scenario) {
+        def startMinutes = (p.rootProject.findProperty('benchStartMinutes') ?: '10') as long
+        def loaderFailures = ['Failed to start FML', 'Loading errors encountered', 'Incompatible mods found']
+        variants.each { runName, v ->
+            if (!v.bench)
+                return
+            def latestLog = p.file("${v.pack ? "run-pack/$pack" : 'run-bench'}/logs/latest.log")
+            p.tasks.matching { it.name == "run${runName.capitalize()}" }.configureEach { task ->
+                doFirst {
+                    def started = System.currentTimeMillis()
+                    def deadline = started + startMinutes * 60_000L
+                    Thread.startDaemon("bench-start-watchdog") {
+                        // The game is the java process this Gradle started since the task did
+                        def findGame = {
+                            ProcessHandle.current().descendants()
+                                    .filter { h -> h.info().command().map { it.toLowerCase().contains('java') }.orElse(false) }
+                                    .filter { h -> h.info().startInstant().map { it.toEpochMilli() >= started - 1000 }.orElse(false) }
+                                    .findFirst().orElse(null)
+                        }
+                        ProcessHandle game = null
+                        String reason = null
+                        while (true) {
+                            Thread.sleep(2000)
+                            game = game ?: findGame()
+                            if (game != null && !game.isAlive())
+                                return
+                            // A previous run's log stays until the game starts its own
+                            def text = latestLog.isFile() && latestLog.lastModified() >= started ? latestLog.getText('UTF-8') : ''
+                            if (text.contains('Bench: running'))
+                                return
+                            def failure = loaderFailures.find { text.contains(it) }
+                            if (failure) {
+                                def lines = text.readLines()
+                                def at = lines.findIndexOf { it.contains(failure) }
+                                reason = "the loader failed to start the game:\n  " + lines.subList(at, Math.min(at + 8, lines.size())).join('\n  ')
+                                break
+                            }
+                            if (System.currentTimeMillis() > deadline) {
+                                reason = "the bench hadn't started after $startMinutes minutes (-PbenchStartMinutes to allow longer)"
+                                break
+                            }
+                        }
+                        task.logger.error("Bench run $runName: $reason\nStopping the game (see $latestLog)")
+                        (game ?: findGame())?.with { g ->
+                            g.descendants().forEach { it.destroyForcibly() }
+                            g.destroyForcibly()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The resource packs' zips copied into each run folder's resourcepacks (run, run-bench and every run-pack/<slug>, the
+// -Ppack one too), there to turn on in the game's pack screen: nothing turns them on, so bench runs are unchanged.
+// Before every client run, and after a build for runs started from the IDE.
+def installResourcePacks(Project p) {
+    def zips = p.rootProject.files(p.rootProject.resourcePackZips)
+    def install = p.tasks.register('installResourcePacks') {
+        group = 'build'
+        description = "Copies the resource packs in packs/ into the $p.name run folders"
+        inputs.files zips
+        doLast {
+            def folders = ['run', 'run-bench'] as Set
+            folders.addAll((p.file('run-pack').listFiles() ?: []).findAll { it.isDirectory() }.collect { "run-pack/$it.name" })
+            folders << "run-pack/${p.rootProject.findProperty('pack') ?: 'none'}"
+            folders.each { folder ->
+                p.copy {
+                    from zips
+                    into p.file("$folder/resourcepacks")
+                }
+            }
+            logger.lifecycle("Resource packs copied into ${folders.sort().join(', ')}")
+        }
+    }
+    p.tasks.matching { it.name.startsWith('runClient') }.configureEach { dependsOn install }
 }
 
 // The development bench (common's org.orecruncher.dsurround.bench: scenario runs, /dsbench) is never published: left

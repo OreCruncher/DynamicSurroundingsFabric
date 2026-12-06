@@ -18,6 +18,11 @@ section), then is checked two ways:
     python scripts/biome-selector-diff.py --since HEAD~2 --dump neoforge/run/config/dsurround/dumps/biomes.txt
 
 Rules are paired by position, so the change must not add, remove or reorder rules. Exits 1 if any rule differs.
+
+    python scripts/biome-selector-diff.py --match "def.isWooded() && SNOWY"
+
+--match lists the biomes in the dump a selector matches (the working tree's definitions), for checking a new rule:
+those it matches whatever the terms the dump doesn't hold, and those it matches only for some of them.
 """
 import argparse
 import itertools
@@ -194,10 +199,39 @@ def known(atom, name, ident, traits):
     return None
 
 
+def match(selector, found, dump):
+    """Lists the biomes a selector matches: always, or only for some values of the terms the dump doesn't hold"""
+    if not found:
+        print('No biome dump found', file=sys.stderr)
+        return 1
+    node = Parser(expand(selector, version(None)[1])).parse()
+    terms = sorted(atoms(node, set()))
+    always, some = [], []
+    for name, ident, traits in found:
+        fixed = {t: known(t, name, ident, traits) for t in terms}
+        open_terms = [t for t in terms if fixed[t] is None]
+        results = set()
+        for combo in itertools.product((False, True), repeat=len(open_terms)):
+            values = dict(fixed)
+            values.update(zip(open_terms, combo))
+            results.add(evaluate(node, values))
+        if results == {True}:
+            always.append(ident)
+        elif True in results:
+            some.append(ident)
+    print('matches %d of %d biomes from %s' % (len(always), len(found), os.path.relpath(dump, REPO).replace(os.sep, '/')))
+    for ident in sorted(always):
+        print('    ' + ident)
+    if some:
+        print('depending on terms the dump does not hold: ' + ', '.join(sorted(some)))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--since', default='HEAD', help='git revision to compare with (default HEAD)')
     parser.add_argument('--dump', default=None, help='a /dsdump biomes file (default: the newest found)')
+    parser.add_argument('--match', default=None, help='list the biomes a selector matches, and stop')
     args = parser.parse_args()
 
     dump = args.dump
@@ -208,6 +242,9 @@ def main():
     found = biomes(dump) if dump else []
     if not found:
         print('No biome dump found: the proof alone is run', file=sys.stderr)
+
+    if args.match is not None:
+        sys.exit(match(args.match, found, dump))
 
     before, before_defs = version(args.since)
     after, after_defs = version(None)

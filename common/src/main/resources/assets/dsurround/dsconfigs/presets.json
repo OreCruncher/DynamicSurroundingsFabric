@@ -9,9 +9,9 @@
 //   Combat & RPG (RPG): pop-offs, crit words, swing/bow/jump/toolbar sounds, burning flames, death mist, footprints,
 //     skull flames
 //   Weather & sky (Atmosphere): storms, particle precipitation, dust, drips, window streaks and frost, ground fog,
-//     clouds, fog, auroras, wind on particles, rain ripples, storm and thunder sounds
+//     clouds, fog, auroras, rainbows and halos, wind on particles, rain ripples, storm and thunder sounds
 //   World details (World): steam, bubble columns, flame jets, waterfalls, fireflies, breath
-//   Sound polish: ambience, remapped steps, footstep accents, brush steps, waterfall sounds
+//   Sound polish: ambience, remapped steps, footstep accents, brush steps, waterfall sounds, rain on surfaces
 // Left out on purpose: the HUD (compass, clock, light levels: personal layout), Scary Content (a comfort choice no
 // preset turns back on), ranges and quality (the performance presets'), technical settings, and anything that needs
 // a restart (the music manager).
@@ -21,7 +21,7 @@
 // A test checks every path names a property and every value fits it.
 [
   {
-    // Sound polish only: the world sounds richer but looks like vanilla
+    // Sound polish only: the world sounds richer but looks like vanilla (no steam or waterfalls, their sounds included)
     "id": "vanillaPlus",
     "values": {
       "entityEffects.enableDamagePopoffs": false,
@@ -38,19 +38,21 @@
       "entityEffects.enableBobbingRings": false,
       "blockEffects.enableBeachWaves": false,
 
-      "weatherOptions.enableStormSimulation": false,
-      "weatherOptions.enableParticlePrecipitation": false,
-      "weatherOptions.enableDustStorms": false,
-      "weatherOptions.enableAfterRainDrips": false,
-      "weatherOptions.enableSnowOnSides": false,
-      "weatherOptions.enableWindowStreaks": false,
+      "weatherOptions.storms.enableStormSimulation": false,
+      "weatherOptions.precipitation.enableParticlePrecipitation": false,
+      "weatherOptions.precipitation.enableDustStorms": false,
+      "weatherOptions.precipitation.enableAfterRainDrips": false,
+      "weatherOptions.precipitation.enableSnowOnSides": false,
+      "weatherOptions.precipitation.enableWindowStreaks": false,
       "weatherOptions.enableWindowFrost": false,
-      "weatherOptions.enableGroundFog": false,
-      "weatherOptions.enableDynamicClouds": false,
-      "weatherOptions.enableStormSounds": false,
+      "fogOptions.enableGroundFog": false,
+      "weatherOptions.sky.enableDynamicClouds": false,
+      "weatherOptions.storms.enableStormSounds": false,
       "soundOptions.replaceThunderSounds": false,
       "fogOptions.enableFogEffects": false,
       "auroraOptions.enableAuroras": false,
+      "weatherOptions.sky.enableRainbows": false,
+      "weatherOptions.sky.enableHalos": false,
       "worldActorOptions.enableWorldActors": false,
       "worldActorOptions.enableDustDevils": false,
       "worldActorOptions.enableWaterspouts": false,
@@ -70,36 +72,41 @@
       "entityEffects.enableBreathEffect": false,
       "entityEffects.enableAnimalBreath": false,
 
-      "soundOptions.ambientVolumeScaling": 100,
+      "soundOptions.categoryVolumes.biomes": 100,
+      "soundOptions.categoryVolumes.animals": 100,
+      "soundOptions.categoryVolumes.blockAmbience": 100,
       "soundOptions.remapSounds": true,
       "footstepAccents.enableAccents": true,
       "footstepAccents.enableArmorAccents": true,
       "footstepAccents.enableWetSurfaceAccents": true,
       "footstepAccents.enableFloorSqueaks": true,
       "entityEffects.enableBrushStepEffect": true,
-      "waterfallOptions.enableSounds": true
+      "weatherOptions.storms.enableRainSurfaces": true
     }
   },
   {
     // Weather & sky: storms, rain and snow, dust, fog, clouds, auroras
     "id": "atmosphere",
     "values": {
-      "weatherOptions.enableStormSimulation": true,
-      "weatherOptions.enableParticlePrecipitation": true,
-      "weatherOptions.enableDustStorms": true,
-      "weatherOptions.enableAfterRainDrips": true,
-      "weatherOptions.enableSnowOnSides": true,
-      "weatherOptions.enableWindowStreaks": true,
+      "weatherOptions.storms.enableStormSimulation": true,
+      "weatherOptions.precipitation.enableParticlePrecipitation": true,
+      "weatherOptions.precipitation.enableDustStorms": true,
+      "weatherOptions.precipitation.enableAfterRainDrips": true,
+      "weatherOptions.precipitation.enableSnowOnSides": true,
+      "weatherOptions.precipitation.enableWindowStreaks": true,
       "weatherOptions.enableWindowFrost": true,
-      "weatherOptions.enableGroundFog": true,
-      "weatherOptions.enableDynamicClouds": true,
-      "weatherOptions.enableStormSounds": true,
+      "fogOptions.enableGroundFog": true,
+      "weatherOptions.sky.enableDynamicClouds": true,
+      "weatherOptions.storms.enableStormSounds": true,
+      "weatherOptions.storms.enableRainSurfaces": true,
       "soundOptions.replaceThunderSounds": true,
       "fogOptions.enableFogEffects": true,
       "fogOptions.enableMorningFog": true,
       "fogOptions.enableBiomeFog": true,
       "fogOptions.enableWeatherFog": true,
       "auroraOptions.enableAuroras": true,
+      "weatherOptions.sky.enableRainbows": true,
+      "weatherOptions.sky.enableHalos": true,
       "worldActorOptions.enableWorldActors": true,
       "worldActorOptions.enableDustDevils": true,
       "worldActorOptions.enableWaterspouts": true,
@@ -115,12 +122,14 @@
     "id": "world",
     "values": {
       "blockEffects.steamColumnEnabled": true,
+      "blockEffects.steamStyle": "MIST",
       "blockEffects.bubbleColumnEnabled": true,
       "flameJetOptions.enableFlameJets": true,
       "flameJetOptions.enableLight": true,
       "waterfallOptions.enableWaterfalls": true,
       "waterfallOptions.enableParticles": true,
       "waterfallOptions.enableMist": true,
+      "waterfallOptions.mistStyle": "MIST",
       "waterfallOptions.enableFroth": true,
       "waterfallOptions.enableRings": true,
       "fireflyOptions.enableFireflies": true,
@@ -174,22 +183,25 @@
       "blockEffects.enableBeachWaves": true,
       "particleTweaks.suppressProjectileParticleTrails": false,
 
-      "weatherOptions.enableStormSimulation": true,
-      "weatherOptions.enableParticlePrecipitation": true,
-      "weatherOptions.enableDustStorms": true,
-      "weatherOptions.enableAfterRainDrips": true,
-      "weatherOptions.enableSnowOnSides": true,
-      "weatherOptions.enableWindowStreaks": true,
+      "weatherOptions.storms.enableStormSimulation": true,
+      "weatherOptions.precipitation.enableParticlePrecipitation": true,
+      "weatherOptions.precipitation.enableDustStorms": true,
+      "weatherOptions.precipitation.enableAfterRainDrips": true,
+      "weatherOptions.precipitation.enableSnowOnSides": true,
+      "weatherOptions.precipitation.enableWindowStreaks": true,
       "weatherOptions.enableWindowFrost": true,
-      "weatherOptions.enableGroundFog": true,
-      "weatherOptions.enableDynamicClouds": true,
-      "weatherOptions.enableStormSounds": true,
+      "fogOptions.enableGroundFog": true,
+      "weatherOptions.sky.enableDynamicClouds": true,
+      "weatherOptions.storms.enableStormSounds": true,
+      "weatherOptions.storms.enableRainSurfaces": true,
       "soundOptions.replaceThunderSounds": true,
       "fogOptions.enableFogEffects": true,
       "fogOptions.enableMorningFog": true,
       "fogOptions.enableBiomeFog": true,
       "fogOptions.enableWeatherFog": true,
       "auroraOptions.enableAuroras": true,
+      "weatherOptions.sky.enableRainbows": true,
+      "weatherOptions.sky.enableHalos": true,
       "worldActorOptions.enableWorldActors": true,
       "worldActorOptions.enableDustDevils": true,
       "worldActorOptions.enableWaterspouts": true,
@@ -200,6 +212,7 @@
       "particleTweaks.windBlowsParticles": true,
 
       "blockEffects.steamColumnEnabled": true,
+      "blockEffects.steamStyle": "MIST",
       "blockEffects.skullFlamesEnabled": true,
       "blockEffects.bubbleColumnEnabled": true,
       "blockEffects.waterRippleStyle": "PIXELATED_CIRCLE",
@@ -208,6 +221,7 @@
       "waterfallOptions.enableWaterfalls": true,
       "waterfallOptions.enableParticles": true,
       "waterfallOptions.enableMist": true,
+      "waterfallOptions.mistStyle": "MIST",
       "waterfallOptions.enableFroth": true,
       "waterfallOptions.enableRings": true,
       "fireflyOptions.enableFireflies": true,
@@ -216,7 +230,9 @@
       "entityEffects.enableBreathEffect": true,
       "entityEffects.enableAnimalBreath": true,
 
-      "soundOptions.ambientVolumeScaling": 100,
+      "soundOptions.categoryVolumes.biomes": 100,
+      "soundOptions.categoryVolumes.animals": 100,
+      "soundOptions.categoryVolumes.blockAmbience": 100,
       "soundOptions.remapSounds": true,
       "footstepAccents.enableAccents": true,
       "footstepAccents.enableArmorAccents": true,
@@ -231,18 +247,19 @@
     "id": "low",
     "group": "performance",
     "values": {
-      "weatherOptions.groundFogQuality": "FAST",
+      "fogOptions.groundFogQuality": "FAST",
       // Fast cost a quarter to a third of Fancy at each size measured (bench, a held storm: 2.4 ms of GPU a frame against 0.65
       // at 3840x2160)
       "auroraOptions.realistic.quality": "FAST",
-      "weatherOptions.precipitationDensity": 50,
-      "weatherOptions.precipitationRange": 10,
+      "auroraOptions.cinematic.quality": "FAST",
+      "weatherOptions.precipitation.precipitationDensity": 50,
+      "weatherOptions.precipitation.precipitationRange": 10,
       "blockEffects.blockEffectRange": 32,
       "entityEffects.entityEffectRange": 32,
       "waterfallOptions.enableMist": false,
       "waterfallOptions.enableFroth": false,
       "waterfallOptions.enableRings": false,
-      "weatherOptions.enableDynamicClouds": false,
+      "weatherOptions.sky.enableDynamicClouds": false,
       "flameJetOptions.enableLight": false,
       "fireflyOptions.enableLight": false
     }
@@ -252,16 +269,17 @@
     "id": "medium",
     "group": "performance",
     "values": {
-      "weatherOptions.groundFogQuality": "FANCY",
+      "fogOptions.groundFogQuality": "FANCY",
       "auroraOptions.realistic.quality": "FANCY",
-      "weatherOptions.precipitationDensity": 100,
-      "weatherOptions.precipitationRange": 14,
+      "auroraOptions.cinematic.quality": "FAST",
+      "weatherOptions.precipitation.precipitationDensity": 100,
+      "weatherOptions.precipitation.precipitationRange": 14,
       "blockEffects.blockEffectRange": 40,
       "entityEffects.entityEffectRange": 32,
       "waterfallOptions.enableMist": true,
       "waterfallOptions.enableFroth": true,
       "waterfallOptions.enableRings": true,
-      "weatherOptions.enableDynamicClouds": true,
+      "weatherOptions.sky.enableDynamicClouds": true,
       "flameJetOptions.enableLight": true,
       "fireflyOptions.enableLight": true
     }
@@ -274,16 +292,17 @@
       // Fancy, as Medium: walking through a swamp's mist, Fabulous cost about three times as much (bench, 2560x1369,
       // standing in it: 2.6 ms of GPU a frame against 0.8), for a difference mostly at the mist's edges. Players who
       // want it choose it themselves.
-      "weatherOptions.groundFogQuality": "FANCY",
+      "fogOptions.groundFogQuality": "FANCY",
       "auroraOptions.realistic.quality": "FANCY",
-      "weatherOptions.precipitationDensity": 100,
-      "weatherOptions.precipitationRange": 20,
+      "auroraOptions.cinematic.quality": "FANCY",
+      "weatherOptions.precipitation.precipitationDensity": 100,
+      "weatherOptions.precipitation.precipitationRange": 20,
       "blockEffects.blockEffectRange": 64,
       "entityEffects.entityEffectRange": 48,
       "waterfallOptions.enableMist": true,
       "waterfallOptions.enableFroth": true,
       "waterfallOptions.enableRings": true,
-      "weatherOptions.enableDynamicClouds": true,
+      "weatherOptions.sky.enableDynamicClouds": true,
       "flameJetOptions.enableLight": true,
       "fireflyOptions.enableLight": true
     }

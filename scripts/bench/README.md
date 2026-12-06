@@ -18,6 +18,12 @@ label averaged over the repeats; `--spread` adds the lowest and highest); `pytho
 
 Without `-Pscenario`, `runClientBench` is a plain client in the bench folder, for marking scenes.
 
+A scenario run that never reaches the bench is stopped, and the task fails: a loader's error screen (a mod's missing
+dependency, on NeoForge or Fabric) comes before any of our code runs, and would wait there for good. Until the game's
+log says `Bench: running`, the Gradle task watches it for the loaders' failures, and gives up after 10 minutes
+(`-PbenchStartMinutes=N` for a pack slower to load); the error goes to the task's output. From there the bench's own
+steps have time limits.
+
 ## Format
 
 ```jsonc
@@ -40,7 +46,7 @@ Without `-Pscenario`, `runClientBench` is a plain client in the bench folder, fo
     }
   },
   "runs": [
-    {"label": "fancy", "scene": "swamp", "settings": {"weatherOptions.groundFogQuality": "FANCY"}}
+    {"label": "fancy", "scene": "swamp", "settings": {"fogOptions.groundFogQuality": "FANCY"}}
   ]
 }
 ```
@@ -80,6 +86,11 @@ Without `-Pscenario`, `runClientBench` is a plain client in the bench folder, fo
   (`enhancedSounds`: not without a sound device, or with it off), `soundsPlayed`, and `soundsMuted` if the blocks'
   volume is 0. Enhanced sounds on or off, and the reverb rays and bounces, need a restart, so can't be compared in one
   scenario.
+- **Listening**: the scenario's `"musicVolume"` sets the music volume (0 stops what is playing too), for a scenario
+  listened to rather than measured (`rain-surfaces.json`). It stays set in the bench folder's options, as `"volume"`
+  does. Each run's name shows in chat and over the hotbar as its warm-up starts, and a run's `"caption"` (its label if
+  not given) under the recording's line at the top of the screen, through the warm-up and the recording: what is being
+  captured, in a few words ("iron, roof above, surface sounds off").
 
 ## Scenes
 
@@ -109,7 +120,7 @@ where nothing is loaded yet, and fail ("That position is not loaded"), the playe
 stage's half-width plus the ground scenes' own, and the other way from any other raised stage over the same biome. The
 scene's remembered place doesn't move. Taken so far: `[160, 0]` for dust devils (desert), snowspouts (snowy plains),
 boats and beach waves (flower forest; they rebuild each other's), wisps (plains and savanna); `[-160, 0]` for firespouts
-(desert and plains). The sound scenes' small boxes at y 245 stay over their savanna place. If a world was used before
+(desert and plains); `[0, -160]` for steam (plains) and waterfall mist (sunflower plains). The sound scenes' small boxes at y 245 stay over their savanna place. If a world was used before
 this, delete it (`<platform>/run-bench/saves/bench`): it is made again from the seed, with the same places.
 
 ## Modpacks

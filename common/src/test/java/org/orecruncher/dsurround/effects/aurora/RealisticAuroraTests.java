@@ -5,12 +5,12 @@ package org.orecruncher.dsurround.effects.aurora;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
+import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
+import org.orecruncher.dsurround.testing.ShaderSources;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.EnumSet;
-import java.util.Objects;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -34,18 +34,6 @@ public class RealisticAuroraTests {
         return RealisticAurora.create(night, STORM_CHANCE);
     }
 
-    private static String resource(String path) throws IOException {
-        try (var in = Objects.requireNonNull(RealisticAuroraTests.class.getResourceAsStream("/assets/dsurround/shaders/" + path), path)) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
-    }
-
-    private static float constant(String source, String pattern) {
-        var match = Pattern.compile(pattern).matcher(source);
-        assertTrue(match.find(), pattern);
-        return Float.parseFloat(match.group(1));
-    }
-
     // ---- The nights
 
     @Test
@@ -60,6 +48,14 @@ public class RealisticAuroraTests {
     }
 
     @Test
+    void theShaderLoopsOverNoMoreArcsThanTheBlockHolds() throws IOException {
+        // The count comes in a float; one past the arrays would read off the end of the uniform block (a driver crash)
+        var fragment = ShaderSources.read("core/aurora_realistic.fsh");
+        assertTrue(fragment.contains("int arcs = min(int(Frame.w + 0.5), MAX_ARCS);"), "the arc count capped");
+        assertTrue(fragment.contains("for (int i = 0; i < arcs; i++)"), "the loop bounded by the capped count");
+    }
+
+    @Test
     void thereIsRoomInTheShaderForEveryArc() {
         for (long night = 0; night < NIGHTS; night++) {
             var arcs = create(night).arcs();
@@ -71,18 +67,27 @@ public class RealisticAuroraTests {
     @Test
     void theNearestArcStartsInTheNorthernSky() {
         // Its lower edge in the north, from low over the horizon to well up the sky, whenever, across the part of the sky
-        // in front of the viewer: its ends, bowed, may come further up the sky or go further down
+        // in front of the viewer: its ends, bowed, may come further up the sky or go further down. On a night it starts
+        // near, high up the sky, but still north of the viewer
+        int near = 0;
         for (long night = 0; night < NIGHTS; night++) {
             var arc = create(night).arcs().getFirst();
+            boolean starts = arc.distance() <= RealisticAurora.NEAR_FARTHEST;
+            if (starts)
+                near++;
+            float highest = starts ? 80F : 36F;
             for (float time = 0F; time < 600F; time += 97F) {
                 for (float along = -200F; along <= 200F; along += 20F) {
                     float north = arc.northAt(along, time, 0F, time * arc.waveSpeed(), time * arc.raySpeed());
                     assertTrue(north > 0F, "night " + night + ": south of the viewer");
                     float elevation = RealisticAurora.elevation(north, RealisticAurora.LOWER_EDGE);
-                    assertTrue(elevation > 8F && elevation < 36F, "night " + night + ": lower edge at " + elevation + " degrees");
+                    assertTrue(elevation > 8F && elevation < highest, "night " + night + ": lower edge at " + elevation + " degrees");
                 }
             }
         }
+        // About NEAR_CHANCE percent of nights
+        float share = 100F * near / NIGHTS;
+        assertTrue(Math.abs(share - RealisticAurora.NEAR_CHANCE) < 8F, "near on " + share + "% of nights");
     }
 
     @Test
@@ -488,26 +493,54 @@ public class RealisticAuroraTests {
 
     @Test
     void theShaderAgreesOnItsConstants() throws IOException {
-        var fragment = resource("core/aurora_realistic.fsh");
-        assertEquals(RealisticAuroraRenderer.NOISE_SIZE, constant(fragment, "const float NOISE_SIZE = ([0-9.]+);"));
-        assertEquals(RealisticAuroraRenderer.FINE_RAY, constant(fragment, "const float FINE_RAY = ([0-9.]+);"));
-        assertEquals(RealisticAuroraRenderer.COARSE_RAY, constant(fragment, "const float COARSE_RAY = ([0-9.]+);"));
-        assertEquals(RealisticAuroraRenderer.FIELD_CELL, constant(fragment, "const float FIELD_CELL = ([0-9.]+);"));
-        assertEquals(RealisticAurora.BOW_LENGTH, constant(fragment, "const float BOW_LENGTH = ([0-9.]+);"));
-        assertEquals(RealisticAurora.EARTH_RADIUS, constant(fragment, "const float EARTH_RADIUS = ([0-9.]+);"));
-        assertEquals(RealisticAurora.FOLD_DRIFT, constant(fragment, "const float FOLD_DRIFT = ([0-9.]+);"));
-        assertEquals(RealisticAurora.CURL_WAVELENGTH, constant(fragment, "const float CURL_WAVELENGTH = ([0-9.]+);"));
-        assertEquals(RealisticAurora.MAX_ARCS, constant(resource("include/aurora_realistic.glsl"), "#define MAX_ARCS ([0-9]+)"));
+        var fragment = ShaderSources.read("core/aurora_realistic.fsh");
+        assertEquals(RealisticAuroraRenderer.NOISE_SIZE, ShaderSources.constant(fragment, "const float NOISE_SIZE = ([0-9.]+);"));
+        assertEquals(RealisticAuroraRenderer.FINE_RAY, ShaderSources.constant(fragment, "const float FINE_RAY = ([0-9.]+);"));
+        assertEquals(RealisticAuroraRenderer.COARSE_RAY, ShaderSources.constant(fragment, "const float COARSE_RAY = ([0-9.]+);"));
+        assertEquals(RealisticAuroraRenderer.HAIR_RAY, ShaderSources.constant(fragment, "const float HAIR_RAY = ([0-9.]+);"));
+        assertEquals(RealisticAuroraRenderer.SWAY_CELL, ShaderSources.constant(fragment, "const float SWAY_CELL = ([0-9.]+);"));
+        assertEquals(RealisticAuroraRenderer.FIELD_CELL, ShaderSources.constant(fragment, "const float FIELD_CELL = ([0-9.]+);"));
+        assertEquals(RealisticAurora.BOW_LENGTH, ShaderSources.constant(fragment, "const float BOW_LENGTH = ([0-9.]+);"));
+        assertEquals(RealisticAurora.EARTH_RADIUS, ShaderSources.constant(fragment, "const float EARTH_RADIUS = ([0-9.]+);"));
+        assertEquals(RealisticAurora.FOLD_DRIFT, ShaderSources.constant(fragment, "const float FOLD_DRIFT = ([0-9.]+);"));
+        assertEquals(RealisticAurora.CURL_WAVELENGTH, ShaderSources.constant(fragment, "const float CURL_WAVELENGTH = ([0-9.]+);"));
+        assertEquals(RealisticAurora.MAX_ARCS, ShaderSources.constant(ShaderSources.read("include/aurora_realistic.glsl"), "#define MAX_ARCS ([0-9]+)"));
     }
 
     @Test
     void theShaderBendsArcsAsTheModDoes() throws IOException {
         // Arc.northAt, in the shader
-        var fragment = resource("core/aurora_realistic.fsh");
+        var fragment = ShaderSources.read("core/aurora_realistic.fsh");
         assertTrue(fragment.contains("shape.x - shape.y * sin(east * TWO_PI / shape.z + shape.w + time * FOLD_DRIFT)"), "large folds");
         assertTrue(fragment.contains("wave.x * sin((east - wave.z) * TWO_PI / wave.y)"), "the wave");
         assertTrue(fragment.contains("wave.w * sin((east - ArcLight[i].z) * TWO_PI / CURL_WAVELENGTH + shape.w * 3.0)"), "curls");
         assertTrue(fragment.contains("return north + arc_bow(i, east);"), "the bow");
         assertTrue(fragment.contains("ArcBow[i].x * e2 / (e2 + BOW_LENGTH * BOW_LENGTH)"), "the bow's shape");
+    }
+
+    // A frame looking from a camera turned up or down by the given degrees (negative: down), through a perspective as
+    // the game makes it (70 degrees, 16:9, reverse-Z)
+    private static RealisticAuroraFrame looking(float pitchDegrees) {
+        var projection = new Matrix4f().perspective((float) Math.toRadians(70), 16F / 9F, 1000F, 0.05F, true);
+        var view = new Matrix4f().rotationX((float) Math.toRadians(-pitchDegrees));
+        return new RealisticAuroraFrame(new Matrix4f(projection).mul(view).invert(),
+                new float[RealisticAuroraFrame.VECTORS * 4]);
+    }
+
+    @Test
+    void theShareMarchedIsThePixelsLookingAboveTheHorizon() {
+        assertEquals(1.0, looking(90F).marchedShare(), "straight up: all of it");
+        assertEquals(0.0, looking(-90F).marchedShare(), "straight down: none of it");
+        double level = looking(0F).marchedShare();
+        assertTrue(level > 0.45 && level < 0.6, "level: about half, " + level);
+        assertTrue(looking(30F).marchedShare() > level && looking(-30F).marchedShare() < level, "more looking up");
+    }
+
+    @Test
+    void theHorizonMarchedToIsTheShaders() throws IOException {
+        var fragment = ShaderSources.read("core/aurora_realistic.fsh");
+        var discard = Pattern.compile("if \\(view\\.y < (-?[0-9.]+) \\|\\|").matcher(fragment);
+        assertTrue(discard.find(), "the shader's discard below the horizon");
+        assertEquals(RealisticAuroraFrame.HORIZON, Float.parseFloat(discard.group(1)), 1e-6F);
     }
 }

@@ -15,6 +15,7 @@ import org.orecruncher.dsurround.lib.threading.RecordingLog;
 import org.orecruncher.dsurround.runtime.weather.Wind;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -35,8 +36,12 @@ public class DropMeshesTests {
     private static final PrecipitationRenderer.View VIEW = new PrecipitationRenderer.View(new Vec3(0.5, CAMERA_Y, 0.5),
             new Vector3f(-1F, 0F, 0F), new Vector3f(0F, 0.97F, -0.24F), new Vector3f(0F, -0.24F, -0.97F));
 
-    // Rain to the west, snow to the east, on flat ground
-    private record Columns() implements IColumnSource {
+    // Rain to the west, snow to the east, on flat ground, in the light given
+    private record Columns(int lightThere) implements IColumnSource {
+        Columns() {
+            this(0xF000F0);
+        }
+
         @Override
         public int groundHeight(int x, int z) {
             return GROUND;
@@ -49,7 +54,7 @@ public class DropMeshesTests {
 
         @Override
         public int light(int x, int y, int z) {
-            return 0xF000F0;
+            return this.lightThere;
         }
 
         @Override
@@ -60,6 +65,24 @@ public class DropMeshesTests {
         @Override
         public int fallbackDustColor(int x, int y, int z) {
             return NOT_A_DUST_SOURCE;
+        }
+    }
+
+    @Test
+    void theQuadsCarryTheDropsLight() {
+        // Sky light 5, block light 15: packed, as the int's bits in a float, it was a denormal (see PackedDrops.whole);
+        // the CPU's quads read it back from the packed record as the GPU does
+        int light = 0x005000F0;
+        var field = new PrecipitationField(500);
+        var random = Randomizer.create(5);
+        for (int t = 0; t < 20; t++)
+            field.tick(new Columns(light), 0, CAMERA_Y, 0, 1F, 1F, new Wind(), random);
+        var vertices = ByteBuffer.wrap(build(field)).order(ByteOrder.nativeOrder());
+        int stride = 28;
+        assertTrue(vertices.limit() >= stride);
+        for (int at = 0; at + stride <= vertices.limit(); at += stride) {
+            int u = vertices.getShort(at + 24) & 0xFFFF, v = vertices.getShort(at + 26) & 0xFFFF;
+            assertEquals(light, u | (v << 16), "vertex at " + at);
         }
     }
 
@@ -102,7 +125,7 @@ public class DropMeshesTests {
 
     private static final TextureAtlasSprite[] NO_DUST = new TextureAtlasSprite[0];
     private static final DropMeshes.Style STYLE = new DropMeshes.Style(List.of(), 1, NO_DUST, DropScales.USUAL,
-            RainColor.ofTint(15), null);
+            RainColor.ofTint(15), null, false);
 
     private static DropMeshes.Sources sources(PrecipitationField field) {
         return new DropMeshes.Sources(field, new SnowFlecks(10), new WindowStreaks(10), new DampSpots(10));
@@ -113,7 +136,7 @@ public class DropMeshesTests {
         var sources = sources(new PrecipitationField(10));
         var view = new PrecipitationRenderer.View(VIEW.position(), new Vector3f(VIEW.left()), new Vector3f(VIEW.up()),
                 new Vector3f(VIEW.look()));
-        var style = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, new DropScales(1F, 1F), RainColor.ofTint(15), null);
+        var style = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, new DropScales(1F, 1F), RainColor.ofTint(15), null, false);
         var built = new DropMeshes.Request(sources, VIEW, 0.5F, STYLE);
         assertNull(built.mismatch(new DropMeshes.Request(new DropMeshes.Sources(sources.field(), sources.flecks(),
                 sources.streaks(), sources.spots()), view, 0.5F, style)));
@@ -140,7 +163,7 @@ public class DropMeshesTests {
         assertEquals(DropMeshes.Behind.PARTIAL_TICK, mismatch.kind());
         assertEquals("0.5 to 0.75", mismatch.detail());
 
-        var bigger = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, new DropScales(2F, 1F), STYLE.rainColor(), null);
+        var bigger = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, new DropScales(2F, 1F), STYLE.rainColor(), null, false);
         mismatch = built.mismatch(new DropMeshes.Request(sources, VIEW, 0.5F, bigger));
         assertNotNull(mismatch);
         assertEquals(DropMeshes.Behind.SETTINGS, mismatch.kind());
@@ -150,6 +173,25 @@ public class DropMeshesTests {
         assertNotNull(mismatch);
         assertEquals(DropMeshes.Behind.OTHER_SOURCES, mismatch.kind());
         assertEquals("the snow flecks replaced", mismatch.detail());
+    }
+
+    @Test
+    void aFrameBuiltForTheGpuIsRebuiltWhenDrawnOnTheCpu() {
+        // Built ahead for the GPU (packed, no quads), then drawn by the CPU (a GPU pipeline failed in between): it has
+        // to be rebuilt, not drawn empty
+        var meshes = new DropMeshes(new RecordingLog());
+        var sources = sources(raining());
+        var camera = new TurnedCamera(0F, 0F);
+        var gpu = new DropMeshes.Style(STYLE.snowflakes(), 1, NO_DUST, STYLE.scales(), STYLE.rainColor(), null, true);
+        meshes.begin(sources, camera, 0.5F, gpu, Runnable::run);
+        meshes.await();
+        var view = PrecipitationRenderer.View.of(camera);
+        assertNull(meshes.mismatch(DropMeshes.Kind.DROPS, new DropMeshes.Request(sources, view, 0.5F, gpu)));
+        var mismatch = meshes.mismatch(DropMeshes.Kind.DROPS, new DropMeshes.Request(sources, view, 0.5F, STYLE));
+        assertNotNull(mismatch);
+        assertEquals(DropMeshes.Behind.SETTINGS, mismatch.kind());
+        assertTrue(mismatch.detail().contains("GPU"), mismatch.detail());
+        meshes.discard();
     }
 
     @Test
@@ -168,19 +210,20 @@ public class DropMeshesTests {
     }
 
     @Test
-    void snowFlecksAreBuiltAroundTheCamera() {
+    void snowFlecksAreBuiltAroundTheCameraButNotBehindIt() {
         var sources = sources(new PrecipitationField(10));
         var random = Randomizer.create(7);
+        // Behind the camera, which looks north
         sources.flecks().add(2.5, GROUND, 3.5, 0.5F, 0.5F, 0xF000F0, random);
         sources.flecks().add(-1.5, GROUND, -4.5, 0.5F, 0.5F, 0xF000F0, random);
         try (var quads = new QuadWriter(DropMeshes.Kind.FLECKS.format)) {
             DropMeshes.build(DropMeshes.Kind.FLECKS, quads, new DropMeshes.Request(sources, VIEW, 0.5F, STYLE));
-            assertEquals(8, quads.vertexCount(), "flecks to draw");
-            // The first corner lies on the ground, below the camera, near the first fleck
+            assertEquals(4, quads.vertexCount(), "the fleck ahead to draw");
+            // The first corner lies on the ground, below the camera, near the fleck ahead
             var vertices = quads.vertices();
-            assertEquals(2F, vertices.getFloat(0), 0.2F);
+            assertEquals(-2F, vertices.getFloat(0), 0.2F);
             assertEquals((float) (GROUND - CAMERA_Y), vertices.getFloat(4), 0.02F);
-            assertEquals(3F, vertices.getFloat(8), 0.2F);
+            assertEquals(-5F, vertices.getFloat(8), 0.2F);
         }
     }
 

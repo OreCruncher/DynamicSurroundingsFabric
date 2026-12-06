@@ -229,6 +229,16 @@ public final class PrecipitationField {
         return this.drops;
     }
 
+    /**
+     * The drops drawn, packed for building their quads (see {@link PackedDrops}): packed now if they changed since,
+     * around a camera at {@code camera}. Any thread, while the drops drawn don't change.
+     */
+    PackedDrops packed(double cameraX, double cameraY, double cameraZ) {
+        var d = this.drops;
+        d.packed.packIfStale(d, cameraX, cameraY, cameraZ);
+        return d.packed;
+    }
+
     public int count() {
         return this.drops.count;
     }
@@ -244,6 +254,8 @@ public final class PrecipitationField {
         this.abandon();
         this.drops.clear();
         this.next.clear();
+        this.drops.packed.invalidate();
+        this.next.packed.invalidate();
         this.landings = 0;
         this.columns.invalidate();
     }
@@ -254,6 +266,14 @@ public final class PrecipitationField {
      */
     public boolean isIdle(float rainLevel) {
         return rainLevel <= 0F && this.drops.count == 0;
+    }
+
+    /**
+     * Says what falls in the columns may have changed for a reason they can't see (dust storms turned on or off), so
+     * the next start looks them all up again. Only between {@link #finish} and {@link #start}, with no step under way.
+     */
+    public void weatherChanged() {
+        this.columns.invalidate();
     }
 
     /**
@@ -427,6 +447,7 @@ public final class PrecipitationField {
         this.questions = 0;
         this.next = this.drops;
         this.drops = to;
+        to.packed.invalidate();
         return true;
     }
 
@@ -767,11 +788,7 @@ public final class PrecipitationField {
     /**
      * How big a rain drop is, 0 to 1. Taken from how fast it falls, which follows from its size and doesn't change.
      */
-    float rainSize(int i) {
-        return rainSize(this.drops, i);
-    }
-
-    private static float rainSize(Drops d, int i) {
+    static float rainSize(Drops d, int i) {
         return Mth.clamp((d.speed[i] - RAIN_SPEED_MIN) / RAIN_SPEED_RANGE, 0F, 1F);
     }
 
@@ -807,7 +824,7 @@ public final class PrecipitationField {
     /**
      * Notes a landing on top of a column's ground
      *
-     * @param variant a snowflake's choice of flake, 0 to 1 (see {@link #variant})
+     * @param variant a snowflake's choice of flake, 0 to 1 (see {@link #pick})
      * @return false if there was no room to
      */
     private boolean landed(double x, double z, int ground, float size, byte kind, float variant, int light) {
@@ -848,11 +865,7 @@ public final class PrecipitationField {
      * and doesn't change, so larger flakes fall a little faster, as clumps of snow do. Squared, so most flakes are
      * small and a few are large.
      */
-    float snowSize(int i) {
-        return snowSize(this.drops, i);
-    }
-
-    private static float snowSize(Drops d, int i) {
+    static float snowSize(Drops d, int i) {
         var fraction = Mth.clamp((d.speed[i] - SNOW_SPEED_MIN) / SNOW_SPEED_RANGE, 0F, 1F);
         return fraction * fraction;
     }
@@ -861,33 +874,32 @@ public final class PrecipitationField {
      * How big a puff of dust is, 0 to 1. Taken from its drift, which is random and doesn't change, so larger puffs
      * are carried a little further by the wind.
      */
-    float dustSize(int i) {
-        return Mth.clamp((this.drops.drift[i] - MIN_DRIFT) / DRIFT_RANGE, 0F, 1F);
+    static float dustSize(Drops d, int i) {
+        return Mth.clamp((d.drift[i] - MIN_DRIFT) / DRIFT_RANGE, 0F, 1F);
     }
 
     /**
-     * Which of {@code variants} looks a drop takes: picked by its drift, which is random and doesn't change, so a
-     * snowflake keeps its look for its whole fall even as drops are moved about in the arrays
+     * What picks a drop's look, 0 to 1 (see {@link PackedDrops#variant}): its drift, which is random and doesn't change,
+     * so a snowflake keeps its look for its whole fall even as drops are moved about in the arrays
      */
-    int variant(int i, int variants) {
-        var picked = (int) ((this.drops.drift[i] - MIN_DRIFT) / DRIFT_RANGE * variants);
-        return Mth.clamp(picked, 0, variants - 1);
+    static float pick(Drops d, int i) {
+        return (d.drift[i] - MIN_DRIFT) / DRIFT_RANGE;
     }
 
     /**
-     * How faded in a drop is, 0 to 1. Every drop fades in when new; dust also fades out as it settles.
+     * How faded in a drop of a kind is, 0 to 1, from its age, lifetime and ticks under cover. Every drop fades in when
+     * new; dust also fades out as it settles.
      */
-    float fade(int i, float partialTick) {
-        var d = this.drops;
-        var age = d.age[i] + partialTick;
-        float fade = switch (d.kind[i]) {
+    static float fade(byte kind, float ticksOld, float lifetime, float covered, float partialTick) {
+        var age = ticksOld + partialTick;
+        float fade = switch (kind) {
             case SNOW -> Math.min(1F, age / SNOW_FADE_IN);
-            case DUST -> Mth.clamp(Math.min(age, d.lifetime[i] - age) / DUST_FADE, 0F, 1F);
+            case DUST -> Mth.clamp(Math.min(age, lifetime - age) / DUST_FADE, 0F, 1F);
             default -> Math.min(1F, age / RAIN_FADE_IN);
         };
         // Under cover it fades out as it drifts in
-        if (d.covered[i] > 0)
-            fade *= coverFade(d.covered[i] - 1 + partialTick, coverTicks(d.kind[i]));
+        if (covered > 0F)
+            fade *= coverFade(covered - 1 + partialTick, coverTicks(kind));
         return fade;
     }
 
@@ -930,6 +942,8 @@ public final class PrecipitationField {
         final int[] lifetime;
         int count;
         int dustCount;
+        // These drops packed for building their quads, once they are the ones drawn
+        final PackedDrops packed = new PackedDrops();
 
         Drops(int capacity) {
             this.x = new double[capacity];

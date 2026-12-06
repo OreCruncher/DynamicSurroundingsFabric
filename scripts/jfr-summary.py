@@ -3,16 +3,20 @@
 # Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
 """
-Summarizes a `/dsprofile` recording (config/dsurround/profiles/*.zip or the .jfr inside): what it was made on (and
-the optional hooks, conflicts and settings that aren't as they are out of the box), the frames (how long they took, and
+Summarizes a `/dsprofile` recording (config/dsurround/profiles/*.zip or the .jfr inside): what it was made on (the
+installed mods' count and the loader's version, the optional hooks, conflicts and settings that aren't as they are out of the box), the frames (how long they took, and
 drawing one on the GPU and CPU), the mod's render timers (each as a share of drawing a frame), the
 client tick's handlers (and what running them in parallel could gain), the classic aurora's shape and how much of the
-screen it covered (against its GPU time), what random block effects did by distance (each
+screen it covered (against its GPU time), the realistic aurora's night, quality and the pixels its shader marched
+(against its GPU time), each kind of particle's CPU time (the mod's apart from all others) and our particle layers'
+drawing, what random block effects did by distance (each
 rate against what the sampler means it to be), what enhanced sound processing did (calculations as sounds start, on
-the sound engine's thread, and the worker's updates and passes), where each busy thread spends its time (by
-method and by mod package), what allocates, and GC.
+the sound engine's thread, and the worker's updates and passes), what the mod's block and biome queries cost
+(a block scanned, a block a sound ray tested, a random block sample, an oracle lookup), where each busy thread spends its time (by
+method and by mod package, a mixin's methods by its mod), what allocates, and GC.
 
   jfr-summary.py RECORDING [--thread NAME] [--top N] [--jfr PATH] [--dispatch-us US] [--worth-ms MS] [--shell-width N]
+                 [--mods]
 
   --thread   only this thread's samples for the method tables (default: the busiest few threads)
   --top      rows per table (default 15)
@@ -23,6 +27,7 @@ method and by mod package), what allocates, and GC.
              tick, in microseconds (default 50); measure it on the machine to trust the gain
   --worth-ms the gain a tick must have for running the handlers in parallel to be worth it (default 0.5)
   --shell-width  blocks of distance to a row for random block effects (default 2)
+  --mods     list every installed mod and its version (recordings from 5.3.0 on)
 
 Reads `jfr print` text output, which is far smaller than its JSON. A zip is unpacked next to itself.
 """
@@ -41,7 +46,18 @@ from collections import Counter, defaultdict
 # Frames that are nobody's mod: the JDK, the game, its libraries, the loaders
 PLATFORM = ("java.", "jdk.", "sun.", "com.sun.", "net.minecraft.", "com.mojang.", "org.lwjgl.", "it.unimi.",
             "com.google.", "io.netty.", "org.slf4j.", "org.apache.", "net.neoforged.", "net.fabricmc.",
-            "cpw.mods.", "org.spongepowered.", "org.objectweb.", "kotlin.", "kotlinx.", "javax.")
+            "cpw.mods.", "org.spongepowered.", "org.objectweb.", "kotlin.", "kotlinx.", "javax.",
+            "com.llamalad7.mixinextras.", "dev.architectury.transformer.", "org.joml.", "com.ibm.icu.",
+            # Launchers' entry points and shims, the outermost frames of every stack: Prism's and MultiMC's, and ForgeWrapper,
+            # which they start NeoForge through
+            "io.github.zekerzhayard.forgewrapper.", "org.prismlauncher.", "org.multimc.")
+# A mixin's method merged into its target class, named for its mod on both loaders: handler$zjn000$dsurround$render,
+# wrapOperation$zdh000$dsurround$timeFrame. Its frame has the target's class, so the package says nothing of the mod.
+MIXIN_FRAME = re.compile(r"\.\w+\$z[0-9a-z]+\$(\w+?)\$\w+$")
+# Frames of the call a wrapper hands on (MixinExtras' bridge, a @WrapMethod's renamed original): what runs under them
+# is the wrapped code, not the wrapper's
+WRAPPED_CALL = ("mixinextras$", "com.llamalad7.mixinextras.")
+OUR_MOD_ID = "dsurround"
 FRAME = re.compile(r"^\s+([\w$.<>/]+)\.([\w$<>]+)\((.*?)\)(?: line: (\d+))?")
 FIELD = re.compile(r"^\s+(\w+) = (.*)$")
 
@@ -126,6 +142,43 @@ def owner(frame):
         return None
     parts = frame.split(".")
     return ".".join(parts[:3]) if len(parts) > 4 else ".".join(parts[:-2])
+
+
+def owned_frames(frames):
+    """
+    Yields (frame, owner) for each frame a mod owns, innermost first: by package, or for a mixin's method in a game
+    class, '<mod id> (mixin)'. A wrapper whose wrapped call is still under way is passed over (a timing wrapper around
+    Minecraft.render is in every render thread sample), so what runs beneath it is credited as it would be without it.
+    """
+    in_wrapped = False
+    for frame in frames:
+        if frame.startswith(CLIENT_CHUNK_READ):
+            continue
+        mixin = MIXIN_FRAME.search(frame)
+        if mixin:
+            if not in_wrapped:
+                yield frame, f"{mixin.group(1)} (mixin)"
+            in_wrapped = False
+            continue
+        if any(w in frame for w in WRAPPED_CALL):
+            in_wrapped = True
+            continue
+        mod = owner(frame)
+        if mod:
+            in_wrapped = False
+            yield frame, mod
+
+
+def first_owner(frames):
+    return next((mod for _, mod in owned_frames(frames)), "(game / JDK)")
+
+
+def is_ours(frame, mod):
+    return "orecruncher" in frame or mod == f"{OUR_MOD_ID} (mixin)"
+
+
+def first_ours(frames):
+    return next((frame for frame, mod in owned_frames(frames) if is_ours(frame, mod)), None)
 
 
 def number(value):
@@ -375,6 +428,78 @@ def aurora_coverage(jfr, recording, timer_rows):
         print(f"  GPU {gpu:.3f} ms a frame: {1e6 * gpu / pixels:.2f} ns a covered pixel")
 
 
+def realistic_aurora(jfr, recording, timer_rows):
+    seconds = [fields for _, fields, _ in events(jfr, recording, ["dsurround.RealisticAurora"], 1)]
+    if not seconds:
+        return
+    frames = sum(int(number(f.get("frames"))) for f in seconds)
+    # Means over the frames drawn, each second weighted by its frames
+    mean = lambda key: sum(number(f.get(key)) * int(number(f.get("frames"))) for f in seconds) / frames
+    text = lambda f, key: (f.get(key) or "?").strip('"')
+    nights = Counter((text(f, "activity"), text(f, "color"), int(number(f.get("arcs")))) for f in seconds)
+    phases = Counter(text(f, "phase") for f in seconds)
+    drawn = Counter((text(f, "quality"), int(number(f.get("fieldSamples"))), int(number(f.get("width"))),
+                     int(number(f.get("height")))) for f in seconds)
+    shares = sorted(number(f.get("marchedShare")) for f in seconds)
+    print(f"\n== Realistic aurora ({len(seconds)} seconds drawn, {frames} frames; marched: the pixels the shader works, "
+          f"those looking above the horizon, the sky behind the world included)")
+    for (activity, color, arcs), count in nights.most_common():
+        print(f"  {activity.lower()} night, {color.lower()} colors, {arcs} arc{'s' if arcs != 1 else ''} ({count} s)")
+    print("  phases: " + ", ".join(f"{phase.lower()} {count} s" for phase, count in phases.most_common()))
+    for (quality, samples, width, height), count in drawn.most_common():
+        print(f"  {quality.lower()}, {samples} field sample{'s' if samples != 1 else ''} a step, drawn to {width}x{height} "
+              f"({count} s)")
+    pixels = mean("pixels")
+    print(f"  strength {mean('strength'):.2f}, ray field {mean('rayField'):.2f}; marched a frame: mean "
+          f"{pixels / 1e6:.2f} Mpx, {100 * mean('marchedShare'):.0f}% of what it was drawn to (seconds from "
+          f"{100 * shares[0]:.0f}% to {100 * shares[-1]:.0f}%)")
+    if timer_rows and pixels > 0:
+        gpu = sum(number(r.get("gpuAverage")) for r in timer_rows) / len(timer_rows)
+        print(f"  GPU {gpu:.3f} ms a frame: {1e6 * gpu / pixels:.2f} ns a marched pixel")
+
+
+def particle_costs(jfr, recording, timers):
+    seconds = [fields for _, fields, _ in events(jfr, recording, ["dsurround.Particles"], 1)]
+    if not seconds:
+        return
+    # The ticks and frames each second covers are the same for every kind in it: counted once per second
+    covered = {}
+    by_type = defaultdict(lambda: {"ticked": 0, "tick_ms": 0.0, "extracted": 0, "extract_ms": 0.0, "seconds": 0})
+    for f in seconds:
+        when = f.get("startTime")
+        covered[when] = (int(number(f.get("ticks"))), int(number(f.get("frames"))))
+        row = by_type[(f.get("type") or "?").strip('"')]
+        row["ticked"] += int(number(f.get("ticked")))
+        row["tick_ms"] += duration_ms(f.get("tickTime"))
+        row["extracted"] += int(number(f.get("extracted")))
+        row["extract_ms"] += duration_ms(f.get("extractTime"))
+        row["seconds"] += 1
+    ticks = sum(t for t, _ in covered.values())
+    frames = sum(fr for _, fr in covered.values())
+    total_ms = sum(r["tick_ms"] + r["extract_ms"] for r in by_type.values())
+    print(f"\n== Particles' CPU time ({len(covered)} seconds, {ticks} particle ticks, {frames} frames; alive: ticked a "
+          f"tick, mean; drawn: quads written a frame, those in view; each particle timed, so slightly dearer than it is; "
+          f"Others: every particle not the mod's)")
+    print(f"  {'kind':26} {'alive':>7} {'tick ms':>8} {'us each':>8} {'drawn':>7} {'frame ms':>9} {'us each':>8} {'share':>6}")
+    order = sorted(by_type.items(), key=lambda item: -(item[1]["tick_ms"] + item[1]["extract_ms"]))
+    for kind, r in order:
+        alive = r["ticked"] / ticks if ticks else 0.0
+        drawn = r["extracted"] / frames if frames else 0.0
+        tick_ms = r["tick_ms"] / ticks if ticks else 0.0
+        frame_ms = r["extract_ms"] / frames if frames else 0.0
+        tick_each = 1000 * r["tick_ms"] / r["ticked"] if r["ticked"] else 0.0
+        extract_each = 1000 * r["extract_ms"] / r["extracted"] if r["extracted"] else 0.0
+        share = 100 * (r["tick_ms"] + r["extract_ms"]) / total_ms if total_ms else 0.0
+        print(f"  {kind:26} {alive:7.0f} {tick_ms:8.3f} {tick_each:8.2f} {drawn:7.0f} {frame_ms:9.3f} {extract_each:8.2f} "
+              f"{share:5.0f}%")
+    # Our own layers' drawing, timed apart (with Improved Transparency off)
+    layers = [(name, rows) for name, rows in timers.items() if name.startswith("Particles: ")]
+    if layers:
+        print("  our layers' drawing (render timers, mean): " + ", ".join(
+            f"{name[len('Particles: '):].lower()} GPU {sum(number(r.get('gpuAverage')) for r in rows) / len(rows):.3f} / "
+            f"CPU {sum(number(r.get('cpuAverage')) for r in rows) / len(rows):.3f} ms" for name, rows in layers))
+
+
 def enhanced_sounds(jfr, recording):
     seconds = [fields for _, fields, _ in events(jfr, recording, ["dsurround.EnhancedSounds"], 1)]
     if not seconds:
@@ -418,6 +543,44 @@ def enhanced_sounds(jfr, recording):
               f"sounds starting), worst second {worst}")
 
 
+def block_queries(jfr, recording):
+    """The mod's block and biome queries: a unit's time, each kind on a path that asks the world something different"""
+    seconds = [fields for _, fields, _ in events(jfr, recording, ["dsurround.BlockQueries"], 1)]
+    if not seconds:
+        return
+    total = lambda key: sum(int(number(f.get(key))) for f in seconds)
+    print(f"\n== Block queries ({len(seconds)} seconds; a unit's time against another recording's, from a similar "
+          f"scene: scanner, block states from chunk sections and our handlers (slow: our side, tags); rays, a sound "
+          f"ray's blocks' state, fluid and shape (slow: a mod hooking block shapes); random, the level's getBlockState "
+          f"and the block's effects (slow: a mod hooking level or chunk lookups); lookups through the level oracle "
+          f"(slow: a mod hooking biomes); the season provider's questions, a seasons mod's own hooks or else the "
+          f"oracle's lookups (slow: the seasons mod))")
+    print(f"  {'':14} {'batches/s':>10} {'units/s':>10} {'ns a unit':>10} {'ms a second':>12}")
+    rows = (("scanner", "scannerTicks", "scannerBlocks", "scannerNanos", "block"),
+            ("rays", "traceCalculations", "rayBlocks", "traceNanos", "block"),
+            ("random", "randomTicks", "randomSamples", "randomNanos", "sample"),
+            ("biome", "biomeLookups", "biomeLookups", "biomeNanos", "lookup"),
+            ("temperature", "temperatureLookups", "temperatureLookups", "temperatureNanos", "lookup"),
+            ("precipitation", "precipitationLookups", "precipitationLookups", "precipitationNanos", "lookup"),
+            # The season provider's: a seasons mod's own hooks, or the oracle's lookups above without one
+            ("season temp", "seasonTemperatureLookups", "seasonTemperatureLookups", "seasonTemperatureNanos", "question"),
+            ("season precip", "seasonPrecipitationLookups", "seasonPrecipitationLookups", "seasonPrecipitationNanos",
+             "question"))
+    for label, batches, units, nanos, unit in rows:
+        u, n = total(units), total(nanos)
+        if not u:
+            print(f"  {label:14} {'none':>10}")
+            continue
+        print(f"  {label:14} {total(batches) / len(seconds):10.1f} {u / len(seconds):10.0f} {n / u:10.0f} "
+              f"{n / 1e6 / len(seconds):12.2f}  ({unit})")
+    rays = total("rays")
+    if rays:
+        # A ray in open air tests few blocks (sections of air are skipped), so a calculation's fixed cost weighs on its
+        # time a block: compare rays by both, and from scenes alike (open air, enclosed)
+        print(f"  rays traced: {rays / len(seconds):.0f} a second, {total('rayBlocks') / rays:.1f} blocks tested a ray, "
+              f"{total('traceNanos') / rays:.0f} ns a ray (a calculation's fixed cost shared out over its rays)")
+
+
 def callers(jfr, recording, args):
     mods, nearest, ours, total = Counter(), Counter(), Counter(), 0
     for _, fields, frames in events(jfr, recording, ["jdk.ExecutionSample"]):
@@ -431,8 +594,8 @@ def callers(jfr, recording, args):
         total += 1
         above = frames[index + 1:]
         nearest[next((f for f in above if args.callers not in f), "(none)")] += 1
-        mods[next((f for f in above if owner(f)), "(game / JDK)")] += 1
-        mine = next((f for f in above if "orecruncher" in f), None)
+        mods[next((f for f, _ in owned_frames(above)), "(game / JDK)")] += 1
+        mine = first_ours(above)
         if mine:
             ours[mine] += 1
     print(f"== {total} samples in {args.callers}" + (f" on {args.thread}" if args.thread else ""))
@@ -499,6 +662,7 @@ def main():
     parser.add_argument("--dispatch-us", type=float, default=50.0)
     parser.add_argument("--worth-ms", type=float, default=0.5)
     parser.add_argument("--shell-width", type=int, default=2)
+    parser.add_argument("--mods", action="store_true", help="list every installed mod and its version")
     args = parser.parse_args()
     jfr = find_jfr(args.jfr)
     recording = unpack(args.recording)
@@ -511,6 +675,18 @@ def main():
         for key, value in fields.items():
             if key not in ("startTime", "eventThread"):
                 print(f"  {key}: {value}")
+    # Installed mods (recordings from 5.3.0 on), the loader and Minecraft among them; a development run also lists the
+    # generated_* mod Architectury's transformer makes
+    mods = {f.get("id", "?").strip('"'): f.get("version", "?").strip('"')
+            for _, f, _ in events(jfr, recording, ["dsurround.Mod"], 1)}
+    if mods:
+        platform = [f"{name} {mods[mod]}" for mod, name in (("minecraft", "Minecraft"), ("neoforge", "NeoForge"),
+                    ("fabricloader", "Fabric Loader"), ("fabric-api", "Fabric API"), ("architectury", "Architectury"))
+                    if mod in mods]
+        print(f"  mod list: {len(mods)} ({', '.join(platform)})" + ("" if args.mods else "; --mods lists them"))
+        if args.mods:
+            for mod, version in sorted(mods.items()):
+                print(f"    {mod} {version}")
     features = defaultdict(list)
     for _, fields, _ in events(jfr, recording, ["dsurround.Feature"], 1):
         features[fields.get("kind", "?").strip('"')].append(fields)
@@ -567,9 +743,12 @@ def main():
                   f"{frame_share(mean('gpuAverage'), frame_gpu)} {frame_share(mean('cpuAverage'), frame_cpu)}")
 
     aurora_coverage(jfr, recording, timers.get("Aurora"))
+    realistic_aurora(jfr, recording, timers.get("Aurora (realistic)"))
+    particle_costs(jfr, recording, timers)
     handler_ticks(jfr, recording, args)
     random_block_samples(jfr, recording, args)
     enhanced_sounds(jfr, recording)
+    block_queries(jfr, recording)
 
     by_thread = Counter()
     methods = defaultdict(Counter)
@@ -581,9 +760,8 @@ def main():
         by_thread[thread] += 1
         if frames:
             methods[thread][frames[0]] += 1
-        mod = next((o for o in map(owner, frames) if o), "(game / JDK)")
-        mods[thread][mod] += 1
-        mine = next((f for f in frames if "orecruncher" in f), None)
+        mods[thread][first_owner(frames)] += 1
+        mine = first_ours(frames)
         if mine:
             ours[thread][mine] += 1
     total = sum(by_thread.values())
@@ -592,7 +770,7 @@ def main():
     for thread in threads:
         count = by_thread[thread]
         table(f"== {thread}: innermost method", methods[thread], count, args.top)
-        table(f"== {thread}: innermost mod package (first non-platform frame)", mods[thread], count, args.top)
+        table(f"== {thread}: innermost mod package (first non-platform frame, a mixin's method by its mod)", mods[thread], count, args.top)
         if ours[thread]:
             share = sum(ours[thread].values())
             table(f"== {thread}: Dynamic Surroundings, innermost of its frames ({share} samples, "
@@ -619,13 +797,32 @@ def main():
             continue
         classes[fields.get("objectClass", "?").split(" ")[0]] += weight
         if frames:
-            sites[next((o for o in map(owner, frames) if o), "(game / JDK)")] += weight
-        mine = next((f for f in frames if "orecruncher" in f), None)
+            sites[first_owner(frames)] += weight
+        mine = first_ours(frames)
         if mine:
             ours_alloc[mine] += weight
+    tlab = False
+    if not samples:
+        # Java 8 (the 1.12.2 line's recordings) has no allocation samples: its TLAB events instead. A thread taking a
+        # new TLAB has filled its last one, so the event stands for about that much (its TLAB's size); an object too
+        # big for a TLAB is its own size. No first-sample weight to leave out
+        tlab = True
+        for kind, fields, frames in events(jfr, recording, ["jdk.ObjectAllocationInNewTLAB",
+                                                             "jdk.ObjectAllocationOutsideTLAB"], 32):
+            weight = size_bytes(fields.get("tlabSize" if kind == "jdk.ObjectAllocationInNewTLAB" else "allocationSize"))
+            classes[fields.get("objectClass", "?").split(" ")[0]] += weight
+            if frames:
+                sites[first_owner(frames)] += weight
+            mine = first_ours(frames)
+            if mine:
+                ours_alloc[mine] += weight
     allocated = sum(classes.values())
-    print(f"\n== Allocation (sampled weight {allocated / 1024 ** 3:.1f} GB; each thread's first sample, "
-          f"{before / 1024 ** 3:.1f} GB from before the recording, left out)")
+    if tlab:
+        print(f"\n== Allocation (Java 8 TLAB events, estimated {allocated / 1024 ** 3:.1f} GB: each new TLAB counted at "
+              f"its size, the object it was taken for standing for what filled the last)")
+    else:
+        print(f"\n== Allocation (sampled weight {allocated / 1024 ** 3:.1f} GB; each thread's first sample, "
+              f"{before / 1024 ** 3:.1f} GB from before the recording, left out)")
     table("  by class", classes, allocated, args.top, "MB")
     table("  by mod package", sites, allocated, args.top, "MB")
     if ours_alloc:

@@ -107,12 +107,13 @@ public final class Landings {
                        ParticleStatus status, RandomSource random) {
         if (status == ParticleStatus.MINIMAL)
             return;
-        int landings = status == ParticleStatus.DECREASED ? field.landings() / 2 : field.landings();
+        int landings = field.landings();
+        int step = landingStep(status);
         int maxSpots = PrecipitationField.forArea(MAX_DAMP_SPOTS_PER_TICK, field.radius());
         int spots = 0;
         int traces = 0;
 
-        for (int i = 0; i < landings; i++) {
+        for (int i = 0; i < landings; i += step) {
             double x = field.landingX(i);
             double z = field.landingZ(i);
             if (field.landingBlownIn(i)) {
@@ -149,6 +150,15 @@ public final class Landings {
     }
 
     /**
+     * Every how many landings one is followed on: every other one with particles Decreased. Taken across the whole list,
+     * not its first half: those blown in come last (the world answers for them after the step), and a first half left
+     * them all out, so no snow stuck to walls and no rain ran down windows.
+     */
+    static int landingStep(ParticleStatus status) {
+        return status == ParticleStatus.DECREASED ? 2 : 1;
+    }
+
+    /**
      * A snowflake carried into a column below its top: followed on from where it was, the way it was moving, to what it
      * hits. Into a wall or a tree beside the open air it was in, it sticks to the side; in under a canopy or an
      * overhang, it goes on to a trunk, or down to the ground beneath. Anything in the way counts as its shape does:
@@ -164,7 +174,7 @@ public final class Landings {
         if (face < 0)
             return;
         // Only on top of things, unless snow is to stick to the sides of them too
-        if (face != SnowFlecks.FACE_TOP && !this.options.enableSnowOnSides)
+        if (face != SnowFlecks.FACE_TOP && !this.options.precipitation.enableSnowOnSides)
             return;
         var pos = hit.getBlockPos();
         var state = level.getBlockState(pos);
@@ -197,7 +207,7 @@ public final class Landings {
                 level.addParticle(ParticleTypes.RAIN, at.x, at.y, at.z, 0D, 0D, 0D);
             return;
         }
-        if (!this.options.enableWindowStreaks || !hit.getDirection().getAxis().isHorizontal())
+        if (!this.options.precipitation.enableWindowStreaks || !hit.getDirection().getAxis().isHorizontal())
             return;
         var state = level.getBlockState(hit.getBlockPos());
         if (!this.tagLibrary.is(BlockEffectTags.WINDOWS, state))
@@ -215,7 +225,7 @@ public final class Landings {
      */
     public void seedWindows(ClientLevel level, IColumnSource columns, double cameraX, double cameraY, double cameraZ, float rainLevel,
                             Wind wind, WindowStreaks streaks, RandomSource random) {
-        if (!this.options.enableWindowStreaks || rainLevel <= 0F)
+        if (!this.options.precipitation.enableWindowStreaks || rainLevel <= 0F)
             return;
         float windShare = Mth.clamp(wind.speed() / Wind.speedOfPercent(100), 0F, 1F);
         float wanted = WINDOW_SEED_TRIES * Math.min(rainLevel, 1F) * Mth.lerp(windShare, WINDOW_SEED_CALM_SHARE, 1F);
@@ -385,7 +395,7 @@ public final class Landings {
      */
     public void dustSound(ClientLevel level, PrecipitationField field, IColumnSource columns, double cameraX, double cameraZ,
                           float rainLevel, RandomSource random) {
-        if (!this.options.enableStormSounds || field.dustCount() == 0)
+        if (!this.options.storms.enableStormSounds || field.dustCount() == 0)
             return;
         if (!StormSounds.isTimeForSound(random.nextInt(StormSounds.SOUND_CHANCE), this.dustSoundTime++))
             return;

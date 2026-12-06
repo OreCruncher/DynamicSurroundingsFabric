@@ -59,6 +59,11 @@ public enum KnownMod {
      */
     SERENE_SEASONS(true, "sereneseasons"),
     /**
+     * Seasons by solar term, which change temperatures and decide by themselves where it snows; used when Serene
+     * Seasons isn't installed
+     */
+    ECLIPTIC_SEASONS(true, "eclipticseasons"),
+    /**
      * Quilt runs Fabric mods, but not the client commands the mod registers
      */
     QUILTED_LOADER(true, "quilt_loader"),
@@ -84,7 +89,12 @@ public enum KnownMod {
      * Draws particle layers itself on the GPU, with copies of their pipelines and without what a soft pipeline needs
      * bound, so the mod's soft particles stand aside
      */
-    ASYNC_PARTICLES(true, "asyncparticles");
+    ASYNC_PARTICLES(true, "asyncparticles"),
+    /**
+     * Proximity voice chat; its voices get the mod's enhanced sound processing through
+     * {@code runtime.audio.voicechat.PlasmoVoiceAddon}, loaded only when it is installed
+     */
+    PLASMO_VOICE(true, "plasmovoice");
 
     private final boolean showInDiagnostics;
     private final List<String> ids;

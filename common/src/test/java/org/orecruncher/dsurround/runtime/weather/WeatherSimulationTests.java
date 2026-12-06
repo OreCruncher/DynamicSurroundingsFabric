@@ -19,11 +19,11 @@ public class WeatherSimulationTests {
 
     private static WeatherSimulation simulation(boolean enabled, int min, int max) {
         var options = new Configuration.WeatherOptions();
-        options.enableStormSimulation = enabled;
-        options.minStormIntensity = min;
-        options.maxStormIntensity = max;
+        options.storms.enableStormSimulation = enabled;
+        options.storms.minStormIntensity = min;
+        options.storms.maxStormIntensity = max;
         // Held steady at its maximum: the surges are tested on their own
-        options.stormVariation = 0;
+        options.storms.stormVariation = 0;
         return new WeatherSimulation(options);
     }
 
@@ -196,9 +196,9 @@ public class WeatherSimulationTests {
     @Test
     void theSurgeCapsTheRainBelowTheStormsMaximum() {
         var options = new Configuration.WeatherOptions();
-        options.minStormIntensity = 80;
-        options.maxStormIntensity = 80;
-        options.stormVariation = 50;
+        options.storms.minStormIntensity = 80;
+        options.storms.maxStormIntensity = 80;
+        options.storms.stormVariation = 50;
         var sim = new WeatherSimulation(options);
         for (long t = 0; t < 20_000; t += 50) {
             sim.update(1F, 3, t);
@@ -210,9 +210,9 @@ public class WeatherSimulationTests {
     @Test
     void onceItsThunderEndsAStormOnlyWindsDown() {
         var options = new Configuration.WeatherOptions();
-        options.minStormIntensity = 80;
-        options.maxStormIntensity = 80;
-        options.stormVariation = 50;
+        options.storms.minStormIntensity = 80;
+        options.storms.maxStormIntensity = 80;
+        options.storms.stormVariation = 50;
         var sim = new WeatherSimulation(options);
         // Thundering: it surges up and down as before
         for (long t = 0; t < 6000; t += 50) {
@@ -243,9 +243,9 @@ public class WeatherSimulationTests {
     @Test
     void rainWithoutThunderKeepsSurging() {
         var options = new Configuration.WeatherOptions();
-        options.minStormIntensity = 80;
-        options.maxStormIntensity = 80;
-        options.stormVariation = 50;
+        options.storms.minStormIntensity = 80;
+        options.storms.maxStormIntensity = 80;
+        options.storms.stormVariation = 50;
         var sim = new WeatherSimulation(options);
         for (long t = 0; t < 20_000; t += 50) {
             sim.update(1F, 0F, 3, t);
@@ -257,7 +257,7 @@ public class WeatherSimulationTests {
     @Test
     void aSetStrengthDoesNotSurge() {
         var options = new Configuration.WeatherOptions();
-        options.stormVariation = 100;
+        options.storms.stormVariation = 100;
         var sim = new WeatherSimulation(options);
         sim.setStrength(0.6F);
         for (long t = 0; t < 5000; t += 50) {
@@ -273,5 +273,43 @@ public class WeatherSimulationTests {
 
         assertEquals(1F, sim.rainLevel(1F));
         assertEquals(1F, sim.intensity());
+    }
+
+    @Test
+    void aSeasonsLighterRainCapsWhatFallsNotTheStorm() {
+        var sim = simulation(false, 10, 20);
+        sim.update(1F, 7, 0L);
+        // Ecliptic Seasons' light rain, the first since joining, taken as it is
+        sim.updateSeasonalCap(0.35F);
+
+        assertEquals(0.35F, sim.precipitationLevel(1F), 1e-6F);
+        assertEquals(0.2F, sim.precipitationLevel(0.2F), 1e-6F, "a weaker storm falls as it is");
+        assertEquals(1F, sim.rainLevel(1F), 1e-6F, "the storm itself, for the sky, clouds and wind");
+        assertTrue(sim.diagnosticText().contains("season cap 0.35"), sim.diagnosticText());
+    }
+
+    @Test
+    void theSeasonalCapEasesOnceTaken() {
+        var sim = simulation(false, 10, 20);
+        sim.updateSeasonalCap(1F);
+        sim.updateSeasonalCap(0.35F);
+        assertEquals(1F - WeatherSimulation.CAP_STEP, sim.seasonalCap(), 1e-6F);
+
+        int ticks = 1;
+        while (sim.seasonalCap() > 0.35F + 1e-6F && ticks < 1000) {
+            sim.updateSeasonalCap(0.35F);
+            ticks++;
+        }
+        assertEquals(0.35F, sim.seasonalCap(), 1e-6F);
+        assertTrue(ticks >= 60 && ticks <= 70, "a few seconds, not a snap: " + ticks);
+    }
+
+    @Test
+    void aBadSeasonalCapIsFullRain() {
+        var sim = simulation(false, 10, 20);
+        sim.updateSeasonalCap(Float.NaN);
+        assertEquals(1F, sim.seasonalCap());
+        sim.updateSeasonalCap(5F);
+        assertEquals(1F, sim.seasonalCap());
     }
 }

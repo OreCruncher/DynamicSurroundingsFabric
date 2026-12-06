@@ -69,7 +69,7 @@ public class SteamEffectSystem extends AbstractEffectSystem implements IEffectSy
     public void blockUpdated(Level world, BlockState state, BlockPos pos) {
         if (canSteamSpawn(world, state, pos)) {
             if (!this.hasSystemAtPosition(pos))
-                this.systems.put(pos.asLong(), createSteamEffect(world, state, pos));
+                this.systems.put(pos.asLong(), this.createSteamEffect(world, state, pos));
         } else {
             this.blockUnscan(world, state, pos);
         }
@@ -94,12 +94,12 @@ public class SteamEffectSystem extends AbstractEffectSystem implements IEffectSy
                         continue;
                     var state = world.getBlockState(pos);
                     if (TAG_LIBRARY.is(BlockEffectTags.STEAM_PRODUCERS, state) && world.getBlockState(pos.above()).isAir())
-                        this.systems.put(pos.asLong(), createSteamEffect(world, state, pos));
+                        this.systems.put(pos.asLong(), this.createSteamEffect(world, state, pos));
                 }
     }
 
     @NotNull
-    private static SteamEffect createSteamEffect(Level world, BlockState state, BlockPos pos) {
+    private SteamEffect createSteamEffect(Level world, BlockState state, BlockPos pos) {
         var fluidState = state.getFluidState();
         final float spawnHeight;
         if (fluidState.isEmpty()) {
@@ -108,7 +108,7 @@ public class SteamEffectSystem extends AbstractEffectSystem implements IEffectSy
             spawnHeight = pos.getY() + fluidState.getOwnHeight() + 0.1F;
         }
 
-        return new SteamEffect(world, pos.getX() + 0.5D, spawnHeight, pos.getZ() + 0.5D, fluidState.isEmpty());
+        return new SteamEffect(world, pos.getX() + 0.5D, spawnHeight, pos.getZ() + 0.5D, fluidState.isEmpty(), this.config);
     }
 
     /**
@@ -131,10 +131,13 @@ public class SteamEffectSystem extends AbstractEffectSystem implements IEffectSy
         // A solid source (water cauldron) gives smaller, slower puffs than open water. Can't change without the
         // effect being removed, so it is decided once.
         private final boolean isSolid;
+        // Read for each puff, so a change of steam style shows at once
+        private final Configuration config;
 
-        public SteamEffect(Level world, double x, double y, double z, boolean isSolid) {
+        public SteamEffect(Level world, double x, double y, double z, boolean isSolid, Configuration config) {
             super(world, x, y, z);
             this.isSolid = isSolid;
+            this.config = config;
             this.age = RANDOM.nextInt(20);
         }
 
@@ -168,8 +171,8 @@ public class SteamEffectSystem extends AbstractEffectSystem implements IEffectSy
                 return List.of();
             var x = RANDOM.triangle(this.posX, JITTER);
             var z = RANDOM.triangle(this.posZ, JITTER);
-            // Drawn as waterfall mist is; it rises and drifts with the wind on its own
-            return List.of(SteamPuff.create(level, x, this.posY, z, this.isSolid));
+            // Drawn as the steam style says; it rises and drifts with the wind on its own
+            return List.of(SteamPuff.create(level, x, this.posY, z, this.isSolid, this.config.blockEffects.steamStyle));
         }
     }
 }

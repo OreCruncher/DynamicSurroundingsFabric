@@ -1,3 +1,99 @@
+> ### DynamicSurroundings-26.3-5.3.0
+
+Documentation can be found at [ReadTheDocs](https://dynamic-surroundings.readthedocs.io/en/latest/index.html) website.
+
+This release brings rainbows after the rain, a cinematic aurora, rain that rings on tin roofs and patters on leaves, and armor that sounds like what it's made of.
+
+**All Loaders**
+* JAVA 25+  
+* Architectury 22.0.5+
+
+**Fabric**
+* Fabric Loader >= 0.20.1
+* Fabric API >= 0.165.2+26.3
+
+**NeoForge**
+* NeoForge 26.3.0.101+
+
+**AI Disclosure**
+* Built the rainbows, working their colors out from how sunlight passes through raindrops, and measured them with benchmark runs
+* Built the cinematic aurora, comparing it with photographs of real auroras, and halved its cost with benchmark runs
+* Built armor families and surveyed popular equipment mods to sort their armor and weapons
+* Made particle rain and snow cheaper to draw, measuring each change with benchmark runs
+* Built rain on surfaces, searched Freesound for recordings of rain on metal, leaves, glass and water, and cut them to match the rain
+
+**What's New**
+* Rainbows (experimental): as rain eases while the sun is low, a rainbow can show opposite the sun, with a fainter second bow after a strong storm, and a pale moonbow by a low, nearly full moon. Every player in a world sees the same ones
+  * Rainbows and Rainbow chance are in the Weather options, under Sky; Sky style picks Blocky (the default) or Realistic
+  * `/dsweather rainbow 0-100 [primary]` shows one, and scripts can ask `weather.isRainbow()`
+* Halos and sun dogs (experimental): in cold biomes under a clear sky, a halo can ring the sun, with a sun dog either side. In the Weather options, under Sky
+* Cinematic aurora, a third Aurora style: the wide, soft green ribbons of photographs, curling and sweeping overhead. Its Quality is Fast by default; the High performance preset sets Fancy
+* Armor sounds by what it's made of: leather, chain, plate, crystal or heavy, for its footstep accent, hotbar sound and swing. Modded armor is sorted by its tag or its equip sound, so most needs no tagging
+* Rain on surfaces: rain rings on metal roofs, ticks on glass, patters on leaves and plinks on water, from recordings; soft ground dulls it and wood makes it boxy. In the Weather options, under Storms. Rain sounds now play mostly near the player, so the surface underfoot is heard steadily
+* [Ecliptic Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/mods/eclipticseasons.html) support: its solar terms set the season, rain or snow, temperature and day length, and its lighter rain and snow fall lighter here too. Serene Seasons is used if both are installed
+* [Plasmo Voice](https://dynamic-surroundings.readthedocs.io/en/latest/mods/plasmovoice.html) support: nearby players' voices get reverb, occlusion and air absorption, as with Simple Voice Chat
+
+**Changes**
+* **Sound**
+  * [Category volumes](https://dynamic-surroundings.readthedocs.io/en/latest/features.html#category-volumes): Footsteps, Biomes, Animals and Block Ambience sliders on the game's Music & Sounds page, from off to 400%. They replace Ambient sound scaling, whose value carries over
+  * Records duck the other sounds: near a playing jukebox, biome, animal and weather sounds drop to 30% and music to 9%. Set by Volume Under Records (100% turns it off)
+  * Under a glass roof the biome is still heard, while the glass keeps out rain and wind
+  * The heartbeat at low health and the rumbling stomach play on the Players slider rather than Ambient
+  * Steps in the rain sound like the ground: muddy grass squelches, hard ground gives a wet slap, sand, snow and leaves stay quiet. Steps under a roof stay dry
+  * Steps in water splash by how deep it is over the feet, and not at all underwater or where the feet are dry
+  * Day and night ambience cross through sunset and sunrise, where there was silence: the day's birds fade as the crickets come in (#174)
+  * Animal calls follow the time of day: most in the dawn chorus, fewer at midday and at night. Songbirds and crows sing into dusk, owls call through it, and plains have songbirds. Hawks, eagles and coyotes are heard less often, and wolves howl in snowy and cold woods too
+  * New calls where there were almost none: red-winged blackbirds and barred owls in swamps, ravens in snowy and cold lands, chickadees in snowy and cold woods
+* **Visuals**
+  * Steam style: Mist as before, or Vanilla, the game's own geyser puffs, as in the 1.12.2 version
+  * Waterfall mist style: Mist as before, or Vanilla, the game's own geyser puffs tinted by the water
+  * Turning off Waterfalls also turns off the froth where water steps down a block, and the Vanilla+ preset turns off waterfalls' sounds as well as their particles
+  * The realistic aurora's rays are finer and feathery, and its arcs fold and wave more
+* **Performance**
+  * Particle rain, snow and dust are shaped on the graphics card rather than built by the CPU every frame: in heavy rain at High, the frame's CPU time halved. If they look wrong, turn off Rain, snow and dust on the GPU in the Precipitation options
+  * Particle rain and snow leave out drops past the edges of the view (42% fewer) and are built faster
+  * Particle weather looks up the biome and the season far less often, which took a third of its time in a large modpack with a seasons mod
+* **Music**
+  * Play creative music while not creative, in the Music Manager options (off by default)
+  * `/dsdump biomes` and diagnostics list the game's own music for each biome, under "Game music"
+* **Settings and screens**
+  * The [sound settings screen](https://dynamic-surroundings.readthedocs.io/en/latest/config/individual_sound_config.html) searches by words in a sound's ID, mod or subtitle, and filters by mod, by state, or by volume slider
+  * The Weather options are grouped into Storms, Precipitation and Sky, and Ground fog moved to the Fog options. Settings and modpack presets carry over
+  * Play biome music while creative and Display music toast messages moved to the Music Manager options. The settings carry over
+  * The Attributions screen also opens from Options, Credits & Attribution, and lists the credits of resource packs and mods that ship their own
+* **Mod support**
+  * Tough As Nails' wool and leaf armor and Alex's Mobs' creature armor sound like leather, and Epic Knights' lances like spears
+  * Solar Generation's solar helmets and Alaindustrial's jetpack and energy pack sound like plate armor; Plushables' and Fantasy Furniture's plushies, SecurityCraft's incognito mask and Reliquary's witch hat like leather. Wrenches (`#c:tools/wrench`) sound like tools
+  * Rain on Factory Blocks' blocks rings like metal, and rain on a block with a mod's own sound type sounds as it does on the game's block whose steps it shares
+  * Terralith's and Incendium's unsorted biomes are sorted (cliffs as mountains, skylands as forests, Incendium's forests as Nether forests...)
+  * [Serene Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/mods/sereneseasons.html) is asked through its API, and a version without its temperature hook no longer crashes the game
+* **Commands and diagnostics**
+  * `/dsdump items [namespace]` gives each item's class, armor family and sounds with the reason for each, and lists modded items needing a look
+  * `/dsdump blocks` gives each block's sound type and what rain sounds like on it
+  * `/dsactor <kind> [seed]` summons the same actor every time for the same seed
+  * `/dsprofile` recordings add particle costs, the realistic aurora's state, the installed mods and the cost of block and biome queries
+* **Resource packs**
+  * `ds_category` in a `sounds.json` is no longer read; `ds_volume_category` puts a sound in a category volume
+
+**Fixes**
+* **Sound**
+  * Remapped footsteps played on the Ambient slider; they now follow the slider of the step they replace (Players, Hostile or Friendly). Wet and mud accents, the jump sound and drawing a bow play on Players
+  * Books in the hotbar play the book sound, and bookshelves no longer do
+* **Visuals**
+  * Beach waves rolled foam over water-logged blocks at the water's edge (a dock of slabs or stairs) onto the ground behind
+  * Beach waves took seagrass and kelp reaching the surface for a shore and rolled foam onto it
+  * With Particles at Decreased, snow never stuck to the sides of walls and trees, rain never ran down windows, and rain blown in under cover left no splashes or damp spots
+* **Music**
+  * The music toast showed for only a moment, and long credits overflowed its background
+* **Commands and diagnostics**
+  * `/dsprofile` recordings redact more: NeoForge's game and mod folders, home folders written another way, and events not known to be private (other mods', the game's chunk events, JVM flags)
+  * The update check never told 26.3 players of a new release: it couldn't read "26.3" as a Minecraft version
+* **Errors**
+  * Fixed an error from a mod's item that can be worn but has no equip sound
+  * Tags could be read half-rebuilt by another thread (Async Particles' weather) during a reload
+  * A crash on every tick when another mod handed the world a biome the game's biome registry doesn't hold (#221)
+  * A crash at startup with NeoForge 26.3.0.119 and later, which moved the body of the game's sound playing to a method of its own (#225)
+
 > ### DynamicSurroundings-26.3-5.2.0
 
 Documentation can be found at [ReadTheDocs](https://dynamic-surroundings.readthedocs.io/en/latest/index.html) website.

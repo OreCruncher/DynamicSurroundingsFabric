@@ -43,6 +43,18 @@ is known of 26.4.
 - Tests (common only, ~2570): `./gradlew :common:test -q` ends with `Tests: N run, N failed, N skipped`, after a
   `FAILED <class>.<test>: <message>` line per failure; read `common/build/test-results/test/*.xml` only for a stack trace.
 - One class: `./gradlew :common:test --tests "*BlockInfoTests" -q`
+- Resource packs (`packs/`, a folder each with its `pack.mcmeta`; Seasons and Extended, 1.21.1 through 26.3):
+  `./gradlew zipResourcePacks` zips each into `build/libs` beside the jars, named after its folder (the name the game
+  shows), also after a platform's `build`. `installResourcePacks` (per platform, before every `runClient*` and after a
+  build) copies the zips into the `resourcepacks` of `run`, `run-bench` and every `run-pack/<slug>`; nothing turns them
+  on, so bench runs are unchanged. A new folder with a `pack.mcmeta` is picked up with no build change. A pack's
+  `pack.mcmeta` reaching back past format 64 needs `pack_format` and `supported_formats` beside `min_format` and
+  `max_format`, or 26.3 rejects it.
+  `checkResourcePacks` runs before every zip (so before a build's, an install and every `runClient*`) and fails on
+  what the game would only take silently: JSON that doesn't parse strictly (a missing comma in Seasons'
+  `sound_factories.json` lost all its music, the manager flickering on `missing_sound`), a `pack.mcmeta` missing
+  those keys, a sound file, event or factory named and not in the pack, an OGG no event plays, and an OGG that isn't
+  a lone Vorbis stream (Canon in D played silence with the MP3's cover art carried over as Theora: encode with `-vn`).
 - License headers: every tracked Java, shader and Python file starts with an SPDX header (after a shader's `#version`
   or a script's shebang). `python scripts/license-headers.py` adds missing ones and brings the copyright line in step
   with `LICENSE` (change the years there, then run it); `--check` only reports. Files with another holder's notice are
@@ -56,10 +68,21 @@ is known of 26.4.
   fetches each (SHA-1 checked, read only as a zip) into `build/biome-mods/<version>/`, drops those with no blocks and
   writes each survey beside it. Judge them, then add entries to `assets/<mod id>/dsconfigs/tags/block/effects/`, each
   `"required": false`; prefer the mod's own tags (`#promenade:leaf_piles`, BetterX's `#wover:vegetation/vines`).
+- Item sounds by mod: an item's class and armor family come from its components, set in code, so the survey runs the
+  game. `python scripts/item-mod-survey.py fetch [--min-downloads N] [--slug s] [--leave-out id] [--list]` puts
+  Modrinth's NeoForge equipment mods past 250k downloads (only those adding items) and their required dependencies in
+  `neoforge/run-pack/item-survey`, and prints the run: `./gradlew :neoforge:runClientPack -Ppack=item-survey
+  [-Pneoforge_version=...] -Pscenario=scripts/bench/item-dump.json` (writes `/dsdump items`, closes the game); then
+  `item-mod-survey.py report` lists each mod's armor families, classes and the dump's "needs a look" lines (also in
+  `build/item-mods/<version>/report.txt`). Fixes go in `assets/<mod id>/dsconfigs/tags/item/effects/`
+  (`is_<family>_armor`, `is_<class>`), each `"required": false`. `/dsdump items <namespace>` dumps one mod's items.
+  The scripts reading Modrinth share `scripts/modrinth_api.py` (search past a download count, the hash-checked
+  download cache in `build/modpack-cache`, a jar's mod ids): a new one imports it rather than its own copy.
 - Rewriting biome selectors (moving a fragment into `scripts.json`, say): `python scripts/biome-selector-diff.py
   [--since REV] [--dump biomes.txt]` checks each rule matches the same biomes as at REV (HEAD by default), def.
   functions expanded: proved over every combination of its traits and terms, and checked on each biome of a
-  `/dsdump biomes` file (the newest found). Rules pair by position. Exits 1 on any difference.
+  `/dsdump biomes` file (the newest found). Rules pair by position. Exits 1 on any difference. `--match "SELECTOR"`
+  lists the biomes a dump has that a new rule's selector matches.
 - Minecraft version popularity: `python scripts/modrinth-version-stats.py [slug ...]` prints Modrinth's download
   share by game version and loader, for refreshing `VERSION_STATS.md` (its "How to refresh" says how).
 - Sound loudness survey (needs ffmpeg): `python scripts/sound-survey.py [--csv out.csv]` — level per OGG, events
@@ -99,7 +122,8 @@ is known of 26.4.
   that swells (surf) needs a higher profile percentile, `--noise-pct 70 --over 2`, where calls are a small part of
   the recording (the owls, `--denoise -15`: 10 dB more off the surf, the hoots whole; a lower floor left the rest of it warbling). `--match REF START` gives a
   longer or cleaner cut the tone of the old file cut from the same recording (REF, found at START by `sound-match.py`).
-  `sound-cut.py` also takes `"bass": [dB, Hz]` (a low shelf) and `"channel": "stereo"` (an ambience kept stereo);
+  `sound-cut.py` also takes `"bass": [dB, Hz]` (a low shelf), `"channel": "stereo"` (an ambience kept stereo) and
+  `"gate"` (background left between calls after a gentle denoise, turned down at most `range` dB: the barred owl);
   level a loop whose rumble or hiss changed by loudness (`ebur128`), not by RMS.
 - Game jar for `javap` (check real signatures rather than assuming; 26.3 is unobfuscated):
   `~/.gradle/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.3/minecraft-merged-deobf-26.3.jar`.
@@ -139,35 +163,59 @@ is known of 26.4.
   spawned and played by 1-block distance shell once a second (`dsurround.RandomBlockSamples`, through `profiling/RandomBlockSamples`),
   the classic aurora's shape (bands, distance, height...) and the pixels its quads covered a frame, overdraw counted,
   once a second while drawn (`dsurround.Aurora`, through `profiling/AuroraSamples`; `AuroraCoverage` clips the quads),
+  the realistic aurora's night (activity, color, phase, arcs, ray field), quality and the pixels its shader marched a
+  frame (`dsurround.RealisticAurora`, through `profiling/RealisticAuroraSamples`; `RealisticAuroraFrame.marchedShare`
+  takes the shader's horizon, a test keeps the two in step), each kind of particle's CPU time once a second, the mod's
+  classes one by one and all others as `Others` (`dsurround.Particles`, through `profiling/ParticleSamples`: ticks and
+  extracts timed one by one from `MixinParticleGroup`/`MixinQuadParticleGroup`, `OptionalHook.PARTICLE_COSTS`), and our
+  particle layers' drawing as render timers (`Particles: Mist` and the others, `effects/particles/ParticleLayerTimers`;
+  with Improved Transparency off only, as its stages draw each layer three times),
   what enhanced sound processing did once a second (`dsurround.EnhancedSounds`, through `profiling/SoundSamples`:
   calculations as sounds start, on the sound engine's thread, which waits for them; the workers' updates and passes;
   uploads; each calculation traced (timed), shared, reused or skipped; whether it ran at all),
   what it was made on (`dsurround.Environment`: graphics card, settings, frame size, frame rate limit, the potato run used) and each
-  optional hook's status, conflict and non-text setting (`dsurround.Feature`, from `ProfileFeature`); unzip
+  optional hook's status, conflict and non-text setting (`dsurround.Feature`, from `ProfileFeature`) and each installed mod's id and
+  version, nothing else of it (`dsurround.Mod`, from `ProfileMod`, cleaned of anything path-like; `jfr-summary.py --mods`), and what the mod's block and biome queries cost once a second
+  (`dsurround.BlockQueries`, through `profiling/BlockQuerySamples`: the scanner's blocks (`SphereScanner.onTickWorked`), the blocks sound
+  rays tested (`RayWalk.Counts`, read around each calculation's traces), random block samples, the level oracle's
+  biome, temperature and precipitation lookups, and the season provider's temperature and precipitation questions
+  (`AbstractSeasonProvider`, final methods over the providers' `temperatureAt`/`precipitationAt`/`precipitates`: Serene
+  Seasons answers past the oracle), each timed; which kind is slow says what a pack hooks: shapes for rays, level lookups
+  for random samples, biomes for the oracle, the seasons mod for the season questions; the scanner only works while the player moves, and rays need
+  sounds, so compare recordings of alike scenes)); unzip
   it and read it with the JDK's `jfr` (`jfr print --json --events ...`), or summarize it with
   `python scripts/jfr-summary.py <zip or jfr>` (frames; timers: mean and end of the running averages, share of the frame, and peak (CPU peaks a JVM pause could explain left out: a GC pause inside a timed draw reads as its spike); for a
   timer measured rarely, once a second or less, trust the end, not the mean; handler percentiles per tick (ticks a GC pause or other JVM stop landed in left out) and what
   running them in parallel would gain at best, `--dispatch-us`/`--worth-ms` for its cost and threshold, dependencies
   in `FIRST_HANDLERS`/`HANDLER_CHAINS`; random block effects' rate a block by distance against what
   `RandomBlockSampler` means (its constants are copied into the script: keep them in step), `--shell-width` rows; the
-  classic aurora's shape and coverage against its GPU time (ns a covered pixel); enhanced sounds' work a second; threads,
-  mod packages, our frames, allocation, GC;
+  classic aurora's shape and coverage against its GPU time (ns a covered pixel); the realistic aurora's against the pixels
+  marched (ns a marched pixel); particles by kind (alive, drawn, tick and extract time, share); enhanced sounds' work a second; threads,
+  mod packages, our frames, allocation (from Java 8's TLAB events in a 1.12.2 recording, which has no allocation
+  samples), GC;
   `--callers <method>` for who calls something).
   Each zip also holds a short summary (`ProfileSummary`, made from the finished recording, under 1900 characters to
   fit a Discord message), which chat offers as a [Copy summary] button with a headline (fps, costliest effect's share).
-  Players can make them too, so nothing private may get in: a new event type or a new `jdk.jfr` user needs a look at
-  `ProfileRecording.PRIVATE` and `Redaction`. The first recording since the game started waits
+  Players can make them too, so nothing private may get in: a recording keeps only `dsurround.*` events and those in
+  `ProfileRecording.ALLOWED` (an allow list: another mod's, a new JDK's or one turned on by a recording running
+  alongside are dropped), never `PRIVATE`'s. An event wanted from the JDK or the game needs a look at what it carries
+  before it goes in `ALLOWED`; a new `jdk.jfr` user needs a look at `Redaction`. The first recording since the game started waits
   `Profiler.WARM_UP_SECONDS` longer, with a throwaway recording running (`ProfileRecording.warmUp`): JFR's first start
   slowed the game for about 8 seconds (frames up to a second in ATM10), and later recordings showed nothing of it. A
   recording soon after joining a world still shows the pack settling in. Record under Run, not IntelliJ's Debug (its async stack trace agent
-  throws thousands of Throwables a second).
+  throws thousands of Throwables a second). A scene (`ProfileScene`) holds its look only from the start of the recording
+  (the weather scene, a full thunderstorm), so a bench run's warm-up isn't its recording's scene: compare recordings
+  with recordings. JFR's own cost is within the difference between launches (`BENCHMARKS.md`, 2026-11-17).
 - Bench scenarios (`scripts/bench/README.md`): `./gradlew :fabric:runClientBench -Pscenario=<file>` (or
   `runClientBenchPotatoCpu`) opens or makes a world in `<platform>/run-bench`, records each run's settings in its scene
   (biomes found and remembered in the world's `dsurround-bench.json`; others marked with `/dsbench mark <name>`) with
   a screenshot, writes `bench-results/<scenario>-<time>/manifest.json` (`latest.txt` names it) and closes the game.
   Use it for comparing settings instead of asking for recordings; `python scripts/bench-summary.py [folder]` tables
   each label's frame, render timers and tick handlers (and enhanced sounds' work where recorded), averaged over the
-  repeats. A scene's `"sounds"` play seeded one-shots or loops around the player through warm-up and recording
+  repeats. A run that never gets as far as the bench (a loader's error screen) is stopped and fails (`-PbenchStartMinutes`).
+  A chain of them, as a baseline: `python scripts/bench-chain.py [--platform fabric] [--only ...] [--skip ...]` runs
+  every measuring scenario (not those needing sound, for listening or looking, or `compat`/`item-dump`/`gc`), display
+  timeout off and put back after, runs an unfinished one again at the end, and writes `build/bench-chain/<time>/summary.txt`. A scene's `"sounds"` play seeded one-shots or loops around the player through warm-up and recording
   (`sound.json`: open air, a stone box, sounds outside the box; needs a sound device and a master volume above 0). The
   code (`bench/`, started by reflection from `profiling/BenchHook` in development only) is left out of the published
   jars; `shadowJar` fails if it
@@ -210,6 +258,17 @@ is known of 26.4.
   - The `c:` tags are in `forge-universal.jar` and in `fabric-convention-tags-v2`, where older versions stay in Gradle's
     cache: use the one the client's log names. Read jars with Python's `zipfile`: `unzip` here silently extracted only
     some files, and the count came out low (202 where the truth was 332) with nothing to show for it.
+- Seasons mods: the Fabric dev client plays with Ecliptic Seasons (and Forge Config API Port, which it needs there),
+  NeoForge's with Serene Seasons, so both are in daily use; bench runs take Serene Seasons on both, as their scenarios
+  set the season with its `season set`. `-Pseasons=serene|ecliptic|none` overrides any run, and a `seasons=` line in
+  `dev.properties` at the root (gitignored) does the same for every run, the IDE's after a Gradle reload
+  (`seasonsModOf` in `build.gradle`). The game is told which (`-Ddsurround.seasonsMod`) and a development run stops
+  at start if its season provider isn't that one (`SeasonManager.checkDevelopmentRun`: a classpath from an earlier
+  choice). The mod picks Serene Seasons when both are in. Ecliptic Seasons' season is set with
+  `/eclipticseasons solar setTerm <term>` (`greater_cold`, `summer_solstice`...). It saves its data in the world, and a
+  world it has been in, opened without it, waits on a screen at load that a bench run can't answer (the Fabric
+  `bench-ecliptic` world stalled there): give an Ecliptic Seasons scenario a world of its own. `common` compiles against
+  its Fabric jar, as the API is the same on both (`lib/seasons/compat/EclipticSeasons`).
 - Low-end stand-ins (both platforms, IDE configs too): `runClientPotatoCpu` (4 logical CPUs, 2 GB heap),
   `runClientPotatoFill` (3840x2160 window, a slower GPU's load per pixel), `runClientPotato` (both). The Gradle tasks
   pin the CPUs with `scripts/run-affinity.ps1`; after an IDE launch run it by hand (see the script).
@@ -231,6 +290,10 @@ is known of 26.4.
   `WeatherEffectRenderer.render` takes the level render state too, and the vanilla one only forwards to it), so give
   the descriptor, or every overload's, wherever NeoForge might add one: the injection still "applies", to a method
   nothing calls, and neither `OptionalHook` nor a clean launch notices.
+  NeoForge also moves a method's body into a new one in a later build: 26.3.0.119 left `SoundEngine.play` only its
+  event and moved the rest to `playWithoutEvent`, and our injections into the body crashed every launch (#225). Name
+  both methods for an injection into the body (the one that has it applies), and keep HEAD on the public one. A
+  newer NeoForge is tried with `-Pneoforge_version=<build>` on any run.
 
 ## Test conventions
 - Anything touching `Blocks`, `BiomeTrait`, tag classes, etc. needs the game bootstrapped first. Use a static block
@@ -260,7 +323,7 @@ is known of 26.4.
 - `ConfigServices` is handed by `BlockLibrary`/`BiomeLibrary` to the `BlockInfo`/`BiomeInfo` they build.
   `BiomeLibrary` resolves the condition evaluator lazily: evaluator → `BiomeVariables` → biome library is a cycle.
 - Shaders: one `effects/ModShader` per `RenderPipeline` (`SoftParticles.SHADER` and `FLAME_SHADER`,
-  `AuroraRenderer.SHADER`, `RealisticAuroraRenderer.SHADER`, `PointLights.SHADER`, `PrecipitationShaders.SHADERS`, `FrostRenderer.SHADERS`,
+  `AuroraRenderer.SHADER`, `RealisticAuroraRenderer.SHADER`, `CinematicAuroraRenderer.SHADER`, `PointLights.SHADER`, `PrecipitationShaders.SHADERS`, `FrostRenderer.SHADERS`,
   `GroundFogVolume.SHADERS`), listed in `ModShaders.SHADERS`. Not added to vanilla's `RenderPipelines` (a failure there
   rejects the reload); `MixinShaderManager` compiles them after each shader reload. Drawing goes through
   `ModShader.run` / `RenderFailSafe`: a failure is logged once and the effect turned off until resources reload.
@@ -304,9 +367,10 @@ is known of 26.4.
   `VertexConsumer` remain only where geometry is handed to vanilla's own drawing (footprints, the light level overlay,
   lightning for shader packs).
   A shader effect's per-frame values are worked out with no GPU into a frame record (`GroundFogFrame`, `AuroraFrame`,
-  `RealisticAuroraFrame`, `PointLightFrame`), unit-tested; the renderer only packs it into its uniform block (a `pack`
-  method: the matrix, then the record's vec4s in order), so that packing is all a render API change touches. A new
-  value goes in the record, in the block's order, and in its shader include.
+  `RealisticAuroraFrame`, `PointLightFrame`), unit-tested; the renderer only packs it into its uniform block (the
+  matrix, then the record's vec4s in order: `effects/FrameBlock`, which the screen effects' records implement, or a
+  `pack` method where the block differs), so that packing is all a render API change touches. A new value goes in the
+  record, in the block's order, and in its shader include.
   Passes over the whole screen (ground fog's three, the realistic aurora and its composite) go through
   `effects/ScreenPasses`: `pipeline` starts their pipelines (one triangle from the vertex index, no vertex buffer, no
   culling), `draw` opens the pass, sets the pipeline, binds and draws, and `Reduced` keeps a target at a share of the
@@ -322,7 +386,9 @@ is known of 26.4.
   `JarContents`. Don't open mod jars as zip file systems: kept open, they cost about 300 bytes of heap a file in them
   (36 MB for a pack of 120 mods).
 - Config: moving a property between groups → annotate the new field `@MovedFrom({"newest.old.path", "older.path"})`;
-  old values carry over on load (also rename the path in `dsconfigs/presets.json`). Translation keys follow
+  old values carry over on load (also rename the path in `dsconfigs/presets.json`). Presets naming an old path (a
+  modpack's) are followed there too, values paired the same way, and the move is logged for the pack's author
+  (`ConfigPreset.validated`, `MovedProperties.movesFrom`). Translation keys follow
   `dsurround.config.<group>.<field>[.tooltip]`.
 - Presets (`dsconfigs/presets.json`, `lib/config/ConfigPreset`, loaded on reload by `config/PresetLoader` into
   `ConfigurationData.setPresets`; a row of buttons from `compat/PresetButtonsEntry` per `group`, 5 a row: features (the
@@ -371,7 +437,10 @@ is known of 26.4.
 - Shaders: every stage is compiled to SPIR-V, so `#version 330`, `#extension GL_ARB_separate_shader_objects : require`,
   `#include` (not `#moj_import`), `layout(location = N)` on every input and output (a vertex shader's attributes in the
   vertex format's order), `gl_VertexIndex`. An include has no `#version`. Pipelines are compiled on demand through
-  `RenderSystem.getCompiledPipeline`, and `RenderPass.setPipeline` takes the compiled one.
+  `RenderSystem.getCompiledPipeline`, and `RenderPass.setPipeline` takes the compiled one. `ShaderRulesTests` holds
+  every pipeline of ours to these (and the Vulkan rules above: what a vertex shader hands its fragment shader, by
+  location and type, after the pipeline's defines; the screen effects' blocks against their frames), with
+  `testing/ShaderSources.program` and `blockSize` for a new check.
   - Blend alpha as "over" (`ONE, ONE_MINUS_SRC_ALPHA`), not the default's `ONE, ZERO`, or piled-up color outgrows its
     alpha.
 - Enhanced sounds: a `SourceContext` per playing source, built from an `ISoundEmitter` (a game sound's
@@ -389,10 +458,65 @@ is known of 26.4.
   (`InstanceEmitter.hearingRangeSq`). A sound's first calculation runs as it starts, on the thread playing it (the
   sound engine's, which waits), within `StartBudget` (2 ms every 50 ms, in `SourceContext`); past it the sound starts
   without effects and the workers' next pass calculates it. `sound.json`'s `burst` scene goes past it.
+- Fixed filters (`runtime/audio/FixedFilter`): a sound that is a `FixedFilter.Carrier` gets a low-, high- or band-pass
+  set on its direct path once, as it starts (queued on its channel after the game's start, `Efx.uploadFixed`), and no
+  `SourceContext`: no reverb, no occlusion. Rain on surfaces (`runtime/weather/RainSurface`, `RainSoundInstance`, from
+  `MixinClientLevel`'s rain sound) uses it, falling back to volume and pitch without `Efx` (Enhanced Sounds off).
+  Filters beat pitch by ear (2026-11-21): pitch past about 1.5 sounds sped up, and a roof's rain is already at the
+  game's lowest pitch, 0.5. Each channel gets a fresh OpenAL source, so a filter never carries over to the next sound.
+  `scripts/bench/rain-surfaces.json` is a stage of each material to listen to (run captions, music off).
+  Each rain sound plays where `RainSoundSpots` puts it, not on the rain tick's last splash: vanilla's spot is anywhere
+  in the Weather Radius square (3% within 2 blocks), so a few blocks of glass underfoot got few sounds and their own
+  rain came and went. Now it's `radius * roll^2` out, any way round (45% within 2), open or above decided again
+  there, from the 1.12.2 line (its 20ab33f7, where a 5x5 patch went from 17 dB of swing to 3).
+  `/dsdump blocks` gives each block's sound type and rain surface with what sorted it (a `rain_on_*` tag, the sound
+  type, or neither), for fitting a pack's blocks: a metal block that sounds like stone needs `rain_on_metal`.
+- Category volumes (`soundOptions.categoryVolumes`, `sound/VolumeCategory`): groups of sounds the game's sliders don't
+  set apart, each a 0-400% volume multiplying the sliders a sound already has, applied in
+  `SoundVolumeEvaluator.scaleGain` (which runs as a sound starts, every tick for a ticking one, and as a slider moves).
+  Footsteps, Biomes, Animals and Block Ambience (the enum's order is the sliders'; a sounds.json names Block Ambience
+  `block_ambience`, its property is `blockAmbience`). They replaced `soundOptions.ambientVolumeScaling` (5.3.0, carried over
+  into the three ambient ones by `@MovedFrom`); every sound `blocks.json` plays, and the waterfalls, has a category too. A sound's category is its `sounds.json` tag
+  (`sound/VolumeCategories`); every sound `biomes.json` plays has one (a test checks), the player's own aside, which
+  play on the Players slider (their factories). At 0, `BiomeSoundHandler` doesn't play a category's loops and calls at all
+  (`VolumeCategories.isSilenced`), as footstep accents aren't worked out. Footsteps also gather untagged steps (`sound/FootstepSounds`): every block's step sound (gathered in `SoundLibrary.reload`),
+  `entity.*.step`, sounds a `sounds.json` gives `"ds_volume_category": "footsteps"`, and the accents
+  `StepAccentGenerator` marks (armor accents play equip sounds). Each has a slider on the game's Music & Sounds page
+  (`MixinSoundOptionsScreen`). No `SoundSource` constant: the class tweaker's `extend-enum` works on Fabric only, as
+  NeoForge's `SoundSource` isn't an `IExtensibleEnum`. A sound's category is its factory's (`sound_factories.json`); the
+  settings screen asks `ISoundLibrary.getSoundCategory` (the first configured factory, else a guess from the ID).
+  `ds_category` in `sounds.json` is no longer read (removed 2026-11-28). A remapped sound (`sound_mappings.json`) plays in
+  the category of the sound it replaces, not its factory's.
+- Record ducking (`sound/RecordDucking`, `processing/RecordDuckingHandler`, `soundOptions.recordDucking`): while a jukebox
+  record plays nearby, Biomes, Animals and the mod's weather sounds (its own, and the game's rain while its storm
+  sounds play it) drop to the setting, music to its square; whole within 8 blocks, none at 64, times the game's Records
+  slider (not Master, which lowers the record and the ducked sounds alike), in over 1 s, out over 3 s. The records come from `LevelEventHandler.playingJukeboxSongs` (accessors `MixinClientLevelAccessor`,
+  `MixinLevelEventHandlerAccessor`); applied in `scaleGain`, music refreshed while it moves (it doesn't tick). Vanilla
+  26.3 doesn't stop music for a record. `scripts/bench/record-ducking.json` is a jukebox in a forest to listen to.
 - Simple Voice Chat (`runtime/audio/voicechat`): voices play in its own OpenAL context, so they get their own `Efx`
   (made in its `CreateOpenALContextEvent`). `VoiceSounds` keeps the channels (tested with a fake `Backend`);
   `OpenALBackend` does the OpenAL side. `VoiceChatPlugin` is the only class using its API (compile-only; loaded by the
   `voicechat` entrypoint / NeoForge annotation), so nothing else may reference it.
+  The dev clients load it only when asked: `-PvoiceChat` on a run, or `voiceChat=true` in `dev.properties` (the IDE's runs
+  after a Gradle reload; `voiceChatOf` in `build.gradle`). Its `disabled=true` still
+  connects and opens its OpenAL context on joining a world: with it in, the waterfalls' volume rose over 10-15 s after
+  joining though the game's gain was flat (traced, 2026-11-29); without it, no rise. Voice chat's own doing: Enhanced
+  Sounds off (so none of our hook runs) still rose.
+- Plasmo Voice (same package, the same `VoiceSounds` and `OpenALBackend`): `PlasmoVoiceAddon` is the only class using
+  its API (`su.plo.voice.api:client`, compile-only, from repo.plasmoverse.com; LGPL-3.0, never shipped). No entrypoint:
+  `Client.initializeClient` hands it to `ClientAddonsLoader.INSTANCE.load` when `KnownMod.PLASMO_VOICE` is installed,
+  which holds addons until Plasmo Voice starts, so the order doesn't matter. Plasmo Voice also has its own OpenAL device
+  and context, current on one thread ("Al Output Device ..."): `DeviceOpenEvent` comes there with it current (the
+  input device raises it too: only `AlContextOutputDevice`), `DeviceClosedEvent` after the context is destroyed.
+  `AlSourceWriteEvent` comes on the source's own thread, so the addon reads the source on the device's
+  (`runInContextAsync`). Sources have no channel or position in the API: keyed by their OpenAL name (`getPointer()`),
+  position read from `AL_POSITION`, which Plasmo Voice sets just before each write; a relative source isn't positional.
+  `AlSourceClosedEvent` (before the source is deleted) drops the channel, as OpenAL reuses names. Its own occlusion
+  (a volume drop) is held off while ours runs, with `setDisabled`, which is never saved to its config. Singleplayer
+  works for testing (it starts its voice server in the world); Hear Own Voice plays through a loopback source at the
+  eyes. Dev clients load it with `-PplasmoVoice` or `plasmoVoice=true` in `dev.properties` (`devFlagOf`); it opens
+  the microphone on joining. Only betas (2.2.0-beta.x) are on 26.3 so far; `pv-addon-soundphysics` (MIT) is
+  Plasmo's own example of hooking in.
 - Our particles (`effects/particles`) stay the game's own particles, not a system like the weather's drops: the
   package's `package-info.java` says why, and what to measure before converting one (waterfall mist the likely one).
   A particle's `tick` isn't always on the client thread: Particle Core ticks particles on several threads at once, and
@@ -409,7 +533,7 @@ is known of 26.4.
   rule replaces, a plain 0 removes), dimensions through `worldActors` in `dimensions.json`. A sound that follows one
   needs a range to match its size: a factory volume over 1 carries it further without making it louder (a waterspout
   drifting past 22 blocks was silent). Conditions are evaluated at the
-  player, so a script on the player's own state would make players disagree. `/dsactor [kind]` summons one ahead.
+  player, so a script on the player's own state would make players disagree. `/dsactor [kind] [seed]` summons one ahead (a seed gives the same one every time, as the bench scenes do; without one, the reply names the seed picked).
   Apparitions are the one kind not made of particles: the game's villager model posed by us and written into a
   `QuadWriter` through `ApparitionRenderer`'s own `VertexConsumer` (depth pass, then color), its textures a
   villager's of its biome and a seeded profession, layered in the shader (`ApparitionLook`), drawn from
@@ -450,6 +574,9 @@ is known of 26.4.
   case, as every script name does. `ConfigFuzz` skips the file; `ScriptDefinitionsTests` fuzzes it.
 - Tags in `dsconfigs/tags/<registry>/...` are client-side tag definitions. Reference other tags with `#`
   (`#c:is_cold`); a plain `c:` entry is a mistake (a test checks).
+  Tagging a biome's kind stops `BiomeEffectsAnalyzer` (music, loops, grass) for it altogether, so whatever else that
+  guess gave goes too: compare the biome's traits in `/dsdump biomes` before and after, and tag what it should keep
+  (Incendium's weeping valley lost SPOOKY, Terralith's warped mesa SANDY, SPARSE_VEGETATION and WASTELAND).
 - Biome traits (`config/biome/biometraits`) hold tables of what vanilla has, so **on every Minecraft version upgrade
   bring them up to date** from the new game's data (`data/minecraft/worldgen/biome/*.json` in the game jar, and its
   biome tags): `VanillaBiomeAnalyzer` needs an entry for each new biome (and removed ones dropped);
@@ -484,6 +611,10 @@ is known of 26.4.
     230 blocks at 25% (seen in game, 2026-11-08).
   - `WindService` ticks `Wind` and publishes it via static `SceneWind` for particles to drift; `WindSounds` scales
     sound factories marked `followsWind`. `DustStorms` decides where storms raise dust.
+  - Roofs (`runtime/weather/Roofs`): one shape test for the weather (`isRoof`, used by `Shelter`) and for being inside
+    (`makesInside`, the ceiling scanner), with two block tags: `effects/not_roofs` (neither: leaves, fences, fence gates,
+    walls) and `effects/open_roofs` (a roof for the weather, not for being inside: `#c:glass_blocks`, so a glass dome
+    keeps the biome's ambience; 1.12.2's #547). A block in both is a roof for the weather.
   - `Shelter.exposure` is how open to the weather a place is (sky light, and a roof from the `MOTION_BLOCKING`
     heightmap: glass counts, leaves and fluids don't). Wind, wind sounds, the weather's fog and ground fog all use it;
     don't gate weather on sky light alone, which leaks through windows and glass roofs.
@@ -500,9 +631,10 @@ is known of 26.4.
     own weather. The drops' tick runs on the `dsurround-Precipitation` thread, a tick behind: `PrecipitationField.finish`
     at the start of the handler's tick, `start` at its end, with two sets of the drops (`Drops`). Each frame's quads (`DropMeshes.Kind`: drops, dust, snow flecks, window streaks, damp spots) are
     written into `QuadWriter`s on a thread of their own (`dsurround-PrecipitationQuads`, apart from the step's, which a frame's build waited behind
-    at High's range) as the level starts to be drawn (`DropMeshes`, from
-    `MixinGameRenderer` at the head of `GameRenderer.renderLevel`, `OptionalHook.PRECIPITATION_AHEAD`), for that camera
-    and partial tick; the `IWorldRender` handler uploads and draws them, or writes them on the
+    at High's range) as soon as the frame's camera is set (`DropMeshes`, from `MixinGameRenderer` in
+    `GameRenderer.extract`, before `LevelExtractor.extract`, `OptionalHook.PRECIPITATION_AHEAD`; started at the head of
+    `renderLevel`, the render thread waited for it), for that camera and partial tick, read from the drops packed once a
+    tick (`PackedDrops`) and only those inside the view's edges (`PrecipitationRenderer.Sides`); the `IWorldRender` handler uploads and draws them, or writes them on the
     render thread when the camera differs (a mod drawing the level again) or the build isn't done after
     `DropMeshes.WAIT_NANOS` (2 ms; a starved thread made frames wait 10-30 ms; timed as "- Waiting for Quads"). The tick discards a build before the drops,
     or what they left, change. The step may read only
@@ -534,8 +666,10 @@ is known of 26.4.
     (`weatherOptions.cloudDistance`) isn't here: vanilla's is.
   - Per dimension (`dimensions.json`): `particleWeather`, `simulateWind`, `groundFog` and `dynamicClouds`, guessed when
     absent (`DimensionInfo.drawsOwnWeather`/`drawsOwnClouds`: NeoForge's custom weather and clouds renderers for the
-    dimension; sky light). The client always reports sea level 63, so a modded dimension
-    with another needs a `seaLevel` rule.
+    dimension; sky light). The sea level is the server's (sent in `CommonPlayerSpawnInfo` since 1.21.2), and below it
+    by 8 blocks is underground (`BiomeScanner`), so a `seaLevel` rule is needed only where a dimension's noise settings
+    give one that doesn't fit its ground. Up to 1.21.1 the client always had 63, and a low-lying modded dimension
+    played cave sounds everywhere (#118).
   - `/dsweather` holds the storm strength, the wind's speed and direction, a ground fog thickness, and the clouds'
     coverage and thickness (`clouds 0-100 [thickness]`) for testing;
     disconnecting clears them.
@@ -571,8 +705,8 @@ is known of 26.4.
 - The user commits; don't commit unless asked.
 
 ## Branches
-- `main`: the 26.x line, on 26.3 (NeoForge 26.3.0.101, Architectury 22.0.5, Cloth Config 26.3.159; NeoForge's
-  client launch class is `net.neoforged.fml.startup.Client`). 5.1.0 is released (tag `26.3-5.1.0`); it has the
+- `main`: the 26.x line, on 26.3 (NeoForge 26.3.0.119 to build and run, 26.3.0.101+ for players, Architectury 22.0.5, Cloth Config 26.3.159; NeoForge's
+  client launch class is `net.neoforged.fml.startup.Client`). 5.2.0 is the latest release (tag `26.3-5.2.0`); the 26.x line has the
   realistic aurora, which 1.21.11 doesn't (see Versions). Never rebase it.
   - It came from `OreCruncher/26.2`, the 26.2 port, started from 0.4.5 and carrying 0.4.6 through 0.4.9, moved to 26.3
     and merged into `main` for 5.1.0. Up to then `main` was the 1.21.1 line, which is why its history holds 0.4.9's
@@ -602,6 +736,9 @@ is known of 26.4.
 - One number means one set of features across Minecraft versions: 1.21.11 and 26.x release the same minor when they
   carry the same features, and a line skips a minor it gets nothing from. Pre-releases are `5.0.0-beta.1` (sorted
   before `5.0.0`, so the update check tells testers about the final).
+- Before a release, launch each loader once with the other seasons mod (`-Pseasons=serene` on Fabric,
+  `-Pseasons=ecliptic` on NeoForge): the clock shows the season, rain or snow follows it (a winter solar term snows on
+  plains with Ecliptic Seasons) and so does frost breath. Daily runs only cover the pairing each loader plays with.
 - A release sets `mod_version` in `gradle.properties`, adds a changelog heading `DynamicSurroundings-<mc>-<version>`
   and a `versions.json` entry, and `recommend`, under its Minecraft version (the update check compares only within a
   Minecraft version, so 0.4.8 and 5.0.0 never meet), and is tagged `<mc>-<version>` (`1.21.11-5.0.1`). The jar's name

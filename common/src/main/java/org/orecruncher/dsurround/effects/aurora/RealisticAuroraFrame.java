@@ -5,7 +5,11 @@ package org.orecruncher.dsurround.effects.aurora;
 
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.joml.Vector4f;
 import org.orecruncher.dsurround.config.AuroraQuality;
+import org.orecruncher.dsurround.effects.FrameBlock;
+
+import static org.orecruncher.dsurround.effects.FrameBlock.put;
 
 /**
  * The realistic aurora's shader values for a frame ({@code AuroraInfo}, shaders/include/aurora_realistic.glsl), worked
@@ -17,7 +21,7 @@ import org.orecruncher.dsurround.config.AuroraQuality;
  * @param invViewProj turns a pixel's place on the screen back into a direction in the sky
  * @param vec4s       the rest, four floats to a vector
  */
-public record RealisticAuroraFrame(Matrix4fc invViewProj, float[] vec4s) {
+public record RealisticAuroraFrame(Matrix4fc invViewProj, float[] vec4s) implements FrameBlock.Frame {
 
     /**
      * Vectors before the arcs'
@@ -26,7 +30,7 @@ public record RealisticAuroraFrame(Matrix4fc invViewProj, float[] vec4s) {
     /**
      * Vectors in all
      */
-    static final int VECTORS = HEADER + RealisticAurora.MAX_ARCS * 4;
+    public static final int VECTORS = HEADER + RealisticAurora.MAX_ARCS * 4;
 
     // Where some of the values are, as indexes into vec4s, for tests
     static final int PIXEL_ANGLE = 7;
@@ -88,11 +92,38 @@ public record RealisticAuroraFrame(Matrix4fc invViewProj, float[] vec4s) {
         return new RealisticAuroraFrame(invViewProj, v);
     }
 
-    private static void put(float[] v, int vector, float x, float y, float z, float w) {
-        int i = vector * 4;
-        v[i] = x;
-        v[i + 1] = y;
-        v[i + 2] = z;
-        v[i + 3] = w;
+    /**
+     * The view's height of the horizon the shader stops at: pixels looking further down than this are discarded
+     * (aurora_realistic.fsh, main), all others are marched
+     */
+    static final float HORIZON = -0.01F;
+    // Points across and down the screen at which marchedShare looks
+    static final int SHARE_COLUMNS = 32;
+    static final int SHARE_ROWS = 18;
+
+    /**
+     * The share of the screen the shader marches, 0 to 1: the pixels whose line of sight is above {@link #HORIZON}, the
+     * sky behind the world included (the world covers it after). Looked at on a grid of points, each pixel's direction
+     * taken as the shader takes it, between two points along its line. For recordings, set against the GPU's time.
+     */
+    public double marchedShare() {
+        var near = new Vector4f();
+        var far = new Vector4f();
+        int marched = 0;
+        for (int row = 0; row < SHARE_ROWS; row++) {
+            float y = (row + 0.5F) / SHARE_ROWS * 2F - 1F;
+            for (int column = 0; column < SHARE_COLUMNS; column++) {
+                float x = (column + 0.5F) / SHARE_COLUMNS * 2F - 1F;
+                this.invViewProj.transform(near.set(x, y, 1F, 1F));
+                this.invViewProj.transform(far.set(x, y, 0.5F, 1F));
+                float dx = far.x / far.w - near.x / near.w;
+                float dy = far.y / far.w - near.y / near.w;
+                float dz = far.z / far.w - near.z / near.w;
+                float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (length > 0F && dy / length >= HORIZON)
+                    marched++;
+            }
+        }
+        return marched / (double) (SHARE_ROWS * SHARE_COLUMNS);
     }
 }

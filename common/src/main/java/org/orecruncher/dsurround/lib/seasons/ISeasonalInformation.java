@@ -7,6 +7,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Optional;
 
@@ -79,6 +80,15 @@ public interface ISeasonalInformation {
     float SNOW_TEMPERATURE = 0.15F;
 
     /**
+     * Whether what falls at the position (where anything does) is snow rather than rain. Below
+     * {@link #SNOW_TEMPERATURE} unless a seasons mod decides snow by itself (Ecliptic Seasons, by solar term: a warm
+     * biome can snow in its winter).
+     *
+     * @param temperature {@link #getTemperatureAt} at the position, which the caller has already looked up
+     */
+    boolean snowsAt(BlockPos blockPos, float temperature);
+
+    /**
      * Whether rain or snow falls at the position now, whichever it is: the biome's own setting, or its season's
      */
     boolean hasPrecipitationAt(BlockPos blockPos);
@@ -94,6 +104,28 @@ public interface ISeasonalInformation {
      * Gets the active precipitation occurring at the specified position.
      */
     Biome.Precipitation getActivePrecipitationAt(BlockPos pos);
+    /**
+     * The heaviest the storm's rain or snow falls where the player is, 0 to 1: a seasons mod's lighter rain (Ecliptic
+     * Seasons gives some solar terms a light or moderate rain). A weaker storm falls as it is. 1 by default, as vanilla
+     * and Serene Seasons have none. Asked once a client tick, on the client thread.
+     */
+    default float getRainCap() {
+        return 1F;
+    }
+
+    /**
+     * Whether a seasons mod draws a cover of snow on top of the block, though the block itself is unchanged: Ecliptic
+     * Seasons' snowy winter shows grass, leaves and the like snow-covered, {@link #SNOW_COVER} thick. False by default.
+     */
+    default boolean isSnowCovered(BlockPos blockPos, BlockState state) {
+        return false;
+    }
+
+    /**
+     * How thick a seasons mod's cover of snow is drawn on top of a block, in blocks (Ecliptic Seasons': 2 pixels)
+     */
+    double SNOW_COVER = 2D / 16D;
+
     /**
      * Helper to access current ClientLevel
      */

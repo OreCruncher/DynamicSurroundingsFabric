@@ -6,8 +6,7 @@ package org.orecruncher.dsurround.sound;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundSource;
+import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.config.data.SoundMetadataConfig;
 
 import java.util.ArrayList;
@@ -20,32 +19,22 @@ public final class SoundMetadata {
     private final Component title;
     private final Component subTitle;
     private final List<Credit> credits;
-    private final SoundSource category;
+    // The category volume it belongs to (ds_volume_category), or null for none or an unknown name
+    private final @Nullable VolumeCategory volumeCategory;
     private final boolean isDefault;
 
     /**
      * Metadata for a sound with none configured.
      */
     public SoundMetadata() {
-        this(SoundSource.AMBIENT, true);
-    }
-
-    /**
-     * Metadata with nothing configured but the category, estimated from the sound's ID.
-     */
-    public SoundMetadata(Identifier location) {
-        this(estimateSoundSource(location), false);
-    }
-
-    private SoundMetadata(SoundSource category, boolean isDefault) {
         this.title = Component.empty();
         this.subTitle = Component.empty();
         this.credits = ImmutableList.of();
-        this.category = category;
-        this.isDefault = isDefault;
+        this.volumeCategory = null;
+        this.isDefault = true;
     }
 
-    public SoundMetadata(Identifier location, SoundMetadataConfig cfg) {
+    public SoundMetadata(SoundMetadataConfig cfg) {
         Objects.requireNonNull(cfg);
 
         this.isDefault = false;
@@ -68,27 +57,11 @@ public final class SoundMetadata {
             this.credits = ImmutableList.copyOf(temp);
         }
 
-        this.category = cfg.category().orElseGet(() -> estimateSoundSource(location));
+        this.volumeCategory = cfg.volumeCategory().map(VolumeCategory::byName).orElse(null);
     }
 
     public boolean isDefault() {
         return this.isDefault;
-    }
-
-    private static SoundSource estimateSoundSource(Identifier location) {
-        var path = location.getPath();
-        if (path.startsWith("music"))
-            return SoundSource.MUSIC;
-        if (path.startsWith("block"))
-            return SoundSource.BLOCKS;
-        if (path.startsWith("entity") && path.endsWith("step"))
-            return SoundSource.NEUTRAL;
-        if (path.startsWith("entity"))
-            return SoundSource.HOSTILE;
-        if (path.startsWith("weather"))
-            return SoundSource.WEATHER;
-        // Including "ambient" sounds
-        return SoundSource.AMBIENT;
     }
 
     public record Credit(Component name, Component author, Optional<Component> webSite, Component license) {
@@ -137,9 +110,9 @@ public final class SoundMetadata {
     }
 
     /**
-     * Gets the sound category that has been configured or estimated from the location ID.
+     * The category volume the sound belongs to (ds_volume_category), or null for none
      */
-    public SoundSource getCategory() {
-        return this.category;
+    public @Nullable VolumeCategory getVolumeCategory() {
+        return this.volumeCategory;
     }
 }

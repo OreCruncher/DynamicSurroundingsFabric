@@ -9,6 +9,7 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import org.orecruncher.dsurround.config.PuffStyle;
 import org.orecruncher.dsurround.effects.WaterRippleHandler;
 import org.orecruncher.dsurround.effects.particles.WaterFoam;
 import org.orecruncher.dsurround.effects.particles.WaterfallMist;
@@ -119,9 +120,10 @@ final class WaterfallSpray {
      * @param x        the middle of where the waterfall lands
      * @param surfaceY the visible surface of the water there
      * @param far      whether the waterfall is far from the camera
+     * @param style    how the mist looks
      */
     static void addMist(ClientLevel level, double x, double surfaceY, double z, int strength, ParticleStatus status,
-                        boolean far, IRandomizer random, Consumer<Particle> particles) {
+                        boolean far, PuffStyle style, IRandomizer random, Consumer<Particle> particles) {
         int count = mistCount(status, far);
 
         // Thrown harder by a bigger waterfall
@@ -138,14 +140,17 @@ final class WaterfallSpray {
             double outward = (0.025D + random.nextDouble() * 0.05D) * outwardScale;
             double upward = (0.02D + random.nextDouble() * 0.03D) * upwardScale;
 
-            // Starts a little under the surface and rises out of it; the soft shader hides the part under the water
-            double depth = 0.25D + random.nextDouble() * 0.25D;
+            // Starts a little under the surface and rises out of it; the soft shader hides the part under the water.
+            // The vanilla style has no soft edge, so the water would cut it off in a line: it starts on the surface.
+            double depth = style == PuffStyle.VANILLA
+                    ? -random.nextDouble() * 0.1D
+                    : 0.25D + random.nextDouble() * 0.25D;
 
             var puff = WaterfallMist.create(level,
                     x + dirX * radius, surfaceY - depth, z + dirZ * radius,
                     dirX * outward, upward, dirZ * outward,
                     x, surfaceY, z,
-                    strength);
+                    strength, style);
             particles.accept(puff);
         }
     }

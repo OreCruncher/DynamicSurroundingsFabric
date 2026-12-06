@@ -88,6 +88,17 @@ public final class SoftParticles {
     private static final RenderPipeline MIST_FALLBACK_PIPELINE = particlePipeline("pipeline/waterfall_mist_vanilla", null).build();
 
     /**
+     * The vanilla puff styles (steam, waterfall mist): drawn as vanilla's particles are, cut off where they meet blocks
+     * (a fade of 0.05 blocks, about none), but through the soft shader, for its alpha test. Vanilla's shader drops
+     * anything under 0.1 alpha after the particle's own alpha is applied, so a faint puff fading out vanished all at
+     * once as it crossed it; the soft shader tests the texture alone. Falls back to the mist's vanilla pipeline.
+     */
+    private static final RenderPipeline PUFF_PIPELINE = particlePipeline("pipeline/vanilla_puff", Constants.asId("core/soft_particle"))
+            .withShaderDefine("SOFT_DISTANCE", 0.05F)
+            .withBindGroupLayout(SOFT_DEPTH_LAYOUT)
+            .build();
+
+    /**
      * Tongues of flame, sparks and molten droplets: soft, with a shorter fade (0.3 blocks), and adding their light to
      * what is behind them, so overlapping flames burn brighter.
      */
@@ -114,15 +125,18 @@ public final class SoftParticles {
 
     // The same again for Improved Transparency's stages, and the flames' way of drawing the vanilla way there
     private static final OitPipelineSet MIST_OIT = softOit("waterfall_mist", 0.4F, false);
+    private static final OitPipelineSet PUFF_OIT = softOit("vanilla_puff", 0.05F, false);
     private static final OitPipelineSet FLAME_OIT = softOit("flame", 0.3F, true);
     private static final OitPipelineSet EYE_FLAME_OIT = softOit("eye_flame", 0.02F, true);
     private static final OitPipelineSet FLAME_FALLBACK_OIT = oitPipelines("flame_vanilla", RenderPipeline.builder(RenderPipelines.OIT_PARTICLE_SNIPPET).withShaderDefine("OIT_ADDITIVE"));
 
     public static final ModShader SHADER = new ModShader(MIST_PIPELINE, "soft particles", "particles will be drawn without it", Library.LOGGER);
+    public static final ModShader PUFF_SHADER = new ModShader(PUFF_PIPELINE, "vanilla style puffs", "they will be drawn with vanilla's shader", Library.LOGGER);
     public static final ModShader FLAME_SHADER = new ModShader(FLAME_PIPELINE, "soft flames", "flames will be drawn without it", Library.LOGGER);
     public static final ModShader EYE_FLAME_SHADER = new ModShader(EYE_FLAME_PIPELINE, "soft skull flames", "skull flames will be drawn without it", Library.LOGGER);
 
     public static final SingleQuadParticle.Layer WATERFALL_MIST = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, MIST_PIPELINE, MIST_OIT);
+    public static final SingleQuadParticle.Layer VANILLA_PUFF = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, PUFF_PIPELINE, PUFF_OIT);
     public static final SingleQuadParticle.Layer WATERFALL_MIST_FALLBACK = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, MIST_FALLBACK_PIPELINE, RenderPipelines.OIT_PARTICLE);
     public static final SingleQuadParticle.Layer FLAME = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, FLAME_PIPELINE, FLAME_OIT);
     public static final SingleQuadParticle.Layer FLAME_FALLBACK = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, FLAME_FALLBACK_PIPELINE, FLAME_FALLBACK_OIT);
@@ -135,9 +149,18 @@ public final class SoftParticles {
 
     static {
         FALLBACKS.put(MIST_PIPELINE, MIST_FALLBACK_PIPELINE);
+        FALLBACKS.put(PUFF_PIPELINE, MIST_FALLBACK_PIPELINE);
         FALLBACKS.put(FLAME_PIPELINE, FLAME_FALLBACK_PIPELINE);
         FALLBACKS.put(EYE_FLAME_PIPELINE, FLAME_FALLBACK_PIPELINE);
+        // Each layer's drawing timed, whichever of its pipelines it was made with
+        ParticleLayerTimers.register(MIST_PIPELINE, ParticleLayerTimers.MIST);
+        ParticleLayerTimers.register(MIST_FALLBACK_PIPELINE, ParticleLayerTimers.MIST);
+        ParticleLayerTimers.register(PUFF_PIPELINE, ParticleLayerTimers.MIST);
+        ParticleLayerTimers.register(FLAME_PIPELINE, ParticleLayerTimers.FLAMES);
+        ParticleLayerTimers.register(FLAME_FALLBACK_PIPELINE, ParticleLayerTimers.FLAMES);
+        ParticleLayerTimers.register(EYE_FLAME_PIPELINE, ParticleLayerTimers.EYE_FLAMES);
         addOitFallbacks(MIST_OIT, RenderPipelines.OIT_PARTICLE, "soft particles");
+        addOitFallbacks(PUFF_OIT, RenderPipelines.OIT_PARTICLE, "vanilla style puffs");
         addOitFallbacks(FLAME_OIT, FLAME_FALLBACK_OIT, "soft flames");
         addOitFallbacks(EYE_FLAME_OIT, FLAME_FALLBACK_OIT, "soft skull flames");
 
@@ -219,7 +242,7 @@ public final class SoftParticles {
      * whatever is really nearer
      */
     public static boolean drawsLast(SingleQuadParticle.Layer layer) {
-        return layer == WATERFALL_MIST || layer == WATERFALL_MIST_FALLBACK;
+        return layer == WATERFALL_MIST || layer == WATERFALL_MIST_FALLBACK || layer == VANILLA_PUFF;
     }
 
     /**
@@ -245,7 +268,7 @@ public final class SoftParticles {
     }
 
     /**
-     * The layer for puffs of mist, steam and smoke: soft if the shader can be used, otherwise drawn the vanilla way.
+     * The layer for puffs of mist and steam: soft if the shader can be used, otherwise drawn the vanilla way.
      */
     public static SingleQuadParticle.Layer mistLayer() {
         return soft(SHADER) ? WATERFALL_MIST : WATERFALL_MIST_FALLBACK;
@@ -264,6 +287,13 @@ public final class SoftParticles {
      */
     public static SingleQuadParticle.Layer eyeFlameLayer() {
         return soft(EYE_FLAME_SHADER) ? EYE_FLAME : FLAME_FALLBACK;
+    }
+
+    /**
+     * The layer for the vanilla puff styles: see {@link #PUFF_PIPELINE}; vanilla's shader if ours can't be used
+     */
+    public static SingleQuadParticle.Layer vanillaPuffLayer() {
+        return soft(PUFF_SHADER) ? VANILLA_PUFF : WATERFALL_MIST_FALLBACK;
     }
 
     private static boolean soft(ModShader shader) {

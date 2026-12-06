@@ -118,6 +118,8 @@ public final class VoiceSounds implements ISourceProvider {
     private final Backend backend;
     private final LongSupplier clock;
     private final LogThrottle<Object> errors;
+    // Names the voice chat mod in the diagnostics
+    private final String label;
 
     // Makes voices in voice chat's context, or null while it has none (or they aren't processed)
     private volatile VoiceFactory factory;
@@ -125,6 +127,11 @@ public final class VoiceSounds implements ISourceProvider {
     private final Map<UUID, Channel> channels = new ConcurrentHashMap<>();
 
     VoiceSounds(Backend backend, LongSupplier clock, IModLog logger) {
+        this(backend, clock, logger, "Voice chat");
+    }
+
+    VoiceSounds(Backend backend, LongSupplier clock, IModLog logger, String label) {
+        this.label = label;
         this.backend = backend;
         this.clock = clock;
         this.errors = LogThrottle.firstN(logger, "voice chat sound errors", null, 10);
@@ -134,7 +141,14 @@ public final class VoiceSounds implements ISourceProvider {
      * Processing through OpenAL, registered with the sound processor.
      */
     public static VoiceSounds create(IModLog logger) {
-        var sounds = new VoiceSounds(new OpenALBackend(logger), System::nanoTime, logger);
+        return create(logger, "Voice chat");
+    }
+
+    /**
+     * Processing through OpenAL, registered with the sound processor, named in the diagnostics by the label.
+     */
+    public static VoiceSounds create(IModLog logger, String label) {
+        var sounds = new VoiceSounds(new OpenALBackend(logger), System::nanoTime, logger, label);
         SourceProviders.register(sounds);
         ICollectDiagnostics.EVENT.register(event -> event.add(CollectDiagnosticsEvent.Section.Systems, sounds.diagnostics()));
         return sounds;
@@ -169,15 +183,22 @@ public final class VoiceSounds implements ISourceProvider {
     }
 
     /**
+     * Whether voices are being processed now: there is a context set up for it, and processing is on.
+     */
+    public boolean isProcessing() {
+        return this.factory != null && this.backend.isActive();
+    }
+
+    /**
      * For the diagnostics overlay: whether voices are processed and how many are playing.
      */
     String diagnostics() {
         final var currentFactory = this.factory;
         if (currentFactory == null)
-            return this.hasContext ? "Voice chat: not processed" : "Voice chat: not connected";
+            return this.label + (this.hasContext ? ": not processed" : ": not connected");
         if (!this.backend.isActive())
-            return "Voice chat: processing off";
-        return "Voice chat: %d voices (sends: %d)".formatted(this.channels.size(), currentFactory.sends());
+            return this.label + ": processing off";
+        return "%s: %d voices (sends: %d)".formatted(this.label, this.channels.size(), currentFactory.sends());
     }
 
     /**
@@ -215,6 +236,21 @@ public final class VoiceSounds implements ISourceProvider {
             }
         } catch (final Throwable t) {
             this.errors.error(t, "Unable to apply sound effects to a voice");
+        }
+    }
+
+    /**
+     * A channel's source is about to be deleted: forgets it at once, so a new source given the same id starts afresh.
+     * Called with the voice chat's context current.
+     */
+    public void onChannelClosed(UUID channelId) {
+        var channel = this.channels.remove(channelId);
+        if (channel == null)
+            return;
+        try {
+            channel.voice.stop();
+        } catch (final Throwable t) {
+            this.errors.error(t, "Unable to take sound effects off a voice");
         }
     }
 
