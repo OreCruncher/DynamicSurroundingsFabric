@@ -289,7 +289,11 @@ is known of 26.4.
   in view dirty (`setSectionRangeDirty`), so they rebuild keeping their old look until then.
   Leaf thinning (`effects/seasons/ThinnedLeaves`, `LeafThinning`): `MixinSpriteLoader` stitches the block atlas with
   three thinned copies of each leaf texture (named `leaves`, with gaps, not translucent: 25/45/65% of its pixels gone,
-  in clumps from its gaps, nested), and a leaf block's quads are swapped for a copy's while its chunk is built. The
+  in 2x2 blobs from its gaps, nested, so holes survive mipmaps), and a leaf block's quads are swapped for a copy's
+  while its chunk is built; past 40% bare some blocks lose their leaf quads altogether, inside the crown first
+  (neighbors read from the section's region), as thinned faces alone left crowns solid at range.
+  Thinning leaves also shade their neighbors' corners less (`MixinBlockModelLighterCache`, where vanilla's lighter and
+  Indigo both read ambient occlusion), or a trunk inside a bare crown stayed nearly black. The
   block comes from `SectionCompiler.compile`'s loop (`MixinSectionCompiler`, both of NeoForge's overloads) and the
   quads from `SimpleModelWrapper.getQuads` (`MixinSimpleModelWrapper`), not `ModelBlockRenderer`: Fabric API's renderer
   redirects `tesselateBlock` to its own, which reads quads there too. Mods building chunks themselves (Sodium) or with

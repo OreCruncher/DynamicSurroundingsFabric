@@ -10,9 +10,15 @@ import org.orecruncher.dsurround.lib.seasons.SeasonCalendar;
  * nothing of the game in it.
  * <p>
  * A leaf texture gets thinned copies, one a stage ({@link #SHARES}), each missing a larger share of its leaf pixels,
- * the smaller ones' holes kept in the larger ones. Pixels go in clumps rather than one by one (each one's chance is
- * smoothed over its neighbors), and those beside a gap go first, so the holes grow out of the texture's own gaps.
- * A block is drawn with one of the copies by how bare its patch is, dithered by block so stages mix.
+ * the smaller ones' holes kept in the larger ones. Pixels go in blobs of a few at a time ({@link #BLOBS} across the
+ * texture, each one's chance smoothed over the blobs around it), not one by one: specks average away in the
+ * smaller copies the game draws at a distance (mipmaps), and the crown looked blurred rather than thinned. Those
+ * beside a gap go first, so the holes grow out of the texture's own gaps. A block is drawn with one of the copies by
+ * how bare its patch is, dithered by block so stages mix.
+ * <p>
+ * Thinned faces alone can't open a crown: a line of sight through one crosses several blocks' faces, and with a
+ * third of each left, next to none get through. So as it gets barer some leaf blocks aren't drawn at all
+ * ({@link #removed}), those inside the crown first, so that its outline holds while the middle opens up.
  */
 public final class LeafThinning {
 
@@ -31,9 +37,18 @@ public final class LeafThinning {
     static final double BUD = 11.0D;
     static final double LEAFED = 12.0D;
 
-    // How much a pixel beside a gap is put ahead, and how much of its own chance it keeps over its neighbors'
+    // How many blobs across a texture its pixels drop in (2x2 pixels in a 16x16 one), how much a blob beside a gap is
+    // put ahead, how much of its own chance it keeps over the blobs around it, and how much each pixel's own chance
+    // breaks up a blob's edge
+    static final int BLOBS = 8;
     private static final float EDGE_BIAS = 0.3F;
     private static final float OWN_CHANCE = 0.25F;
+    private static final float PIXEL_JITTER = 0.08F;
+
+    // Whole blocks left out: from how bare, and at most what share of them, inside the crown (more leaf neighbors)
+    // far more than at its edge
+    static final float REMOVAL_FROM = 0.4F;
+    static final float REMOVAL_SHARE = 0.4F;
 
     private LeafThinning() {
     }
@@ -79,11 +94,46 @@ public final class LeafThinning {
      */
     public static int[] dropStages(int[] argb, int width, int height, long seed) {
         int count = width * height;
-        float[] chance = new float[count];
-        for (int i = 0; i < count; i++)
-            chance[i] = LeafPatches.unit(mix(seed + i), 0);
+        int blobsX = Math.min(BLOBS, width);
+        int blobsY = Math.min(BLOBS, height);
+        int blobs = blobsX * blobsY;
 
-        // Smoothed over the 3x3 around each pixel, wrapping as the texture tiles: neighbors go together, in clumps
+        // Each blob's chance, and how much of the gap around its pixels it borders
+        float[] chance = new float[blobs];
+        for (int b = 0; b < blobs; b++)
+            chance[b] = LeafPatches.unit(mix(seed + b), 0);
+        float[] gapShare = new float[blobs];
+        int[] blobPixels = new int[blobs];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int i = y * width + x;
+                if (alpha(argb[i]) == 0)
+                    continue;
+                int b = blobOf(x, y, width, height, blobsX, blobsY);
+                int gaps = 0;
+                if (alpha(argb[y * width + wrap(x - 1, width)]) == 0) gaps++;
+                if (alpha(argb[y * width + wrap(x + 1, width)]) == 0) gaps++;
+                if (alpha(argb[wrap(y - 1, height) * width + x]) == 0) gaps++;
+                if (alpha(argb[wrap(y + 1, height) * width + x]) == 0) gaps++;
+                gapShare[b] += gaps / 4F;
+                blobPixels[b]++;
+            }
+        }
+
+        // A blob's chance smoothed over the 3x3 blobs around it, wrapping as the texture tiles: neighbors go together
+        float[] blobScore = new float[blobs];
+        for (int by = 0; by < blobsY; by++) {
+            for (int bx = 0; bx < blobsX; bx++) {
+                float sum = 0F;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        sum += chance[wrap(by + dy, blobsY) * blobsX + wrap(bx + dx, blobsX)];
+                int b = by * blobsX + bx;
+                float edge = blobPixels[b] == 0 ? 0F : Math.min(1F, gapShare[b] / blobPixels[b] * 2F);
+                blobScore[b] = sum / 9F * (1F - OWN_CHANCE) + chance[b] * OWN_CHANCE - edge * EDGE_BIAS;
+            }
+        }
+
         float[] score = new float[count];
         int leaves = 0;
         for (int y = 0; y < height; y++) {
@@ -92,16 +142,8 @@ public final class LeafThinning {
                 if (alpha(argb[i]) == 0)
                     continue;
                 leaves++;
-                float sum = 0F;
-                for (int dy = -1; dy <= 1; dy++)
-                    for (int dx = -1; dx <= 1; dx++)
-                        sum += chance[wrap(y + dy, height) * width + wrap(x + dx, width)];
-                int gaps = 0;
-                if (alpha(argb[y * width + wrap(x - 1, width)]) == 0) gaps++;
-                if (alpha(argb[y * width + wrap(x + 1, width)]) == 0) gaps++;
-                if (alpha(argb[wrap(y - 1, height) * width + x]) == 0) gaps++;
-                if (alpha(argb[wrap(y + 1, height) * width + x]) == 0) gaps++;
-                score[i] = sum / 9F * (1F - OWN_CHANCE) + chance[i] * OWN_CHANCE - gaps / 4F * EDGE_BIAS;
+                score[i] = blobScore[blobOf(x, y, width, height, blobsX, blobsY)]
+                        + (LeafPatches.unit(mix(~seed + i), 0) - 0.5F) * PIXEL_JITTER;
             }
         }
 
@@ -125,6 +167,32 @@ public final class LeafThinning {
             from = Math.max(from, to);
         }
         return stages;
+    }
+
+    /**
+     * Whether a leaf block is left out altogether, so the crown opens up: never until it is {@link #REMOVAL_FROM} bare,
+     * then more as it gets barer, up to {@link #REMOVAL_SHARE} of them, those inside the crown far more often
+     *
+     * @param bareness       how bare its patch is, 0 to 1
+     * @param leafNeighbors  how many of the six blocks beside it are leaves
+     * @param dither         the block's own number, 0 up to 1
+     */
+    public static boolean removed(float bareness, int leafNeighbors, float dither) {
+        if (bareness <= REMOVAL_FROM)
+            return false;
+        float share = (bareness - REMOVAL_FROM) / (1F - REMOVAL_FROM) * REMOVAL_SHARE;
+        // Weighted so a crown's blocks, most with four to six leaf neighbors, come out near the share on the whole
+        float inside = switch (Math.clamp(leafNeighbors, 0, 6)) {
+            case 6, 5 -> 1.4F;
+            case 4 -> 1.0F;
+            case 3 -> 0.6F;
+            default -> 0.15F;
+        };
+        return dither < share * inside;
+    }
+
+    private static int blobOf(int x, int y, int width, int height, int blobsX, int blobsY) {
+        return (y * blobsY / height) * blobsX + (x * blobsX / width);
     }
 
     private static int alpha(int argb) {

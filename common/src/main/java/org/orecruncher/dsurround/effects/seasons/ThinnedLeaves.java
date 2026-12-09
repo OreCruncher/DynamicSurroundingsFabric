@@ -15,6 +15,7 @@ import net.minecraft.client.resources.metadata.texture.TextureMetadataSection;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.lib.Library;
@@ -45,6 +46,11 @@ import java.util.Optional;
  */
 public final class ThinnedLeaves {
 
+    /**
+     * The stage of a leaf block left out altogether: its leaf quads aren't drawn
+     */
+    public static final int REMOVED = LeafThinning.STAGES + 1;
+
     private static final String NAMESPACE = "dsurround";
     private static final String FOLDER = "block/thinned/";
 
@@ -53,6 +59,7 @@ public final class ThinnedLeaves {
      */
     private static final class Meshing {
         @Nullable BlockState state;
+        @Nullable BlockGetter blocks;
         int x, y, z;
         // Its stage, worked out at its first quads; -1 until then
         int stage = -1;
@@ -180,10 +187,11 @@ public final class ThinnedLeaves {
     /**
      * From MixinSectionCompiler, for each block of a section being built
      */
-    public static void meshing(BlockState state, BlockPos pos) {
+    public static void meshing(BlockGetter blocks, BlockState state, BlockPos pos) {
         if (!SeasonalTints.look().thinning())
             return;
         var meshing = MESHING.get();
+        meshing.blocks = blocks;
         meshing.state = state;
         meshing.x = pos.getX();
         meshing.y = pos.getY();
@@ -197,6 +205,7 @@ public final class ThinnedLeaves {
     public static void meshed() {
         var meshing = MESHING.get();
         meshing.state = null;
+        meshing.blocks = null;
     }
 
     /**
@@ -210,10 +219,11 @@ public final class ThinnedLeaves {
             return quads;
         var meshing = MESHING.get();
         var state = meshing.state;
-        if (state == null)
+        var blocks = meshing.blocks;
+        if (state == null || blocks == null)
             return quads;
         if (meshing.stage < 0)
-            meshing.stage = SeasonalTints.thinningStage(look, state, meshing.x, meshing.y, meshing.z, meshing.scratch);
+            meshing.stage = SeasonalTints.thinningStage(look, blocks, state, meshing.x, meshing.y, meshing.z, meshing.scratch);
         if (meshing.stage == 0)
             return quads;
 
@@ -229,20 +239,23 @@ public final class ThinnedLeaves {
     @SuppressWarnings("unchecked")
     private static List<BakedQuad>[] thinnedLists(List<BakedQuad> quads) {
         var copies = sprites;
-        var result = (List<BakedQuad>[]) new List[LeafThinning.STAGES];
-        for (int stage = 1; stage <= LeafThinning.STAGES; stage++) {
-            List<BakedQuad> list = null;
-            for (int i = 0; i < quads.size(); i++) {
-                var quad = quads.get(i);
+        var result = (List<BakedQuad>[]) new List[REMOVED];
+        for (int stage = 1; stage <= REMOVED; stage++) {
+            List<BakedQuad> list = new ArrayList<>(quads.size());
+            boolean changed = false;
+            for (var quad : quads) {
                 var info = quad.materialInfo();
                 var thinned = info.layer() == ChunkSectionLayer.CUTOUT ? copies.get(info.sprite()) : null;
-                if (thinned == null)
+                if (thinned == null) {
+                    list.add(quad);
                     continue;
-                if (list == null)
-                    list = new ArrayList<>(quads);
-                list.set(i, withSprite(quad, thinned[stage - 1]));
+                }
+                changed = true;
+                // A block left out loses its leaves, and keeps anything else its model has (a mod's fruit)
+                if (stage < REMOVED)
+                    list.add(withSprite(quad, thinned[stage - 1]));
             }
-            result[stage - 1] = list == null ? quads : List.copyOf(list);
+            result[stage - 1] = changed ? List.copyOf(list) : quads;
         }
         return result;
     }

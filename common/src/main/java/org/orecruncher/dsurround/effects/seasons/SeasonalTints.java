@@ -8,8 +8,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -66,8 +68,11 @@ public final class SeasonalTints {
     static final float BLOCK_SHIFT = 0.1F;
     // How much lighter or darker a block's autumn color can be than its patch's
     static final float BRIGHTNESS_SPREAD = 0.12F;
+    // How much of their corner shading bare leaves give up
+    static final float LEAF_SHADE_LIFT = 0.8F;
 
     private static final ThreadLocal<Call> CALL = ThreadLocal.withInitial(Call::new);
+    private static final Direction[] DIRECTIONS = Direction.values();
     // What a block is, worked out once: whether it's leaves at all, never turns, and its palette
     private record Profile(boolean leaves, boolean evergreen, LeafPalette palette) {
     }
@@ -207,9 +212,10 @@ public final class SeasonalTints {
 
     /**
      * The thinned copy of its leaves a block is drawn with (see {@link LeafThinning#stage}): 0 for none, as for blocks
-     * that aren't leaves, never turn, or are in a biome without seasons
+     * that aren't leaves, never turn, or are in a biome without seasons, and {@link ThinnedLeaves#REMOVED} for a block
+     * left out (see {@link LeafThinning#removed}), its leaf neighbors read from {@code blocks}
      */
-    static int thinningStage(Look current, BlockState state, int x, int y, int z, BlockPos.MutableBlockPos scratch) {
+    static int thinningStage(Look current, BlockGetter blocks, BlockState state, int x, int y, int z, BlockPos.MutableBlockPos scratch) {
         if (!current.thinning() || failed)
             return 0;
         var profile = profile(state);
@@ -220,7 +226,38 @@ public final class SeasonalTints {
         float bareness = LeafThinning.bareness(current.position(), shift);
         if (bareness <= 0F || biomeWeight(current, scratch.set(x, y, z)) <= 0F)
             return 0;
-        return LeafThinning.stage(bareness, LeafPatches.unit(LeafPatches.block(x, y, z), 48));
+        long block = LeafPatches.block(x, y, z);
+        if (bareness > LeafThinning.REMOVAL_FROM) {
+            int neighbors = 0;
+            var center = new BlockPos(x, y, z);
+            for (var direction : DIRECTIONS)
+                if (blocks.getBlockState(scratch.setWithOffset(center, direction)).is(BlockTags.LEAVES))
+                    neighbors++;
+            if (LeafThinning.removed(bareness, neighbors, LeafPatches.unit(block, 40)))
+                return ThinnedLeaves.REMOVED;
+        }
+        return LeafThinning.stage(bareness, LeafPatches.unit(block, 48));
+    }
+
+    /**
+     * How much a leaf block shades the corners of the blocks around it (the game's ambient occlusion: 0.2 for a full
+     * block, 1 for none), lighter as it thins: hidden and thinned leaves would otherwise still darken a trunk inside
+     * the crown nearly to black
+     */
+    public static float shadeBrightness(BlockState state, BlockPos pos, float shade) {
+        var current = look;
+        if (!current.thinning() || failed || shade >= 1F || !state.is(BlockTags.LEAVES))
+            return shade;
+        var profile = profile(state);
+        if (!profile.leaves() || profile.evergreen())
+            return shade;
+        int x = pos.getX();
+        int z = pos.getZ();
+        float shift = (LeafPatches.unit(LeafPatches.patch(x, z), 32) * 2F - 1F) * PATCH_SHIFT;
+        float bareness = LeafThinning.bareness(current.position(), shift);
+        if (bareness <= 0F || biomeWeight(current, pos) <= 0F)
+            return shade;
+        return shade + (1F - shade) * bareness * LEAF_SHADE_LIFT;
     }
 
     private static float biomeWeight(Look current, BlockPos pos) {

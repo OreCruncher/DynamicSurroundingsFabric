@@ -13,6 +13,7 @@
     "audio.MixinLibrary",
     "audio.MixinSource",
     "core.MixinBlockColors",
+    "core.MixinBlockModelLighterCache",
     "core.MixinClientChunkCache",
     "core.MixinSectionCompiler",
     "core.MixinSimpleModelWrapper",

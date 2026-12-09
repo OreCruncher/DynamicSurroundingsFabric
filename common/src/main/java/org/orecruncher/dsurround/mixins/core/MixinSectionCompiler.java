@@ -28,7 +28,7 @@ public class MixinSectionCompiler {
     @WrapOperation(method = {COMPILE, COMPILE_NEOFORGE}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"))
     private BlockState dsurround$meshing(RenderSectionRegion region, BlockPos pos, Operation<BlockState> original) {
         var state = original.call(region, pos);
-        ThinnedLeaves.meshing(state, pos);
+        ThinnedLeaves.meshing(region, state, pos);
         return state;
     }
 

@@ -130,6 +130,45 @@ class LeafThinningTests {
     }
 
     @Test
+    void holesComeInBlobsThatSurviveADistance() {
+        // In the copy the game draws at a quarter of the size (two mip levels, 4x4 pixels to a texel), a thinned
+        // texture should have whole texels gone, not only specks averaged in with leaves
+        int width = 16, height = 16;
+        var pixels = new int[width * height];
+        java.util.Arrays.fill(pixels, OPAQUE);
+        int emptyTexels = 0;
+        for (long seed = 0; seed < 50; seed++) {
+            int[] stages = LeafThinning.dropStages(pixels, width, height, seed);
+            for (int ty = 0; ty < 4; ty++)
+                for (int tx = 0; tx < 4; tx++) {
+                    int gone = 0;
+                    for (int y = 0; y < 4; y++)
+                        for (int x = 0; x < 4; x++)
+                            if (stages[(ty * 4 + y) * width + tx * 4 + x] != 0)
+                                gone++;
+                    if (gone >= 12)
+                        emptyTexels++;
+                }
+        }
+        // At 65% gone, specks would almost never empty three quarters of a texel; blobs do it often
+        assertTrue(emptyTexels > 50 * 16 / 5, "texels mostly gone " + emptyTexels);
+    }
+
+    @Test
+    void blocksAreLeftOutOnlyWhenBareAndInsideTheCrownFirst() {
+        int inside = 0, edge = 0, early = 0;
+        for (int i = 0; i < 1000; i++) {
+            float dither = i / 1000F;
+            if (LeafThinning.removed(1F, 6, dither)) inside++;
+            if (LeafThinning.removed(1F, 2, dither)) edge++;
+            if (LeafThinning.removed(LeafThinning.REMOVAL_FROM, 6, dither)) early++;
+        }
+        assertEquals(0, early, "none before the crown is bare enough");
+        assertTrue(inside > edge * 4, "inside " + inside + ", edge " + edge);
+        assertTrue(inside > 400 && inside < 700, "inside " + inside);
+    }
+
+    @Test
     void copiesAreNamedForTheirTexture() {
         var name = ThinnedLeaves.copyName(Identifier.fromNamespaceAndPath("somemod", "block/maple_leaves"), 2);
         assertEquals("dsurround:block/thinned/somemod/block/maple_leaves_2", name.toString());
