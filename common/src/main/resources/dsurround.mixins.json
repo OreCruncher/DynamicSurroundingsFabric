@@ -12,6 +12,7 @@
     "audio.MixinSoundEvent",
     "audio.MixinLibrary",
     "audio.MixinSource",
+    "core.MixinBlockColors",
     "core.MixinClientChunkCache",
     "core.MixinCloudRenderer",
     "core.MixinClientLevel",

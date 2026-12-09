@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
+
+package org.orecruncher.dsurround.effects.seasons;
+
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.BiomeColors;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
+import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.seasons.SeasonCalendar;
+import org.orecruncher.dsurround.tags.BiomeTags;
+import org.orecruncher.dsurround.tags.BlockEffectTags;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Seasonal colors where the game works out a block's tint: every tint source is wrapped as it is registered
+ * ({@link SeasonalTintSource}, from MixinBlockColors), so blocks as chunks are built, the particles of breaking them
+ * and falling leaves all follow. The wrapped source asks the game for its color as before; which of the biome's colors
+ * it asked for along the way ({@code ClientLevel.getBlockTint}, noted by MixinClientLevel) says what the block is:
+ * grass, leaves or leaf litter, a mod's included. Leaves tinted with a fixed color (birch) are known by
+ * {@code #minecraft:leaves}. Anything else (water, redstone) is passed on as it is.
+ * <p>
+ * Runs on the threads building chunks: it reads only what {@link #publish} last handed it, the palettes and tags
+ * (immutable or thread-safe), and the level's biomes, which the game reads from those threads too.
+ */
+public final class SeasonalTints {
+
+    /**
+     * What tints look like now: whether leaves and grass change, and where in the year it is
+     *
+     * @param leaves      leaves change color
+     * @param grass       grass and leaf litter change color
+     * @param position    where in the year, in sub-seasons from the start of early spring
+     * @param level       the level it is for
+     * @param seasonal    whether the level's dimension has seasons
+     */
+    public record Look(boolean leaves, boolean grass, double position, @Nullable ClientLevel level, boolean seasonal) {
+        public static final Look OFF = new Look(false, false, 0D, null, false);
+
+        public boolean any() {
+            return (this.leaves || this.grass) && this.seasonal && this.level != null;
+        }
+    }
+
+    // What a wrapped source asked the level for, on this thread, while it works out its color
+    private static final class Call {
+        @Nullable ColorResolver resolver;
+        int depth;
+    }
+
+    // The share of their turn a patch's leaves may come early or late, in sub-seasons, and a block's within its patch
+    static final float PATCH_SHIFT = 0.6F;
+    static final float BLOCK_SHIFT = 0.1F;
+    // How much lighter or darker a block's autumn color can be than its patch's
+    static final float BRIGHTNESS_SPREAD = 0.12F;
+
+    private static final ThreadLocal<Call> CALL = ThreadLocal.withInitial(Call::new);
+    // What a block is, worked out once: whether it's leaves at all, never turns, and its palette
+    private record Profile(boolean leaves, boolean evergreen, LeafPalette palette) {
+    }
+    private static final Map<Block, Profile> PROFILES = new ConcurrentHashMap<>();
+    // Whether a biome has seasons, 1 or 0
+    private static final Map<Biome, Float> BIOME_WEIGHTS = new ConcurrentHashMap<>();
+
+    private static volatile Look look = Look.OFF;
+    private static volatile SeasonalLeaves palettes = SeasonalLeaves.NONE;
+    private static volatile @Nullable ITagLibrary tags;
+    private static volatile boolean failed;
+
+    private SeasonalTints() {
+    }
+
+    public static Look look() {
+        return look;
+    }
+
+    /**
+     * Hands over how tints look from now on; chunks built after this use it
+     */
+    public static void publish(Look next) {
+        look = next;
+    }
+
+    /**
+     * New palettes or tags: what blocks and biomes were found to be is worked out again
+     */
+    public static void reset(ITagLibrary tagLibrary, @Nullable SeasonalLeaves leaves) {
+        tags = tagLibrary;
+        if (leaves != null)
+            palettes = leaves;
+        PROFILES.clear();
+        BIOME_WEIGHTS.clear();
+    }
+
+    /**
+     * From MixinClientLevel, as the level is asked for one of the biome's colors at a position
+     */
+    public static void resolverAsked(ColorResolver resolver) {
+        if (!look.any())
+            return;
+        var call = CALL.get();
+        if (call.depth > 0)
+            call.resolver = resolver;
+    }
+
+    /**
+     * A wrapped source's color in the world, or as a terrain particle, with the season's change
+     */
+    static int colorInWorld(BlockTintSource inner, BlockState state, BlockAndTintGetter level, BlockPos pos, boolean particle) {
+        var current = look;
+        if (!current.any() || failed)
+            return particle ? inner.colorAsTerrainParticle(state, level, pos) : inner.colorInWorld(state, level, pos);
+
+        var call = CALL.get();
+        var outer = call.resolver;
+        call.resolver = null;
+        call.depth++;
+        int color;
+        try {
+            color = particle ? inner.colorAsTerrainParticle(state, level, pos) : inner.colorInWorld(state, level, pos);
+        } finally {
+            call.depth--;
+        }
+        var resolver = call.resolver;
+        call.resolver = outer;
+
+        try {
+            int seasonal = seasonal(current, resolver, state, pos, color);
+            return (color & 0xFF000000) | seasonal;
+        } catch (RuntimeException e) {
+            // Turned off rather than failing every block of every chunk
+            failed = true;
+            Library.LOGGER.error(e, "Seasonal colors failed for %s at %s, and are off until the game restarts", state, pos);
+            return color;
+        }
+    }
+
+    private static int seasonal(Look current, @Nullable ColorResolver resolver, BlockState state, BlockPos pos, int color) {
+        enum Kind { GRASS, LEAVES, LITTER }
+        Kind kind;
+        if (resolver == BiomeColors.GRASS_COLOR_RESOLVER)
+            kind = current.grass() ? Kind.GRASS : null;
+        else if (resolver == BiomeColors.FOLIAGE_COLOR_RESOLVER)
+            kind = current.leaves() ? Kind.LEAVES : null;
+        else if (resolver == BiomeColors.DRY_FOLIAGE_COLOR_RESOLVER)
+            kind = current.grass() ? Kind.LITTER : null;
+        else if (resolver == null && current.leaves() && profile(state).leaves())
+            kind = Kind.LEAVES;
+        else
+            kind = null;
+        if (kind == null)
+            return color & 0xFFFFFF;
+
+        float weight = biomeWeight(current, pos);
+        if (weight <= 0F)
+            return color & 0xFFFFFF;
+
+        int x = pos.getX();
+        int z = pos.getZ();
+        return switch (kind) {
+            case GRASS -> SeasonalColors.grass(color, current.position(), weight);
+            case LEAVES -> {
+                var profile = profile(state);
+                if (profile.evergreen())
+                    yield color & 0xFFFFFF;
+                long patch = LeafPatches.patch(x, z);
+                long block = LeafPatches.block(x, pos.getY(), z);
+                var palette = profile.palette();
+                int autumn = LeafPatches.unit(block, 0) < palette.mix() ? palette.pick(block >>> 17) : palette.pick(patch >>> 33);
+                float shift = (LeafPatches.unit(patch, 32) * 2F - 1F) * PATCH_SHIFT + (LeafPatches.unit(block, 16) * 2F - 1F) * BLOCK_SHIFT;
+                float brightness = 1F + (LeafPatches.unit(block, 32) - 0.5F) * BRIGHTNESS_SPREAD;
+                yield SeasonalColors.leaves(color, current.position(), autumn, shift, brightness, weight);
+            }
+            case LITTER -> {
+                long patch = LeafPatches.patch(x, z);
+                var palette = palettes.paletteFor(BuiltInRegistries.BLOCK.getKey(state.getBlock()), tag -> false);
+                float shift = (LeafPatches.unit(patch, 32) * 2F - 1F) * PATCH_SHIFT;
+                yield SeasonalColors.litter(color, current.position(), palette.pick(patch >>> 33), shift, weight);
+            }
+        };
+    }
+
+    private static Profile profile(BlockState state) {
+        return PROFILES.computeIfAbsent(state.getBlock(), block -> {
+            var library = tags;
+            var defaultState = block.defaultBlockState();
+            boolean leaves = library != null ? library.is(BlockTags.LEAVES, defaultState) : defaultState.is(BlockTags.LEAVES);
+            boolean evergreen = library != null && library.is(BlockEffectTags.EVERGREEN_LEAVES, defaultState);
+            var palette = palettes.paletteFor(BuiltInRegistries.BLOCK.getKey(block),
+                    tag -> library != null ? library.is(tag, defaultState) : defaultState.is(tag));
+            return new Profile(leaves, evergreen, palette);
+        });
+    }
+
+    private static float biomeWeight(Look current, BlockPos pos) {
+        var level = current.level();
+        if (level == null)
+            return 0F;
+        var biome = level.getBiome(pos).value();
+        return BIOME_WEIGHTS.computeIfAbsent(biome, b -> {
+            var library = tags;
+            boolean opted = library != null && library.is(BiomeTags.NO_SEASONAL_TINT, b);
+            return !opted && SeasonCalendar.hasSeasons(b.getBaseTemperature()) ? 1F : 0F;
+        });
+    }
+}

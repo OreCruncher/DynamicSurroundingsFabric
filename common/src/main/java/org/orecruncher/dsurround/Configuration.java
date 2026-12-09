@@ -732,6 +732,14 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("The season warms and cools the world: snow instead of rain in winter where it is cool enough, frost and breath when it is cold")
         public boolean seasonalTemperature = true;
+
+        @Property
+        @Comment("Leaves turn yellow, orange and red in autumn, tree by tree, brown in winter and fresh green in spring")
+        public boolean seasonalLeafColors = true;
+
+        @Property
+        @Comment("Grass yellows and browns through autumn, dulls to straw in winter and greens again in spring; leaf litter takes on the trees' autumn colors")
+        public boolean seasonalGrassColors = true;
     }
 
     public static class FogOptions {

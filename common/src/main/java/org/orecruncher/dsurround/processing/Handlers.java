@@ -77,6 +77,7 @@ public class Handlers {
         this.register(CloudHandler.class);
         this.register(HeatHazeHandler.class);
         this.register(WindowFrostHandler.class);
+        this.register(SeasonalTintHandler.class);
 
         IClientTickEnd.EVENT.register(this::tick);
         IClientConnect.EVENT.register(this::onConnect);

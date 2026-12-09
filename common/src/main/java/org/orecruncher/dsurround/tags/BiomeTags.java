@@ -24,10 +24,16 @@ public class BiomeTags {
 
     static final Collection<TagKey<Biome>> TAGS = new HashSet<>();
 
+    /**
+     * Biomes whose grass and leaves keep their colors all year under simulated seasons, whatever their temperature
+     */
+    public static final TagKey<Biome> NO_SEASONAL_TINT = TagKey.create(Registries.BIOME, Constants.asId("no_seasonal_tint"));
+
     static {
         for (var trait : BiomeTrait.values())
             TAGS.add(trait.getBiomeTag());
         for (var name : FINER)
             TAGS.add(TagKey.create(Registries.BIOME, Constants.asId(name)));
+        TAGS.add(NO_SEASONAL_TINT);
     }
 }

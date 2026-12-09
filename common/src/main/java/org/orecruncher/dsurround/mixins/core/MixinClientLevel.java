@@ -17,10 +17,12 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
+import org.orecruncher.dsurround.effects.seasons.SeasonalTints;
 import org.orecruncher.dsurround.effects.systems.DisplayTickSamples;
 import org.orecruncher.dsurround.eventing.IChunkLoad;
 import org.orecruncher.dsurround.eventing.handlers.BlockUpdateHandler;
@@ -40,6 +42,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ClientLevel.class)
 public class MixinClientLevel {
@@ -202,6 +205,15 @@ public class MixinClientLevel {
         if (level == mc.level && mc.isSameThread())
             DisplayTickSamples.offer(level, state, pos);
         return state;
+    }
+
+    /**
+     * Notes which of the biome's colors a block's tint source asks for, so simulated seasons know grass from leaves
+     * from leaf litter (SeasonalTints). Chunks being built ask through their region, which asks here.
+     */
+    @Inject(method = "getBlockTint(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/ColorResolver;)I", at = @At("HEAD"))
+    private void dsurround$seasonalTint(BlockPos pos, ColorResolver resolver, CallbackInfoReturnable<Integer> cir) {
+        SeasonalTints.resolverAsked(resolver);
     }
 
     /**

@@ -2,7 +2,7 @@
 
 **What's New**
 * Heat haze: the air wavers over lava and magma, all through the Nether, and over deserts, badlands and savannas while the sun is high in a clear sky. Heat haze and its strength are in the Fog options; `/dsweather haze 0-100` holds it anywhere for a look. Off in the Low performance preset and with a shader pack
-* Simulated seasons, for worlds without a seasons mod: a year of four seasons, each early, mid and late, shared by every player in a world. Winter brings snow instead of rain where it is cool enough, with frost and breath in the cold. Off by default; in Season Options, and the World preset turns them on. `/dsseason` shows the season and holds one for a look. Off while Serene Seasons or Ecliptic Seasons is installed
+* Simulated seasons, for worlds without a seasons mod: a year of four seasons, each early, mid and late, shared by every player in a world. Leaves turn yellow, orange and red in autumn, tree by tree, and brown in winter; grass yellows and dulls to straw. Winter brings snow instead of rain where it is cool enough, with frost and breath in the cold. Resource packs can set each kind of leaves' autumn colors (`dsconfigs/seasonal_leaves.json`). Off by default; in Season Options, and the World preset turns them on. `/dsseason` shows the season and holds one for a look. Off while Serene Seasons or Ecliptic Seasons is installed
 
 **Fixes**
 * **Visuals**

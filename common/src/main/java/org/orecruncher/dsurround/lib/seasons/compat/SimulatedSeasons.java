@@ -217,7 +217,7 @@ public class SimulatedSeasons extends VanillaSeasons {
     /**
      * Whether a dimension has seasons: one with a sky, days and nights, and no roof (the Overworld and those like it)
      */
-    private static boolean hasSeasons(Level level) {
+    public static boolean hasSeasons(Level level) {
         var type = level.dimensionType();
         return type.hasSkyLight() && !type.hasFixedTime() && !type.hasCeiling();
     }

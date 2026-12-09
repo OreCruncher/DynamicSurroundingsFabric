@@ -276,8 +276,18 @@ is known of 26.4.
   eased between sub-seasons' middles, only for biomes from 0.15 to 0.8 in dimensions with sky, days and no roof.
   Vanilla's rain or snow follows through `MixinClientLevel`'s return hook on `ClientLevel.getPrecipitationAt` (also what
   `GroundWetness` and the player's `biome.*` precipitation ask). `/dsseason [sub_season|clear]` holds one; the bench
-  lets it go. Run with `-Pseasons=none` to try it. The design for seasonal colors and leaf thinning still to come is in
-  the 5.4.0 notes.
+  lets it go. Run with `-Pseasons=none` to try it.
+  Seasonal colors (`effects/seasons`, `processing/SeasonalTintHandler`): `MixinBlockColors` wraps every tint source as
+  it is registered (`SeasonalTintSource`), and the wrapper learns what a block is from which biome color it asked
+  `ClientLevel.getBlockTint` for (noted by `MixinClientLevel`): grass, foliage (leaves, vines) or dry foliage (leaf
+  litter); fixed-tint leaves (birch) by `#minecraft:leaves`. So chunks, breaking particles and falling leaves all
+  follow, mods' blocks too. The change is scaled by how green the game's color is (`SeasonalColors.greenness`: an
+  autumnal biome keeps its own) and whether the biome has seasons (`#dsurround:no_seasonal_tint` opts out). Autumn
+  colors come from tree-sized Voronoi patches (`LeafPatches`, position only) picking from the leaf block's palette in
+  `dsconfigs/seasonal_leaves.json` (`SeasonalLeaves`), each patch turning on its own day; `effects/evergreen_leaves`
+  never turn. The handler hands a new `Look` over once a day (or on a setting, hold or reload) and marks the sections
+  in view dirty (`setSectionRangeDirty`), so they rebuild keeping their old look until then. Leaf thinning, still to
+  come, is in the 5.4.0 notes.
 - Low-end stand-ins (both platforms, IDE configs too): `runClientPotatoCpu` (4 logical CPUs, 2 GB heap),
   `runClientPotatoFill` (3840x2160 window, a slower GPU's load per pixel), `runClientPotato` (both). The Gradle tasks
   pin the CPUs with `scripts/run-affinity.ps1`; after an IDE launch run it by hand (see the script).

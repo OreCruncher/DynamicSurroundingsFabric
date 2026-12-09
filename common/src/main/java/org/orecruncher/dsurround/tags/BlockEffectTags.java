@@ -49,6 +49,8 @@ public class BlockEffectTags {
     // Canopies ground fog lies under, not on: leaves, huge mushrooms' caps, giant flowers' heads. The fog looks down
     // through them, and the air beneath, for the ground
     public static final TagKey<Block> FOG_CANOPY = of("fog_canopy");
+    // Leaves that keep their color all year under simulated seasons: conifers, and trees of warm places
+    public static final TagKey<Block> EVERGREEN_LEAVES = of("evergreen_leaves");
     // What overhead doesn't make a roof (see Roofs): not at all (leaves, fences, walls), or only not for being inside
     // (glass: a roof for the weather, but the biome is still heard)
     public static final TagKey<Block> NOT_ROOFS = of("not_roofs");
