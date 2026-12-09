@@ -45,6 +45,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-11-21: rain and snow made on the GPU (`gpu-drops.json`)](#results-2026-11-21-rain-and-snow-made-on-the-gpu-gpu-dropsjson)
 - [Results, 2026-11-24: Serene Seasons through its API (`sound-rain.json`, `precipitation.json`)](#results-2026-11-24-serene-seasons-through-its-api-sound-rainjson-precipitationjson)
 - [Results, 2026-11-28: NeoForge chain (5.3.0)](#results-2026-11-28-neoforge-chain-530)
+- [Results, 2026-12-09: ground fog cells kept (`ground-fog-field.json`)](#results-2026-12-09-ground-fog-cells-kept-ground-fog-fieldjson)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -1625,6 +1626,25 @@ Fabric chain of 2026-11-19 (the same scenes, by label).
   the view, its edge slanting as the rain does: something drawn at the camera, perhaps a drop or damp spot passing
   through it (neither the CPU's drops nor the GPU's are kept back from the camera). The other repeat of the label, and
   every other screenshot of the scene, are clear. Not looked into.
+
+## Results, 2026-12-09: ground fog cells kept (`ground-fog-field.json`)
+
+NeoForge, OpenGL, 1920x1080, the machine above, on `OreCruncher/26.3-5.4.0` (5.4.0 work). `GroundFogField` took 1.12.2's
+incremental field (its b9ed85ef): the cells are kept in the column cache's wrap-around order and worked out again only
+within `REACH` (3) of a column that changed or came into the area, summed in the same order, so every cell is the same
+float (`cellsKeptAsTheCameraMovesAreTheSameAsWorkedOutWhole`; a planted `REACH = 2` fails it at step 2). It also
+skips the shape where no column has any mist. Before is the same commit with the old field, run straight before.
+Fancy quality, a swamp at dawn standing in the mist and flying east at 0.4 blocks a tick, three repeats each; Ground
+Fog Handler, ms a tick, the repeats' range:
+
+| Run | Mean, before | after | p95, before | after |
+|---|---|---|---|---|
+| still | 0.051-0.055 | 0.016-0.020 | 0.068-0.073 | 0.020-0.026 |
+| flying | 0.171-0.184 | 0.066-0.070 | 0.425-0.464 | 0.142-0.154 |
+
+- The scenario has a world of its own: the first flight makes the terrain. It read the same as the later two here.
+- The field's columns were already looked at only where they changed (78ba1d7e); what was left was the derived cells,
+  all 6,561 worked out again every block the camera moved, and every slot gone through every tick.
 
 ## Rerunning
 
