@@ -8,6 +8,10 @@
   * Beach waves skipped or doubled up along the shore as a storm built or eased
   * A wisp, dust devil or other world actor that failed was ticked again every tick, and the actors after it stood still; it is now dropped
   * Water froth lay nearly level down a cascade rather than on the water as it is drawn, and sailed half a block out past the water's edge, hanging in the air as it faded; it now falls over a drop and stops at a bank
+  * Biome fog colors weren't shown: the fog in swamps, bogs, frozen oceans, deserts and badlands is tinted again, blended over the biomes around the player
+* **Sound**
+  * Wasteland wind blew in the Nether, the void and sulfur caves, and on top of the desert wind in badlands; it now plays only in the Overworld's other wastelands, and as quietly as Windswept's
+  * Wolves howled in jungles (the sparse jungle keeps them), and ravens called on snowy beaches
 * **Interface**
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines
   * Under a Turkish locale, the music manager's commands and the overlay's sound type titles went wrong (names were cased in the player's language)

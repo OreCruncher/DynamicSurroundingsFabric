@@ -102,7 +102,8 @@ public class FogHandler extends AbstractClientHandler {
     }
 
     /**
-     * Turns the fog's color toward the dust's in a dust storm. Called from the game's fog color set up.
+     * Turns the fog's color toward the biomes' fog color and the dust's in a dust storm. Called from the game's fog
+     * color set up.
      *
      * @param rgb the fog's color, red, green and blue from 0 to 1; changed in place
      */
@@ -119,7 +120,7 @@ public class FogHandler extends AbstractClientHandler {
         rgb[0] = color.x();
         rgb[1] = color.y();
         rgb[2] = color.z();
-        this.fogCalculator.tintFogColor(rgb, partialTick);
+        this.fogCalculator.tintSkyColor(rgb, partialTick);
         return new Vector3f(rgb[0], rgb[1], rgb[2]);
     }
 

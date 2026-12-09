@@ -209,7 +209,7 @@
   "dsurround.shader_pack.apparitions": "Apparitions",
   "dsurround.hook.sky_tint": "Dust storm sky color",
   "dsurround.hook.sunset_tint": "Dust storm sunrise and sunset color",
-  "dsurround.hook.fog_tint": "Dust storm fog color",
+  "dsurround.hook.fog_tint": "Biome and dust storm fog color",
   "dsurround.hook.extended_view_fog": "Fog with mods that draw terrain past the render distance",
   "dsurround.hook.precipitation": "Particle rain and snow",
   "dsurround.hook.vanilla_weather_skipped": "Vanilla's rain and snow left unprepared under particle rain and snow",

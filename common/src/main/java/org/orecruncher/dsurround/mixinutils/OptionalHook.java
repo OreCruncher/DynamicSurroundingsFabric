@@ -35,7 +35,7 @@ public enum OptionalHook {
             site("core.MixinSkyRenderer", "dsurround$tintSkyColor")),
     SUNSET_TINT("Dust storm sunrise and sunset color",
             site("core.MixinSkyRenderer", "dsurround$tintSunsetColor")),
-    FOG_TINT("Dust storm fog color",
+    FOG_TINT("Biome and dust storm fog color",
             site("core.MixinFogRenderer", "dsurround$tintFogColor")),
     EXTENDED_VIEW_FOG("Fog with mods that draw terrain past the render distance",
             site("core.MixinFogRenderer", "dsurround$finishFog")),

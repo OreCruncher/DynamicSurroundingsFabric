@@ -55,4 +55,37 @@ public class BiomeFogRangeCalculatorTests {
     void oneBiomeEverywhereIsItsValue() {
         assertEquals(0.4F, BiomeFogRangeCalculator.averageOverCells(new BlockPos(5, 64, -9), 6, (qx, qy, qz) -> 0.4F), 1e-6F);
     }
+
+    @Test
+    void underTheBrightestFogTheBiomesColorShowsAsItIs() {
+        // The game's daytime fog, #C0D8FF, at its brightest: the swamp's green replaces it whole
+        float[] rgb = {0xC0 / 255F, 0xD8 / 255F, 1F};
+        BiomeFogRangeCalculator.shade(rgb, 0x40 / 255F, 0x60 / 255F, 0x40 / 255F, 1F);
+        assertArrayEquals(new float[]{0x40 / 255F, 0x60 / 255F, 0x40 / 255F}, rgb, 1e-6F);
+    }
+
+    @Test
+    void atNightTheBiomesColorIsAsDarkAsTheFog() {
+        float[] rgb = {0.05F, 0.06F, 0.1F};
+        BiomeFogRangeCalculator.shade(rgb, 1F, 0.5F, 0.25F, 1F);
+        assertArrayEquals(new float[]{0.1F, 0.05F, 0.025F}, rgb, 1e-6F);
+    }
+
+    @Test
+    void theColorShowsAsFarAsItsShareOfTheArea() {
+        float[] rgb = {0.8F, 0.8F, 1F};
+        BiomeFogRangeCalculator.shade(rgb, 0F, 1F, 0F, 0.25F);
+        assertArrayEquals(new float[]{0.6F, 0.85F, 0.75F}, rgb, 1e-6F);
+        float[] none = {0.8F, 0.8F, 1F};
+        BiomeFogRangeCalculator.shade(none, 0F, 1F, 0F, 0F);
+        assertArrayEquals(new float[]{0.8F, 0.8F, 1F}, none);
+    }
+
+    @Test
+    void everyBlockIsInOneCell() {
+        int[] blocks = {0};
+        float area = BiomeFogRangeCalculator.forEachCell(new BlockPos(-3, 70, 13), 6, (qx, qy, qz, n) -> blocks[0] += n);
+        assertEquals(13 * 13 * 13, area);
+        assertEquals(13 * 13 * 13, blocks[0]);
+    }
 }

@@ -12,7 +12,6 @@
     "audio.MixinSoundEvent",
     "audio.MixinLibrary",
     "audio.MixinSource",
-    "core.MixinBiome",
     "core.MixinClientChunkCache",
     "core.MixinCloudRenderer",
     "core.MixinClientLevel",

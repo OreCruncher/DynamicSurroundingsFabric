@@ -19,11 +19,11 @@
     ]
   },
   {
-    "biomeSelector": "!MOUNTAIN && (WASTELAND && !SWAMP && !COLD)",
-    "_comment": "Wind for Wasteland",
+    "biomeSelector": "OVERWORLD && WASTELAND && !(MOUNTAIN || SWAMP || COLD || UNDERGROUND || WINDSWEPT || def.isArid())",
+    "_comment": "Wind for Wasteland: above ground in the Overworld, where the biome has no wind of its own (badlands have the desert's), and quiet, as Windswept's (the full wind is a storm's)",
     "acoustics": [
       {
-        "factory": "biome.wind"
+        "factory": "biome.wind.hills"
       }
     ]
   },
@@ -192,8 +192,8 @@
     "moodSoundChance": "def.callChance()"
   },
   {
-    "biomeSelector": "FOREST && !SWAMP && !(COLD || SNOWY || DEAD)",
-    "_comment": "Wolf",
+    "biomeSelector": "FOREST && !SWAMP && !(COLD || SNOWY || DEAD) && !(JUNGLE && !SPARSE_VEGETATION)",
+    "_comment": "Wolf: not in jungles, but for the sparse jungle's spotted wolves",
     "acoustics": [
       {
         "factory": "wolf",
@@ -464,8 +464,8 @@
     ]
   },
   {
-    "biomeSelector": "def.isOpenLand() && (SNOWY || COLD) && !(SWAMP || def.isAnyOcean())",
-    "_comment": "Ravens in snowy and cold lands, where crows aren't",
+    "biomeSelector": "def.isOpenLand() && (SNOWY || COLD) && !(SWAMP || BEACH || def.isAnyOcean())",
+    "_comment": "Ravens in snowy and cold lands, where crows aren't; not on beaches",
     "acoustics": [
       {
         "factory": "raven",
