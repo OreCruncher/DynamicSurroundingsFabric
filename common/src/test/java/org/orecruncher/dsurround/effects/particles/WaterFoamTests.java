@@ -11,36 +11,75 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests for how foam lies on the water: the slope it measures from surface heights, and the rotation that lays it on
- * a sloping surface.
+ * Tests for how foam lies on the water: the surface as the game draws it, from its corners, and the rotation that
+ * lays it on a sloping surface.
  */
 public class WaterFoamTests {
 
-    private static final double NONE = Double.NaN;
+    // Heights as the game's fluid renderer counts them: a source's own (8/9), a block of air, a solid one
+    private static final float SOURCE = 8F / 9F;
+    private static final float OPEN = 0F;
+    private static final float SOLID = -1F;
 
-    // ---- Slope ---------------------------------------------------------------------------------------------------
+    // ---- Corners of the drawn surface ----------------------------------------------------------------------------
 
     @Test
-    void slopeAcrossBothSides() {
-        // Surface 0.9 one side, 0.7 the other: falling 0.1 per block
-        assertEquals(-0.1D, WaterFoam.slope(0.9D, 0.8D, 0.7D), 1.0E-9);
+    void aCornerIsFullWhereFluidIsAboveABlockBesideIt() {
+        assertEquals(1F, WaterFoam.corner(0.5F, 1F, SOLID, Float.NaN));
+        assertEquals(1F, WaterFoam.corner(0.5F, 0.3F, 0.3F, 1F), "or across, where a side has some");
     }
 
     @Test
-    void slopeTowardTheOnlySideWithWater() {
-        assertEquals(-0.2D, WaterFoam.slope(NONE, 0.8D, 0.6D), 1.0E-9, "a bank before");
-        assertEquals(-0.2D, WaterFoam.slope(1.0D, 0.8D, NONE), 1.0E-9, "a bank after");
+    void sourcesAndDeepWaterCountTenTimesOver() {
+        // A source between two shallow sides: the corner stays near the source's height
+        float corner = WaterFoam.corner(SOURCE, 0.2F, 0.2F, 0.2F);
+        assertEquals((SOURCE * 10F + 0.2F * 3F) / 13F, corner, 1.0E-6F);
     }
 
     @Test
-    void levelBetweenBanks() {
-        assertEquals(0D, WaterFoam.slope(NONE, 0.8D, NONE));
+    void solidBlocksAreLeftOutAndOpenOnesPullTheCornerDown() {
+        assertEquals(0.5F, WaterFoam.corner(0.5F, SOLID, SOLID, Float.NaN), 1.0E-6F, "banks both sides: its own height");
+        assertEquals(0.25F, WaterFoam.corner(0.5F, OPEN, SOLID, Float.NaN), 1.0E-6F, "an edge: down toward the bottom");
     }
 
     @Test
-    void slopeDipsOverAnEdge() {
-        // Past the edge the water is a block lower
-        assertEquals(-1D, WaterFoam.slope(NONE, 0.8D, -0.2D), 1.0E-9);
+    void theBlockAcrossCountsOnlyWhereASideHasFluid() {
+        // Neither side has any: the block across isn't read, so a full one there changes nothing
+        assertEquals(0.5F, WaterFoam.corner(0.5F, SOLID, OPEN, 1F) * 2F, 1.0E-6F);
+        assertEquals((0.5F + 0.5F + 0.5F) / 3F, WaterFoam.corner(0.5F, 0.5F, SOLID, 0.5F), 1.0E-6F);
+    }
+
+    @Test
+    void aCascadeSlopesDownAsItIsDrawn() {
+        // A one-wide stair of water running south, stone either side. Each step is flowing water (7/9), with the
+        // water falling from the step above beside it to the north (full: water over it) and open air to the south,
+        // where the water drops to the next step. Drawn, the north edge is full and the south edge halfway down;
+        // the old way read stone beside the block and its own height, and came out level
+        float flowing = 7F / 9F;
+        float north = WaterFoam.corner(flowing, 1F, SOLID, SOLID);
+        float south = WaterFoam.corner(flowing, OPEN, SOLID, Float.NaN);
+        assertEquals(1F, north);
+        assertEquals(flowing / 2F, south, 1.0E-6F);
+    }
+
+    // ---- Lying on the drawn quad ---------------------------------------------------------------------------------
+
+    @Test
+    void aPatchLiesOnTheQuadBetweenTheCorners() {
+        var surface = new WaterFoam.Surface(0D, 0D, 64.8D, 64.6D, 64.4D, 64.2D, 0L);
+        assertEquals(64.8D, surface.heightAt(0D, 0D), 1.0E-9);
+        assertEquals(64.2D, surface.heightAt(1D, 1D), 1.0E-9);
+        assertEquals(64.5D, surface.heightAt(0.5D, 0.5D), 1.0E-9);
+        assertEquals(-0.2D, surface.slopeXAt(0.5D), 1.0E-9, "falling east");
+        assertEquals(-0.4D, surface.slopeZAt(0.5D), 1.0E-9, "and faster south");
+    }
+
+    @Test
+    void aTwistedQuadsSlopeChangesAcrossIt() {
+        // Only the south-east corner low: the slope east is level along the north edge, steep along the south
+        var surface = new WaterFoam.Surface(0D, 0D, 64.8D, 64.8D, 64.8D, 64.0D, 0L);
+        assertEquals(0D, surface.slopeXAt(0D), 1.0E-9);
+        assertEquals(-0.8D, surface.slopeXAt(1D), 1.0E-9);
     }
 
     // ---- Orientation ---------------------------------------------------------------------------------------------

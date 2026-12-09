@@ -16,6 +16,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
@@ -47,6 +48,8 @@ public class WaterFoam extends SingleQuadParticle {
     private static final int MAX_DROP = 2;
     // How quickly it settles to the surface's height as the height changes
     private static final double SETTLE = 0.3D;
+    // How fast it falls once it is off the water over a drop, in blocks per tick per tick (a particle's)
+    private static final double OFF_EDGE_GRAVITY = 0.04D;
     // Fractions of its life spent fading in at the start and out at the end
     private static final float FADE_IN = 0.1F;
     private static final float FADE_OUT = 0.4F;
@@ -81,10 +84,37 @@ public class WaterFoam extends SingleQuadParticle {
     private final Quaternionf rotation = new Quaternionf();
 
     /**
-     * What foam needs to know of a block of water: the current, and the surface's height and slope, as of the tick
-     * they were worked out
+     * What foam needs to know of a block of water: the current, and the surface as it is drawn, as of the tick they
+     * were worked out. The game draws the top of water as a quad between four corner heights, each worked out from the
+     * blocks around that corner (see {@link #corner}), so the surface slopes down a cascade continuously, across the
+     * steps; foam lies on that quad, at its height and tilt where the foam is. Foam used to take the block's own height
+     * at its middle and a slope from the blocks either side, which on a cascade (stone beside every step) came out
+     * nearly level while the drawn water ran steeply down (seen on 1.12.2, where this came from).
+     * <p>
+     * The corners' heights are in the world: at the block's (x, z), (x + 1, z), (x, z + 1) and (x + 1, z + 1).
      */
-    private record Surface(double flowX, double flowZ, double center, double slopeX, double slopeZ, long tick) {
+    record Surface(double flowX, double flowZ, double c00, double c10, double c01, double c11, long tick) {
+
+        /**
+         * The surface's height at {@code u}, {@code v} across the block (0 to 1, east and south)
+         */
+        double heightAt(double u, double v) {
+            return Mth.lerp(v, Mth.lerp(u, this.c00, this.c10), Mth.lerp(u, this.c01, this.c11));
+        }
+
+        /**
+         * Its rise per block east, at {@code v} across the block south
+         */
+        double slopeXAt(double v) {
+            return Mth.lerp(v, this.c10 - this.c00, this.c11 - this.c01);
+        }
+
+        /**
+         * Its rise per block south, at {@code u} across the block east
+         */
+        double slopeZAt(double u) {
+            return Mth.lerp(u, this.c01 - this.c00, this.c11 - this.c10);
+        }
     }
 
     // Worked out for a block and shared: a waterfall keeps dozens of patches on the same few blocks, for as long as it
@@ -216,6 +246,14 @@ public class WaterFoam extends SingleQuadParticle {
         if (fluid.isEmpty()) {
             // Drifted off the water, onto the bank or over a drop too deep to follow: fade out over the next few ticks
             this.lifetime = Math.min(this.lifetime, this.age + 5);
+            // Not carried on meanwhile: at its speed it sailed half a block or more out from the edge, hanging in the
+            // air beside the block as it faded. Over a drop it falls; at a bank it stops.
+            if (this.level.getBlockState(pos).isAir()) {
+                this.yd -= OFF_EDGE_GRAVITY;
+            } else {
+                this.xd = 0D;
+                this.zd = 0D;
+            }
             return;
         }
 
@@ -229,16 +267,23 @@ public class WaterFoam extends SingleQuadParticle {
             this.zd += (surface.flowZ() * CURRENT_SPEED - this.zd) * STEER;
         }
 
-        // Settle to the surface, where it is on the slope rather than the block's height at its middle: flowing
-        // water gets shallower as it spreads, and drops away over the edge of a step
-        double height = surface.center() + LIFT
-                + surface.slopeX() * (this.x - (pos.getX() + 0.5D))
-                + surface.slopeZ() * (this.z - (pos.getZ() + 0.5D));
-        this.setPos(this.x, Mth.lerp(SETTLE, this.y, height), this.z);
+        // Settle to the surface as it is drawn, where it is in the block: flowing water gets shallower as it spreads,
+        // and runs down a step
+        double u = Mth.clamp(this.x - pos.getX(), 0D, 1D);
+        double v = Mth.clamp(this.z - pos.getZ(), 0D, 1D);
+        this.yd = 0D;
+        this.setPos(this.x, Mth.lerp(SETTLE, this.y, surface.heightAt(u, v) + LIFT), this.z);
 
-        // And tilt to lie along it, easing round rather than snapping
-        this.slopeX += ((float) surface.slopeX() - this.slopeX) * TILT_EASE;
-        this.slopeZ += ((float) surface.slopeZ() - this.slopeZ) * TILT_EASE;
+        // And tilt to lie along it, easing round rather than snapping, no steeper than MAX_SLOPE
+        double slopeX = surface.slopeXAt(v);
+        double slopeZ = surface.slopeZAt(u);
+        double steepness = Math.sqrt(slopeX * slopeX + slopeZ * slopeZ);
+        if (steepness > MAX_SLOPE) {
+            slopeX *= MAX_SLOPE / steepness;
+            slopeZ *= MAX_SLOPE / steepness;
+        }
+        this.slopeX += ((float) slopeX - this.slopeX) * TILT_EASE;
+        this.slopeZ += ((float) slopeZ - this.slopeZ) * TILT_EASE;
     }
 
     /**
@@ -279,48 +324,74 @@ public class WaterFoam extends SingleQuadParticle {
 
     private static Surface surface(Level level, BlockPos pos, FluidState fluid, long tick) {
         var flow = fluid.getFlow(level, pos);
+        var type = fluid.getType();
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        var probe = new BlockPos.MutableBlockPos();
 
-        // The slope of the surface here, from the surface heights either side, east-west and north-south
-        double center = pos.getY() + fluid.getHeight(level, pos);
-        double slopeX = slope(surfaceHeight(level, pos, -1, 0), center, surfaceHeight(level, pos, 1, 0));
-        double slopeZ = slope(surfaceHeight(level, pos, 0, -1), center, surfaceHeight(level, pos, 0, 1));
-        double steepness = Math.sqrt(slopeX * slopeX + slopeZ * slopeZ);
-        if (steepness > MAX_SLOPE) {
-            slopeX *= MAX_SLOPE / steepness;
-            slopeZ *= MAX_SLOPE / steepness;
+        // As the game's FluidRenderer.tesselate works out the corners: full all round under the same fluid, else
+        // each corner from this block, the two beside it toward the corner and, where either has some, the one across
+        float own = drawnHeight(level, type, probe.set(x, y, z));
+        float nw, ne, sw, se;
+        if (own >= 1F) {
+            nw = ne = sw = se = 1F;
+        } else {
+            float north = drawnHeight(level, type, probe.set(x, y, z - 1));
+            float south = drawnHeight(level, type, probe.set(x, y, z + 1));
+            float east = drawnHeight(level, type, probe.set(x + 1, y, z));
+            float west = drawnHeight(level, type, probe.set(x - 1, y, z));
+            nw = corner(own, north, west, level, type, probe.set(x - 1, y, z - 1));
+            ne = corner(own, north, east, level, type, probe.set(x + 1, y, z - 1));
+            sw = corner(own, south, west, level, type, probe.set(x - 1, y, z + 1));
+            se = corner(own, south, east, level, type, probe.set(x + 1, y, z + 1));
         }
-        return new Surface(flow.x, flow.z, center, slopeX, slopeZ, tick);
+        return new Surface(flow.x, flow.z, y + nw, y + ne, y + sw, y + se, tick);
     }
 
     /**
-     * The height of the water's surface in the block {@code dx}, {@code dz} from {@code pos}, or NaN if there is no
-     * water there to follow. Where that block is air with water below it, as past the edge of a step, it is the
-     * surface below: so the slope dips over the edge as the water does.
+     * The height a block counts for in the corners of drawn fluid, as FluidRenderer.getHeight (private) has it: full
+     * under the same fluid, its own height if it is the fluid, nothing if it is open, and -1 (left out) if it is solid
      */
-    private static double surfaceHeight(Level level, BlockPos pos, int dx, int dz) {
-        var probe = pos.mutable().move(dx, 0, dz);
-        var fluid = level.getFluidState(probe);
-        if (fluid.isEmpty() && level.getBlockState(probe).isAir()) {
-            probe.move(Direction.DOWN);
-            fluid = level.getFluidState(probe);
-        }
-        return fluid.isEmpty() ? Double.NaN : probe.getY() + fluid.getHeight(level, probe);
+    private static float drawnHeight(Level level, Fluid type, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        var fluid = state.getFluidState();
+        if (type.isSame(fluid.getType()))
+            return type.isSame(level.getFluidState(pos.above()).getType()) ? 1F : fluid.getOwnHeight();
+        return state.isSolid() ? -1F : 0F;
+    }
+
+    private static float corner(float own, float side1, float side2, Level level, Fluid type, BlockPos across) {
+        // The block across only counts where either side has some fluid: not read otherwise, as the game doesn't
+        float diagonal = side1 > 0F || side2 > 0F ? drawnHeight(level, type, across) : Float.NaN;
+        return corner(own, side1, side2, diagonal);
     }
 
     /**
-     * The rise per block across a block, from the surface heights before it, at it and after it: across both sides
-     * where there is water on both, or toward the one side that has some; level if neither does (a bank both sides).
+     * The height of a corner of drawn fluid, as FluidRenderer.calculateAverageHeight (private) works it out: full if
+     * either side or the block across is; otherwise the average of the four, those 0.8 or more counting ten times and
+     * solid ones (below 0) left out. The block across ({@code diagonal}) only counts where either side has some fluid.
      */
-    static double slope(double before, double center, double after) {
-        boolean hasBefore = !Double.isNaN(before);
-        boolean hasAfter = !Double.isNaN(after);
-        if (hasBefore && hasAfter)
-            return (after - before) / 2D;
-        if (hasAfter)
-            return after - center;
-        if (hasBefore)
-            return center - before;
-        return 0D;
+    static float corner(float own, float side1, float side2, float diagonal) {
+        if (side1 >= 1F || side2 >= 1F)
+            return 1F;
+        boolean withDiagonal = side1 > 0F || side2 > 0F;
+        if (withDiagonal && diagonal >= 1F)
+            return 1F;
+        float sum = weighted(own) + weighted(side1) + weighted(side2);
+        float weight = weight(own) + weight(side1) + weight(side2);
+        if (withDiagonal) {
+            sum += weighted(diagonal);
+            weight += weight(diagonal);
+        }
+        return sum / weight;
+    }
+
+    // A height's part in a corner's average, and its weight: ten times over at 0.8 or more, none if solid (below 0)
+    private static float weight(float h) {
+        return h >= 0.8F ? 10F : h >= 0F ? 1F : 0F;
+    }
+
+    private static float weighted(float h) {
+        return h * weight(h);
     }
 
     /**
