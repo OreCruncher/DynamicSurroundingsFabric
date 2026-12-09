@@ -271,7 +271,11 @@ is known of 26.4.
   its Fabric jar, as the API is the same on both (`lib/seasons/compat/EclipticSeasons`).
   Without either, `SeasonManager` picks `SimulatedSeasons` (5.4.0), which answers as vanilla while
   `seasonOptions.enableSimulatedSeasons` is off (no restart). Its calendar (`lib/seasons/SeasonCalendar`, `SubSeason`)
-  is the overworld clock's day: 12 sub-seasons of `subSeasonDays`, early spring on day 0, worked out once a day;
+  is the overworld clock's day: 12 sub-seasons, three a season of its own `springDays`...`winterDays`, early spring on
+  day 0, worked out once a day, days turning at midnight (`SeasonCalendar.day`: clock + 6000); a season at 0 is skipped, the look eased toward the next season over the last
+  `SeasonCalendar.EASE_DAYS` before the gap (`Place.blended`: colors, thinning, falling leaves and temperature work
+  out both and blend), and with all four at 0 the year stands still in mid spring (the config screen refuses that,
+  through `lib/config/NotAllZero`, but a file or preset can't be stopped);
   `/time set <ticks>` starts the year again, a named time (`/time set day`) only moves forward. Temperature offsets are
   eased between sub-seasons' middles, only for biomes from 0.15 to 0.8 in dimensions with sky, days and no roof.
   Vanilla's rain or snow follows through `MixinClientLevel`'s return hook on `ClientLevel.getPrecipitationAt` (also what

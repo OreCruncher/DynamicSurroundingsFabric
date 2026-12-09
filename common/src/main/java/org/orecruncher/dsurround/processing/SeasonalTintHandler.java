@@ -62,7 +62,7 @@ public class SeasonalTintHandler extends AbstractClientHandler {
         var next = this.look(level);
         var current = SeasonalTints.look();
         boolean changed = next.leaves() != current.leaves() || next.grass() != current.grass() || next.thinning() != current.thinning() || next.falling() != current.falling()
-                || next.position() != current.position() || next.level() != current.level() || next.seasonal() != current.seasonal();
+                || !next.place().equals(current.place()) || next.level() != current.level() || next.seasonal() != current.seasonal();
         if (changed)
             SeasonalTints.publish(next);
         if ((changed || this.rebuildWanted) && (next.any() || current.any()))
@@ -85,7 +85,7 @@ public class SeasonalTintHandler extends AbstractClientHandler {
         boolean falling = this.options.seasonalFallingLeaves;
         if (!leaves && !grass && !thinning && !falling)
             return SeasonalTints.Look.OFF;
-        return new SeasonalTints.Look(leaves, grass, thinning, seasons.today().position(), level, SimulatedSeasons.hasSeasons(level), falling);
+        return new SeasonalTints.Look(leaves, grass, thinning, seasons.today().place(), level, SimulatedSeasons.hasSeasons(level), falling);
     }
 
     /**

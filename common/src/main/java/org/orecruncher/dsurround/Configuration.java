@@ -23,6 +23,7 @@ import org.orecruncher.dsurround.lib.config.DoubleSlider;
 import org.orecruncher.dsurround.lib.config.Experimental;
 import org.orecruncher.dsurround.lib.config.IntegerRange;
 import org.orecruncher.dsurround.lib.config.MovedFrom;
+import org.orecruncher.dsurround.lib.config.NotAllZero;
 import org.orecruncher.dsurround.lib.config.Property;
 import org.orecruncher.dsurround.lib.config.RestartRequired;
 import org.orecruncher.dsurround.lib.config.Slider;
@@ -729,9 +730,36 @@ public class Configuration extends ConfigurationData {
         public boolean enableSimulatedSeasons = false;
 
         @Property
-        @IntegerRange(min = 1, max = 30)
-        @Comment("How many days each part of a season lasts: early, mid and late spring, and so on. A year is 12 times this")
-        public int subSeasonDays = 8;
+        @IntegerRange(min = 0, max = 30)
+        @NotAllZero(value = "seasonDays", message = "dsurround.config.seasonOptions.error.allSeasonsZero")
+        @Comment("How many days each part of spring lasts (early, mid and late spring): 0 skips spring")
+        public int springDays = 8;
+
+        @Property
+        @IntegerRange(min = 0, max = 30)
+        @NotAllZero(value = "seasonDays", message = "dsurround.config.seasonOptions.error.allSeasonsZero")
+        @Comment("How many days each part of summer lasts: 0 skips summer")
+        public int summerDays = 8;
+
+        @Property
+        @IntegerRange(min = 0, max = 30)
+        @NotAllZero(value = "seasonDays", message = "dsurround.config.seasonOptions.error.allSeasonsZero")
+        @Comment("How many days each part of autumn lasts: 0 skips autumn")
+        public int autumnDays = 8;
+
+        @Property
+        @IntegerRange(min = 0, max = 30)
+        @NotAllZero(value = "seasonDays", message = "dsurround.config.seasonOptions.error.allSeasonsZero")
+        @Comment("How many days each part of winter lasts: 0 skips winter. With every season at 0, the year stands still in mid spring")
+        public int winterDays = 8;
+
+        /**
+         * Each season's days a sub-season, spring to winter, each 0 to 30
+         */
+        public int[] seasonDays() {
+            return new int[]{Math.clamp(this.springDays, 0, 30), Math.clamp(this.summerDays, 0, 30),
+                    Math.clamp(this.autumnDays, 0, 30), Math.clamp(this.winterDays, 0, 30)};
+        }
 
         @Property
         @Comment("The season warms and cools the world: snow instead of rain in winter where it is cool enough, frost and breath when it is cold")

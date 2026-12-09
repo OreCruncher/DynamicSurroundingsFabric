@@ -27,6 +27,8 @@ public class SeasonCommandHandler {
             var subSeason = Component.translatable(today.subSeason().translationKey());
             if (today.held() != null)
                 return Component.translatable(KEY + "status.held", subSeason, temperature);
+            if (today.isStill())
+                return Component.translatable(KEY + "status.still", subSeason, temperature);
             return Component.translatable(KEY + "status", subSeason, today.dayOfSubSeason(), today.subSeasonDays(), temperature);
         });
     }

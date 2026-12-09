@@ -310,6 +310,13 @@ public abstract class ConfigElement<T> {
             return this.hasAnnotation(Slider.class);
         }
 
+        /**
+         * The group of settings this one may not be 0 together with, if any (see {@link NotAllZero})
+         */
+        public Optional<NotAllZero> notAllZero() {
+            return this.getAnnotation(NotAllZero.class);
+        }
+
         @Override
         public Component getRangeTooltip() {
             if (this.maxValue == Integer.MAX_VALUE)

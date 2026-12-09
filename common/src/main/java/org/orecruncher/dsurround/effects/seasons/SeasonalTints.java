@@ -45,14 +45,19 @@ public final class SeasonalTints {
      * @param leaves      leaves change color
      * @param grass       grass and leaf litter change color
      * @param thinning    leaves thin out (see {@link ThinnedLeaves}): the setting, with leaves drawn with their gaps
-     * @param position    where in the year, in sub-seasons from the start of early spring
+     * @param place       where in the year (in sub-seasons from the start of early spring), and any easing across a
+     *                    skipped season
      * @param level       the level it is for
      * @param seasonal    whether the level's dimension has seasons
      * @param falling     more leaves fall as the trees thin, fewer from bare ones (see {@link LeafFall})
      */
-    public record Look(boolean leaves, boolean grass, boolean thinning, double position, @Nullable ClientLevel level, boolean seasonal,
+    public record Look(boolean leaves, boolean grass, boolean thinning, SeasonCalendar.Place place, @Nullable ClientLevel level, boolean seasonal,
                        boolean falling) {
-        public static final Look OFF = new Look(false, false, false, 0D, null, false, false);
+        public static final Look OFF = new Look(false, false, false, SeasonCalendar.Place.at(0D), null, false, false);
+
+        public double position() {
+            return this.place.position();
+        }
 
         public boolean any() {
             return (this.leaves || this.grass || this.thinning) && this.seasonal && this.level != null;
@@ -72,6 +77,9 @@ public final class SeasonalTints {
     static final float BRIGHTNESS_SPREAD = 0.12F;
     // How much of their corner shading bare leaves give up
     static final float LEAF_SHADE_LIFT = 0.8F;
+
+    // What a tint is for
+    private enum Kind { GRASS, LEAVES, LITTER }
 
     private static final ThreadLocal<Call> CALL = ThreadLocal.withInitial(Call::new);
     private static final Direction[] DIRECTIONS = Direction.values();
@@ -156,7 +164,6 @@ public final class SeasonalTints {
     }
 
     private static int seasonal(Look current, @Nullable ColorResolver resolver, BlockState state, BlockPos pos, int color) {
-        enum Kind { GRASS, LEAVES, LITTER }
         Kind kind;
         if (resolver == BiomeColors.GRASS_COLOR_RESOLVER)
             kind = current.grass() ? Kind.GRASS : null;
@@ -175,10 +182,26 @@ public final class SeasonalTints {
         if (weight <= 0F)
             return color & 0xFFFFFF;
 
+        var place = current.place();
+        int here = tint(kind, color, state, pos, place.position(), weight);
+        if (place.blend() <= 0F)
+            return here;
+        // Easing across a skipped season: toward the colors of the next season's start
+        return blendColors(here, tint(kind, color, state, pos, place.next(), weight), place.blend());
+    }
+
+    private static int blendColors(int from, int to, float share) {
+        int r = Math.round(((from >> 16) & 0xFF) + (((to >> 16) & 0xFF) - ((from >> 16) & 0xFF)) * share);
+        int g = Math.round(((from >> 8) & 0xFF) + (((to >> 8) & 0xFF) - ((from >> 8) & 0xFF)) * share);
+        int b = Math.round((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * share);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    private static int tint(Kind kind, int color, BlockState state, BlockPos pos, double position, float weight) {
         int x = pos.getX();
         int z = pos.getZ();
         return switch (kind) {
-            case GRASS -> SeasonalColors.grass(color, current.position(), weight);
+            case GRASS -> SeasonalColors.grass(color, position, weight);
             case LEAVES -> {
                 var profile = profile(state);
                 if (profile.evergreen())
@@ -189,13 +212,13 @@ public final class SeasonalTints {
                 int autumn = LeafPatches.unit(block, 0) < palette.mix() ? palette.pick(block >>> 17) : palette.pick(patch >>> 33);
                 float shift = (LeafPatches.unit(patch, 32) * 2F - 1F) * PATCH_SHIFT + (LeafPatches.unit(block, 16) * 2F - 1F) * BLOCK_SHIFT;
                 float brightness = 1F + (LeafPatches.unit(block, 32) - 0.5F) * BRIGHTNESS_SPREAD;
-                yield SeasonalColors.leaves(color, current.position(), autumn, shift, brightness, weight);
+                yield SeasonalColors.leaves(color, position, autumn, shift, brightness, weight);
             }
             case LITTER -> {
                 long patch = LeafPatches.patch(x, z);
                 var palette = palettes.paletteFor(BuiltInRegistries.BLOCK.getKey(state.getBlock()), tag -> false);
                 float shift = (LeafPatches.unit(patch, 32) * 2F - 1F) * PATCH_SHIFT;
-                yield SeasonalColors.litter(color, current.position(), palette.pick(patch >>> 33), shift, weight);
+                yield SeasonalColors.litter(color, position, palette.pick(patch >>> 33), shift, weight);
             }
         };
     }
@@ -225,7 +248,7 @@ public final class SeasonalTints {
             return 0;
         long patch = LeafPatches.patch(x, z);
         float shift = (LeafPatches.unit(patch, 32) * 2F - 1F) * PATCH_SHIFT;
-        float bareness = LeafThinning.bareness(current.position(), shift);
+        float bareness = current.place().blended(p -> LeafThinning.bareness(p, shift));
         if (bareness <= 0F || biomeWeight(current, scratch.set(x, y, z)) <= 0F)
             return 0;
         long block = LeafPatches.block(x, y, z);
@@ -256,7 +279,7 @@ public final class SeasonalTints {
         int x = pos.getX();
         int z = pos.getZ();
         float shift = (LeafPatches.unit(LeafPatches.patch(x, z), 32) * 2F - 1F) * PATCH_SHIFT;
-        float bareness = LeafThinning.bareness(current.position(), shift);
+        float bareness = current.place().blended(p -> LeafThinning.bareness(p, shift));
         if (bareness <= 0F || biomeWeight(current, pos) <= 0F)
             return shade;
         return shade + (1F - shade) * bareness * LEAF_SHADE_LIFT;
@@ -274,7 +297,7 @@ public final class SeasonalTints {
         if (!profile.leaves() || profile.evergreen() || biomeWeight(current, pos) <= 0F)
             return 1F;
         float shift = (LeafPatches.unit(LeafPatches.patch(pos.getX(), pos.getZ()), 32) * 2F - 1F) * PATCH_SHIFT;
-        return LeafFall.season(current.position(), shift);
+        return current.place().blended(p -> LeafFall.season(p, shift));
     }
 
     private static float biomeWeight(Look current, BlockPos pos) {

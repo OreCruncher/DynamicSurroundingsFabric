@@ -12,8 +12,6 @@ class SeasonCalendarTests {
     @Test
     void dayZeroIsTheFirstDayOfEarlySpring() {
         assertEquals(0L, SeasonCalendar.day(0L));
-        assertEquals(0L, SeasonCalendar.day(SeasonCalendar.TICKS_PER_DAY - 1));
-        assertEquals(1L, SeasonCalendar.day(SeasonCalendar.TICKS_PER_DAY));
         assertEquals(SubSeason.EARLY_SPRING, SubSeason.at(SeasonCalendar.position(0L, 8)));
     }
 
@@ -87,5 +85,87 @@ class SeasonCalendarTests {
         assertEquals(1, SubSeason.MID_AUTUMN.part());
         assertEquals("dsurround.text.seasons.mid_autumn", SubSeason.MID_AUTUMN.translationKey());
         assertEquals(SubSeason.LATE_WINTER, SubSeason.at(-0.5D));
+    }
+
+    @Test
+    void eachSeasonHasItsOwnLength() {
+        int[] days = {2, 10, 4, 6};
+        // Spring's three parts take 6 days, then summer's 30
+        assertEquals(SubSeason.LATE_SPRING, SubSeason.at(SeasonCalendar.place(5L, days).position()));
+        assertEquals(SubSeason.EARLY_SUMMER, SubSeason.at(SeasonCalendar.place(6L, days).position()));
+        assertEquals(SubSeason.LATE_SUMMER, SubSeason.at(SeasonCalendar.place(35L, days).position()));
+        assertEquals(SubSeason.EARLY_AUTUMN, SubSeason.at(SeasonCalendar.place(36L, days).position()));
+        // The year is 3 x 22 days
+        assertEquals(SeasonCalendar.place(7L, days), SeasonCalendar.place(7L + 66L, days));
+    }
+
+    @Test
+    void aSeasonOfNoDaysIsSkipped() {
+        int[] days = {8, 8, 8, 0};
+        for (long day = 0; day < 72; day++)
+            assertNotEquals(3, SubSeason.at(SeasonCalendar.place(day, days).position()).season(), "day " + day);
+        // Late autumn's last day is followed by early spring's first
+        assertEquals(SubSeason.EARLY_SPRING, SubSeason.at(SeasonCalendar.place(72L, days).position()));
+    }
+
+    @Test
+    void theLookEasesTowardTheSeasonAfterASkippedOne() {
+        int[] days = {8, 8, 8, 0};
+        // No easing until the last days of late autumn, then more each day
+        assertEquals(0F, SeasonCalendar.place(71L - SeasonCalendar.EASE_DAYS, days).blend());
+        float before = 0F;
+        for (long day = 72 - SeasonCalendar.EASE_DAYS; day < 72; day++) {
+            var place = SeasonCalendar.place(day, days);
+            assertTrue(place.blend() > before && place.blend() < 1F, "day " + day + ": " + place.blend());
+            assertEquals(0.5D / 8, place.next(), 1e-9);
+            before = place.blend();
+        }
+        // A temperature eased this way moves a little each day across the skip, with no jump on either side
+        float last = SeasonCalendar.place(60L, days).blended(SeasonCalendar::temperatureOffset);
+        for (long day = 61; day < 80; day++) {
+            float now = SeasonCalendar.place(day, days).blended(SeasonCalendar::temperatureOffset);
+            assertTrue(Math.abs(now - last) < 0.1F, "day " + day + ": " + last + " to " + now);
+            last = now;
+        }
+    }
+
+    @Test
+    void aOneDaySeasonBeforeASkipEasesOverItsLastDay() {
+        int[] days = {1, 0, 0, 3};
+        var place = SeasonCalendar.place(2L, days);
+        assertEquals(SubSeason.LATE_SPRING, SubSeason.at(place.position()));
+        assertEquals(0.5F, place.blend(), 1e-6F);
+        assertEquals(9.0D + 0.5D / 3, place.next(), 1e-9);
+    }
+
+    @Test
+    void aLoneSeasonEasesFromItsEndBackToItsStart() {
+        int[] days = {0, 5, 0, 0};
+        var place = SeasonCalendar.place(14L, days);
+        assertEquals(SubSeason.LATE_SUMMER, SubSeason.at(place.position()));
+        assertTrue(place.blend() > 0F);
+        assertEquals(3.0D + 0.5D / 5, place.next(), 1e-9);
+        assertEquals(SubSeason.EARLY_SUMMER, SubSeason.at(SeasonCalendar.place(15L, days).position()));
+    }
+
+    @Test
+    void withEverySeasonAtZeroTheYearStandsStillInMidSpring() {
+        int[] days = {0, 0, 0, 0};
+        for (long day = -5; day < 100; day += 7) {
+            var place = SeasonCalendar.place(day, days);
+            assertEquals(SubSeason.MID_SPRING, SubSeason.at(place.position()));
+            assertEquals(0F, place.blend());
+        }
+    }
+
+    @Test
+    void daysTurnAtMidnight() {
+        // Tick 0 is 6 am, 18000 midnight
+        assertEquals(0L, SeasonCalendar.day(0L));
+        assertEquals(0L, SeasonCalendar.day(17999L));
+        assertEquals(1L, SeasonCalendar.day(18000L));
+        assertEquals(1L, SeasonCalendar.day(41999L));
+        assertEquals(2L, SeasonCalendar.day(42000L));
+        assertEquals(-1L, SeasonCalendar.day(-6001L));
     }
 }

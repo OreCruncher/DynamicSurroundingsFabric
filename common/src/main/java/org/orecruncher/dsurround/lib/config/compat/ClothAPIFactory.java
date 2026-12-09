@@ -34,9 +34,11 @@ import org.orecruncher.dsurround.lib.random.Randomizer;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -44,6 +46,9 @@ import java.util.function.Supplier;
  * Builds a Cloth Config screen for a configuration from its specification.
  */
 public class ClothAPIFactory implements IScreenFactory<Screen> {
+
+    // The values of each group of settings that may not all be 0 (NotAllZero), as the screen being built has them
+    private final Map<String, Map<String, Integer>> zeroGroups = new HashMap<>();
 
     private static final Identifier[] BACKGROUNDS = {
             Identifier.parse("minecraft:textures/block/cobblestone.png"),
@@ -104,6 +109,7 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
                     }
                 });
 
+        this.zeroGroups.clear();
         ConfigCategory root = builder.getOrCreateCategory(title);
         ConfigEntryBuilder entryBuilder = builder.entryBuilder();
         root.addEntry(docsLink(entryBuilder, "dsurround.config.docs.page", DOCS_URL));
@@ -173,13 +179,25 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
                             .setDefaultValue(v::defaultValue)
                             .setSaveConsumer(value -> v.setValue(instance, value));
                 } else {
-                    fieldBuilder = builder
+                    var field = builder
                             .startIntField(name, v.getValue(instance))
                             .setTooltipSupplier(delayed(tooltip))
                             .setDefaultValue(v.defaultValue())
                             .setMin(v.getMinValue())
                             .setMax(v.getMaxValue())
                             .setSaveConsumer(value -> v.setValue(instance, value));
+                    v.notAllZero().ifPresent(rule -> {
+                        // Each entry of the group notes its value as it is checked (Cloth checks every entry before
+                        // allowing a save), and is in error while it and all the others are 0
+                        var values = this.zeroGroups.computeIfAbsent(instance.getClass().getName() + "/" + rule.value(), _ -> new HashMap<>());
+                        values.put(v.getLanguageKey(), v.getValue(instance));
+                        field.setErrorSupplier(value -> {
+                            values.put(v.getLanguageKey(), value);
+                            boolean allZero = values.values().stream().allMatch(i -> i == 0);
+                            return allZero ? Optional.of(Component.translatable(rule.message())) : Optional.empty();
+                        });
+                    });
+                    fieldBuilder = field;
                 }
             }
             case ConfigElement.DoubleValue v -> {
