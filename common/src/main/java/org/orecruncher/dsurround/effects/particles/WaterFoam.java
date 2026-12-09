@@ -144,7 +144,8 @@ public class WaterFoam extends SingleQuadParticle {
             var side = Direction.Plane.HORIZONTAL.getRandomDirection(random);
             neighbor.setWithOffset(pos, side);
             var fluid = level.getFluidState(neighbor);
-            if (fluid.isEmpty())
+            // Not under more water, which has no surface to lie on
+            if (fluid.isEmpty() || !level.getFluidState(neighbor.above()).isEmpty())
                 continue;
 
             double across = random.nextDouble() * 0.8D - 0.4D;
@@ -241,6 +242,15 @@ public class WaterFoam extends SingleQuadParticle {
         for (int drop = 0; fluid.isEmpty() && drop < MAX_DROP && this.level.getBlockState(pos).isAir(); drop++) {
             pos.move(Direction.DOWN);
             fluid = this.level.getFluidState(pos);
+        }
+
+        // Under more water (carried into a pool's side where it is deeper, or the water rose over it), where there is
+        // no surface: it goes as it would off the water, without falling
+        if (!fluid.isEmpty() && !this.level.getFluidState(pos.above()).isEmpty()) {
+            this.lifetime = Math.min(this.lifetime, this.age + 5);
+            this.xd = 0D;
+            this.zd = 0D;
+            return;
         }
 
         if (fluid.isEmpty()) {
