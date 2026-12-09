@@ -48,9 +48,11 @@ public final class SeasonalTints {
      * @param position    where in the year, in sub-seasons from the start of early spring
      * @param level       the level it is for
      * @param seasonal    whether the level's dimension has seasons
+     * @param falling     more leaves fall as the trees thin, fewer from bare ones (see {@link LeafFall})
      */
-    public record Look(boolean leaves, boolean grass, boolean thinning, double position, @Nullable ClientLevel level, boolean seasonal) {
-        public static final Look OFF = new Look(false, false, false, 0D, null, false);
+    public record Look(boolean leaves, boolean grass, boolean thinning, double position, @Nullable ClientLevel level, boolean seasonal,
+                       boolean falling) {
+        public static final Look OFF = new Look(false, false, false, 0D, null, false, false);
 
         public boolean any() {
             return (this.leaves || this.grass || this.thinning) && this.seasonal && this.level != null;
@@ -258,6 +260,21 @@ public final class SeasonalTints {
         if (bareness <= 0F || biomeWeight(current, pos) <= 0F)
             return shade;
         return shade + (1F - shade) * bareness * LEAF_SHADE_LIFT;
+    }
+
+    /**
+     * How much more often than the game's leaves fall from a block now (see {@link LeafFall#season}): 1 for blocks that
+     * never turn, in a biome without seasons, or without simulated seasons. Client thread (display ticks).
+     */
+    public static float leafFall(Block block, BlockPos pos) {
+        var current = look;
+        if (!current.falling() || !current.seasonal() || failed)
+            return 1F;
+        var profile = profile(block.defaultBlockState());
+        if (!profile.leaves() || profile.evergreen() || biomeWeight(current, pos) <= 0F)
+            return 1F;
+        float shift = (LeafPatches.unit(LeafPatches.patch(pos.getX(), pos.getZ()), 32) * 2F - 1F) * PATCH_SHIFT;
+        return LeafFall.season(current.position(), shift);
     }
 
     private static float biomeWeight(Look current, BlockPos pos) {

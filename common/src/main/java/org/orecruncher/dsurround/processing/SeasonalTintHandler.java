@@ -61,7 +61,7 @@ public class SeasonalTintHandler extends AbstractClientHandler {
             return;
         var next = this.look(level);
         var current = SeasonalTints.look();
-        boolean changed = next.leaves() != current.leaves() || next.grass() != current.grass() || next.thinning() != current.thinning()
+        boolean changed = next.leaves() != current.leaves() || next.grass() != current.grass() || next.thinning() != current.thinning() || next.falling() != current.falling()
                 || next.position() != current.position() || next.level() != current.level() || next.seasonal() != current.seasonal();
         if (changed)
             SeasonalTints.publish(next);
@@ -82,9 +82,10 @@ public class SeasonalTintHandler extends AbstractClientHandler {
         boolean grass = this.options.seasonalGrassColors;
         // Fast leaves are drawn solid, where a thinned copy's gaps would show the color under them
         boolean thinning = this.options.seasonalLeafThinning && ThinnedLeaves.available() && GameUtils.getMC().options.cutoutLeaves().get();
-        if (!leaves && !grass && !thinning)
+        boolean falling = this.options.seasonalFallingLeaves;
+        if (!leaves && !grass && !thinning && !falling)
             return SeasonalTints.Look.OFF;
-        return new SeasonalTints.Look(leaves, grass, thinning, seasons.today().position(), level, SimulatedSeasons.hasSeasons(level));
+        return new SeasonalTints.Look(leaves, grass, thinning, seasons.today().position(), level, SimulatedSeasons.hasSeasons(level), falling);
     }
 
     /**

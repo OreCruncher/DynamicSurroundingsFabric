@@ -5,6 +5,7 @@
     "minecraft:campfire_signal_smoke",
     "minecraft:cherry_leaves",
     "minecraft:orange_poplar_leaves",
+    "minecraft:pale_oak_leaves",
     "minecraft:red_poplar_leaves",
     "minecraft:yellow_poplar_leaves",
     "minecraft:cloud",
@@ -17,6 +18,7 @@
     "minecraft:sneeze",
     "minecraft:snowflake",
     "minecraft:spore_blossom_air",
+    "minecraft:tinted_leaves",
     "minecraft:warped_spore",
     "minecraft:white_ash",
     "minecraft:white_smoke"

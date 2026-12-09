@@ -293,7 +293,14 @@ is known of 26.4.
   while its chunk is built; past 40% bare some blocks lose their leaf quads altogether, inside the crown first
   (neighbors read from the section's region), as thinned faces alone left crowns solid at range.
   Thinning leaves also shade their neighbors' corners less (`MixinBlockModelLighterCache`, where vanilla's lighter and
-  Indigo both read ambient occlusion), or a trunk inside a bare crown stayed nearly black. The
+  Indigo both read ambient occlusion), or a trunk inside a bare crown stayed nearly black.
+  Falling leaves (`effects/seasons/LeafFall`, `MixinFallingParticlesLeavesBlock` on the game's chance a display tick
+  drops one): up to about 4.6x while a patch thins, 0.2x once bare (`seasonOptions.seasonalFallingLeaves`), times
+  `1 + 9 * wind²` (the wind's strength at the block as a share of a full storm's, `SceneWind.strength`, with Wind
+  Blows Particles), capped at 30% a sample (a late autumn gale reaches it). `tinted_leaves` and `pale_oak_leaves` are in `wind_blown`, so they drift.
+  Windstorms (`runtime/weather/Windstorms`, `weatherOptions.storms.enableWindstorms`): 30% of autumn days and 35/15/3% of early/mid/late spring's, a
+  dry storm's wind for 3-8 game hours from the clock alone (shared), with any seasons provider;
+  `Wind.tick` takes the larger of it and the rain's wind, and gusts come closer together. The
   block comes from `SectionCompiler.compile`'s loop (`MixinSectionCompiler`, both of NeoForge's overloads) and the
   quads from `SimpleModelWrapper.getQuads` (`MixinSimpleModelWrapper`), not `ModelBlockRenderer`: Fabric API's renderer
   redirects `tesselateBlock` to its own, which reads quads there too. Mods building chunks themselves (Sodium) or with

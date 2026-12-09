@@ -622,6 +622,10 @@ public class Configuration extends ConfigurationData {
         public boolean enableStormSounds = true;
 
         @Property
+        @Comment("Dry windstorms blow through on some autumn and early spring days, as strong as a storm's wind with no rain. Needs a seasons mod or simulated seasons")
+        public boolean enableWindstorms = true;
+
+        @Property
         @Comment("Rain that sounds like what it falls on: ringing on metal, ticking on glass, pattering on leaves, plinking on water, duller on soft ground, boxy on wood")
         public boolean enableRainSurfaces = true;
     }
@@ -744,6 +748,10 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Trees thin out as their leaves fall in late autumn, bare through winter and in leaf again by spring. With Fancy leaves only")
         public boolean seasonalLeafThinning = true;
+
+        @Property
+        @Comment("More leaves fall from the trees as they thin in autumn, and few from bare ones in winter")
+        public boolean seasonalFallingLeaves = true;
     }
 
     public static class FogOptions {

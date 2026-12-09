@@ -53,6 +53,15 @@ public final class SceneWind {
         return current == null ? 0F : current.z() * gustAt(current, x, z);
     }
 
+    /**
+     * How strong the wind is at a place, a passing gust included, as a share of a full storm's steady wind: 0 in still
+     * air, about 0.1 in a breeze, 1 in a full storm and more in a gust
+     */
+    public static float strength(double x, double z) {
+        var current = wind;
+        return current == null ? 0F : current.speed() * gustAt(current, x, z) / Wind.MAX_SPEED;
+    }
+
     private static float gustAt(Wind current, double x, double z) {
         var along = (float) ((x - originX) * current.directionX() + (z - originZ) * current.directionZ());
         return current.gustFactor(along, 0F);

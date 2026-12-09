@@ -41,6 +41,7 @@ public class MixinHelpers {
 
     // Mixin bodies run every frame, tick or particle inside the game's own code: a failure is logged a few times and
     // the game's own behavior used in its place, rather than thrown into the game
+    public static final Guard LEAF_FALL_GUARD = Guard.named("Falling leaves");
     public static final Guard FOG_TINT_GUARD = Guard.named("Fog color tint");
     public static final Guard FOG_FINISH_GUARD = Guard.named("Fog past the render distance");
     public static final Guard SKY_TINT_GUARD = Guard.named("Sky color tint");
