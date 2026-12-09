@@ -47,6 +47,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-11-28: NeoForge chain (5.3.0)](#results-2026-11-28-neoforge-chain-530)
 - [Results, 2026-12-09: ground fog cells kept (`ground-fog-field.json`)](#results-2026-12-09-ground-fog-cells-kept-ground-fog-fieldjson)
 - [Results, 2026-12-09: random block effects from the game's display tick](#results-2026-12-09-random-block-effects-from-the-games-display-tick)
+- [Measured, 2026-12-09: the biome survey and building a biome](#measured-2026-12-09-the-biome-survey-and-building-a-biome)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -1667,6 +1668,22 @@ Area Block Effects, ms a tick, and the random block queries, ns a sample:
   under), so the sampler and its model now take vanilla's spread (`TAIL_RATE` 1.0e-3, `SHELL_START` 29), and the
   measured rates match it in every band. Sounds near the player play as often as vanilla's own display tick effects,
   a little more often than before.
+
+## Measured, 2026-12-09: the biome survey and building a biome
+
+NeoForge, the machine above, `OreCruncher/26.3-5.4.0` after 09b36dd6, the dev client's mods (Biomes O' Plenty among
+them); timed with `System.nanoTime` around each call (a temporary change, not kept), flying and walking through a forest
+for a minute each. Asked by 1.12.2's notes before changing either.
+
+- **`BiomeScanner`'s survey** (648 zoomed lookups, each through `resolveBiome`): 160-245 us mean a survey over each 100,
+  most 2.2 ms (one in a few hundred), at most every 4 ticks while the player moves: about 0.04-0.06 ms a tick on the
+  move. Reading each noise cell once (about 100 instead of 648) would save some of that; not worth its change now.
+- **Building a biome's info** (`BiomeLibrary.buildInfo`, on the render thread at the biome's first lookup, so mostly
+  while flying into new country): vanilla biomes 0.3-0.8 ms; Biomes O' Plenty's 2.5-6 ms, as a mod biome's worldgen
+  JSON and features are read from its jar for its trees (`BiomeDefinitions`, kept for the game's life, so only the
+  first build in a session pays it). The first build after joining took 67 ms (classes loading), the first mod biome
+  32 ms (its jar's files opened), one ocean 12 ms. 23 biomes were built in two minutes, the last two minutes in. A
+  build's selectors are compiled once (kept on the script and by its text), so a biome built late costs the same.
 
 ## Rerunning
 

@@ -1,7 +1,7 @@
 [
   {
-    "biomeSelector": "OVERWORLD && !(WINDSWEPT || MOUNTAIN || WASTELAND || def.isArid() || def.isFrozen() || UNDERGROUND)",
-    "_comment": "Storm wind, where the biome has no wind of its own: as loud as the wind blows",
+    "biomeSelector": "!def.isOtherDimension() && !(WINDSWEPT || MOUNTAIN || WASTELAND || def.isArid() || def.isFrozen() || UNDERGROUND)",
+    "_comment": "Storm wind, where the biome has no wind of its own: as loud as the wind blows. Not only OVERWORLD: a biome built late (one another mod hands the level) has only its climate's traits",
     "acoustics": [
       {
         "factory": "biome.wind",

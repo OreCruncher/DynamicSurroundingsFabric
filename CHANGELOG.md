@@ -12,6 +12,7 @@
 * **Sound**
   * Wasteland wind blew in the Nether, the void and sulfur caves, and on top of the desert wind in badlands; it now plays only in the Overworld's other wastelands, and as quietly as Windswept's
   * Wolves howled in jungles (the sparse jungle keeps them), and ravens called on snowy beaches
+  * Storm wind didn't blow in a biome another mod hands the world, or in a modded dimension's biome that isn't tagged with its dimension
 * **Interface**
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines
   * Under a Turkish locale, the music manager's commands and the overlay's sound type titles went wrong (names were cased in the player's language)
