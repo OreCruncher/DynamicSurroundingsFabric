@@ -556,6 +556,11 @@ is known of 26.4.
   blocks' sounds; past 32, an effects-only tail out to `blockEffectRange`, kept only where the inner spreads fall short
   of it, so the rate a block falls smoothly with distance (`RandomBlockSamplerTests`). `/dsprofile` recordings carry
   the rate by distance for `jfr-summary.py` to compare.
+  The near and far samples are the game's own: `MixinClientLevel` (an argument change at `doAnimateTick`'s call to
+  `Block.animateTick`, `OptionalHook.DISPLAY_TICK_SAMPLES`) hands each block vanilla's display tick reads, the same
+  spreads around the same block, to `DisplayTickSamples`, and the system takes them the next tick instead of reading
+  them again (from 1.12.2's 025749ce). Where none came (the hook missing, another mod replacing the loop, the game
+  paused) it draws its own; the diagnostics overlay's `[Random]` line says whose.
 - Mixin plugin (`mixinutils/DSurroundMixinPlugin`) skips mixins whose target belongs to a mod that isn't installed
   (currently Cloth Config).
 - Features that turn themselves off for another mod are listed in `lib/platform/FeatureConflict` (checked with

@@ -18,6 +18,7 @@
 * **Performance**
   * Ground fog no longer looks again at ground that blocks changing far below it can't move: water settling in caves under newly made terrain cost up to 2.5 ms every 5 ticks
   * Ground fog works out its shape again only where the ground changed or came into view: its tick costs about a third of what it did, standing or on the move
+  * Random block effects use the blocks the game's own display tick already looked at, rather than reading the same blocks a second time
 * **Resource packs**
   * A misspelled name in a config script now says what was meant: "Unable to locate variable 'diurnal.isDayy' (did you mean 'diurnal.isDay'?)", and an unknown function call names the function
 

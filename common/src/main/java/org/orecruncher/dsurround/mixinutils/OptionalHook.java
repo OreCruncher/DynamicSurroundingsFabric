@@ -93,7 +93,9 @@ public enum OptionalHook {
     GLOBALS_AT_START("Global shader values before the first frame",
             site("core.MixinGameRenderer", "dsurround$globalsAtStart")),
     FRAME_TIMES("Frame times in profile recordings",
-            site("core.MixinMinecraftClient", "dsurround$timeFrame"));
+            site("core.MixinMinecraftClient", "dsurround$timeFrame")),
+    DISPLAY_TICK_SAMPLES("Random block effects from the game's own display tick samples",
+            site("core.MixinClientLevel", "dsurround$displayTick"));
 
     /**
      * Whether a hook applied

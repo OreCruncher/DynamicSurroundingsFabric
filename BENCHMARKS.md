@@ -46,6 +46,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-11-24: Serene Seasons through its API (`sound-rain.json`, `precipitation.json`)](#results-2026-11-24-serene-seasons-through-its-api-sound-rainjson-precipitationjson)
 - [Results, 2026-11-28: NeoForge chain (5.3.0)](#results-2026-11-28-neoforge-chain-530)
 - [Results, 2026-12-09: ground fog cells kept (`ground-fog-field.json`)](#results-2026-12-09-ground-fog-cells-kept-ground-fog-fieldjson)
+- [Results, 2026-12-09: random block effects from the game's display tick](#results-2026-12-09-random-block-effects-from-the-games-display-tick)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -1645,6 +1646,27 @@ Fog Handler, ms a tick, the repeats' range:
 - The scenario has a world of its own: the first flight makes the terrain. It read the same as the later two here.
 - The field's columns were already looked at only where they changed (78ba1d7e); what was left was the derived cells,
   all 6,561 worked out again every block the camera moved, and every slot gone through every tick.
+
+## Results, 2026-12-09: random block effects from the game's display tick
+
+NeoForge, OpenGL, 1920x1080, the machine above, on `OreCruncher/26.3-5.4.0` (5.4.0 work). `RandomBlockEffectSystem`
+took 1.12.2's display tick reuse (its 025749ce): `MixinClientLevel` hands each block vanilla's `doAnimateTick` reads
+to `DisplayTickSamples`, and the system takes them the next tick instead of drawing and reading the same spreads
+again. Before is the same code with the handed-over blocks thrown away (a temporary edit), run straight before, from
+a temporary scenario (a forest at noon, standing and flying at 0.4 blocks a tick, three repeats, 30 s recordings).
+Area Block Effects, ms a tick, and the random block queries, ns a sample:
+
+| Run | Handler, before | after | Random queries, before | after |
+|---|---|---|---|---|
+| still | 0.183 | 0.102 | 111-121 | 54-55 |
+| flying | 0.149 | 0.104 | 65-68 | 33-34 |
+
+- What is left of a sample is the block's effects and sounds, looked up by its state.
+- Vanilla's spread is `nextInt(16) - nextInt(16)`, a block short of 16 either side; `RandomBlockSampler` drew one a
+  block wider. The game's samples showed it (the rate within 2 blocks 16% over what the sampler meant, the rim
+  under), so the sampler and its model now take vanilla's spread (`TAIL_RATE` 1.0e-3, `SHELL_START` 29), and the
+  measured rates match it in every band. Sounds near the player play as often as vanilla's own display tick effects,
+  a little more often than before.
 
 ## Rerunning
 

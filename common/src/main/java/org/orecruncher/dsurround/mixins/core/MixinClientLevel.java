@@ -16,8 +16,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
+import org.orecruncher.dsurround.effects.systems.DisplayTickSamples;
 import org.orecruncher.dsurround.eventing.IChunkLoad;
 import org.orecruncher.dsurround.eventing.handlers.BlockUpdateHandler;
 import org.orecruncher.dsurround.lib.random.Randomizer;
@@ -33,6 +35,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientLevel.class)
@@ -180,5 +183,21 @@ public class MixinClientLevel {
     private void dsurround$lightningBolt(Entity entity, CallbackInfo ci) {
         if (entity instanceof LightningBolt bolt)
             MixinHelpers.LIGHTNING_GUARD.run(() -> MixinHelpers.lightning().onBolt(bolt));
+    }
+
+    /**
+     * Hands each block the game's random display tick reads to the random block effects (DisplayTickSamples), so they
+     * don't read the same spread again. The argument is passed on unchanged: an argument change rather than a
+     * redirect, so other mods' hooks on the same call still apply. Optional: without it the random block effects
+     * sample on their own.
+     */
+    @ModifyArg(method = "doAnimateTick(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos$MutableBlockPos;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;animateTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V"),
+            index = 0, require = 0)
+    private BlockState dsurround$displayTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        var mc = Minecraft.getInstance();
+        if (level == mc.level && mc.isSameThread())
+            DisplayTickSamples.offer(level, state, pos);
+        return state;
     }
 }

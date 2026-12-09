@@ -321,12 +321,13 @@ def handler_ticks(jfr, recording, args):
 
 
 # What RandomBlockSampler means each block to get, to set the measured rates against; keep in step with it
-NEAR_RANGE, FAR_RANGE, PAIRS, TAIL_RATE = 16, 32, 667, 1.2e-3
+NEAR_RANGE, FAR_RANGE, PAIRS, TAIL_RATE = 16, 32, 667, 1.0e-3
 
 
 def sampler_spread(offset, reach):
-    weight = reach + 1 - abs(offset)
-    return weight / (reach + 1) ** 2 if weight > 0 else 0.0
+    # Vanilla's nextInt(reach) - nextInt(reach), as RandomBlockSampler.spread
+    weight = reach - abs(offset)
+    return weight / reach ** 2 if weight > 0 else 0.0
 
 
 def sampler_rates(effect_range, shells):

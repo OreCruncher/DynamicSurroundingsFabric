@@ -11,8 +11,10 @@ import org.orecruncher.dsurround.lib.random.IRandomizer;
  * on average.
  * <p>
  * The inner samples are vanilla's animateTick(): {@link #PAIRS} a tick from a triangular spread within
- * {@link #NEAR_RANGE} of the player on each axis, and as many within {@link #FAR_RANGE}. Sounds come from these, so
- * they play as often as they always have.
+ * {@link #NEAR_RANGE} of the player on each axis, and as many within {@link #FAR_RANGE}. Vanilla's spread is
+ * {@code nextInt(range) - nextInt(range)}, so it reaches a block short of the range either side. Sounds come from
+ * these, so they play as often as they always have. They are the game's own where it hands them over
+ * ({@link DisplayTickSamples}); these draw the same spread where it doesn't.
  * <p>
  * Past {@link #FAR_RANGE} vanilla's spread runs out, so a block effect range set beyond it gets a tail: a rate of
  * {@link #TAIL_RATE} out to {@link #FAR_RANGE}, falling evenly to nothing at the range. A block's rate is the larger
@@ -31,12 +33,12 @@ public final class RandomBlockSampler {
     /**
      * About the inner samples' mean rate {@link #FAR_RANGE} blocks out.
      */
-    static final double TAIL_RATE = 1.2e-3;
+    static final double TAIL_RATE = 1.0e-3;
     /**
      * Every block nearer than this already has an inner rate above {@link #TAIL_RATE} (a test checks), so tail
      * samples needn't go there.
      */
-    static final int SHELL_START = 30;
+    static final int SHELL_START = 29;
 
     private RandomBlockSampler() {
     }
@@ -56,10 +58,12 @@ public final class RandomBlockSampler {
     }
 
     private static void triangle(IRandomizer random, BlockPos center, int range, BlockPos.MutableBlockPos out) {
+        // As vanilla's nextInt(range) - nextInt(range): a block short of the range either side
+        int reach = range - 1;
         out.set(
-                random.triangle(center.getX(), range),
-                random.triangle(center.getY(), range),
-                random.triangle(center.getZ(), range));
+                random.triangle(center.getX(), reach),
+                random.triangle(center.getY(), reach),
+                random.triangle(center.getZ(), reach));
     }
 
     /**
@@ -119,11 +123,11 @@ public final class RandomBlockSampler {
     }
 
     /**
-     * The chance of {@link IRandomizer#triangle} landing {@code offset} from the middle.
+     * The chance of vanilla's spread, {@code nextInt(range) - nextInt(range)}, landing {@code offset} from the middle.
      */
     private static double spread(int offset, int range) {
-        int weight = range + 1 - Math.abs(offset);
-        return weight <= 0 ? 0 : (double) weight / ((range + 1) * (range + 1));
+        int weight = range - Math.abs(offset);
+        return weight <= 0 ? 0 : (double) weight / (range * range);
     }
 
     static double shellVolume(int range) {

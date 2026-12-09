@@ -230,6 +230,7 @@
   "dsurround.hook.level_projection": "View bobbing in ground fog and the realistic aurora",
   "dsurround.hook.globals_at_start": "Global shader values before the first frame",
   "dsurround.hook.frame_times": "Frame times in profile recordings",
+  "dsurround.hook.display_tick_samples": "Random block effects from the game's own display tick samples",
   "dsurround.critword.0": "AIEEE",
   "dsurround.critword.1": "AIIEEE",
   "dsurround.critword.2": "ARRGH",
