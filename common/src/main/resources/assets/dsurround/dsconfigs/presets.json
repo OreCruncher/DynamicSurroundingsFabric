@@ -142,7 +142,7 @@
       "entityEffects.enableBobbingRings": true,
       "blockEffects.enableBeachWaves": true,
       "entityEffects.enableAnimalBreath": true,
-      "seasonOptions.enableSimulatedSeasons": true
+      "seasonOptions.simulated.enableSimulatedSeasons": true
     }
   },
   {
@@ -170,7 +170,7 @@
     // Performance settings are Medium's
     "id": "defaults",
     "values": {
-      "seasonOptions.enableSimulatedSeasons": false,
+      "seasonOptions.simulated.enableSimulatedSeasons": false,
       "entityEffects.enableDamagePopoffs": true,
       "entityEffects.showCritWords": true,
       "entityEffects.enableSwingEffect": true,

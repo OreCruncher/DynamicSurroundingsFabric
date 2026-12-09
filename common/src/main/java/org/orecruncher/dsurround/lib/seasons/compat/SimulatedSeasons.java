@@ -19,7 +19,7 @@ import java.util.Optional;
 
 /**
  * The mod's own seasons, for when no seasons mod is installed (SeasonManager picks this in place of the vanilla
- * provider then). While {@code seasonOptions.enableSimulatedSeasons} is off it answers as {@link VanillaSeasons}, so
+ * provider then). While {@code seasonOptions.simulated.enableSimulatedSeasons} is off it answers as {@link VanillaSeasons}, so
  * the setting takes effect without a restart.
  * <p>
  * The calendar comes from the overworld's clock, which every player in a world shares: it follows sleeping and
@@ -61,14 +61,14 @@ public class SimulatedSeasons extends VanillaSeasons {
      * Whether simulated seasons are on
      */
     public boolean isActive() {
-        return this.options.enableSimulatedSeasons;
+        return this.options.simulated.enableSimulatedSeasons;
     }
 
     /**
      * Whether temperatures follow the season
      */
     public boolean temperatureFollows() {
-        return this.isActive() && this.options.seasonalTemperature;
+        return this.isActive() && this.options.simulated.seasonalTemperature;
     }
 
     /**
@@ -92,7 +92,7 @@ public class SimulatedSeasons extends VanillaSeasons {
     public Today today() {
         var level = this.level();
         long day = SeasonCalendar.day(level == null ? 0L : level.getOverworldClockTime());
-        int[] days = this.options.seasonDays();
+        int[] days = this.options.simulated.seasonDays();
         var hold = this.held;
         var current = this.today;
         if (current.day() != day || !java.util.Arrays.equals(current.seasonDays(), days) || current.held() != hold) {
@@ -143,6 +143,11 @@ public class SimulatedSeasons extends VanillaSeasons {
         public int dayOfSubSeason() {
             return (int) Math.floor((this.position() - Math.floor(this.position())) * this.subSeasonDays()) + 1;
         }
+    }
+
+    @Override
+    public Optional<SeasonCalendar.Place> yearPlace() {
+        return this.isActive() ? Optional.of(this.today().place()) : Optional.empty();
     }
 
     @Override

@@ -168,4 +168,27 @@ class SeasonCalendarTests {
         assertEquals(2L, SeasonCalendar.day(42000L));
         assertEquals(-1L, SeasonCalendar.day(-6001L));
     }
+
+    @Test
+    void sereneSeasonsCycleGivesThePositionAtTheDaysMiddle() {
+        // Serene's defaults: 24000-tick days, 8-day sub-seasons
+        int day = 24000, sub = 8 * 24000;
+        assertEquals(0.5D / 8, SeasonCalendar.fromCycle(0L, day, sub), 1e-9);
+        assertEquals(0.5D / 8, SeasonCalendar.fromCycle(23999L, day, sub), 1e-9);
+        assertEquals(SubSeason.LATE_AUTUMN, SubSeason.at(SeasonCalendar.fromCycle(8L * sub + 3L * day, day, sub)));
+        // A full cycle comes round to the start
+        assertEquals(SeasonCalendar.fromCycle(5L * day, day, sub), SeasonCalendar.fromCycle(12L * sub + 5L * day, day, sub), 1e-9);
+    }
+
+    @Test
+    void eclipticSolarTermsAreTwoASubSeason() {
+        // The Beginning of Spring (0) and Rain Water (1) are early spring; Frost's Descent (17) the end of late autumn
+        assertEquals(SubSeason.EARLY_SPRING, SubSeason.at(SeasonCalendar.fromSolarTerm(0, 0, 7)));
+        assertEquals(SubSeason.EARLY_SPRING, SubSeason.at(SeasonCalendar.fromSolarTerm(1, 6, 7)));
+        assertEquals(SubSeason.MID_SPRING, SubSeason.at(SeasonCalendar.fromSolarTerm(2, 0, 7)));
+        assertEquals(SubSeason.LATE_AUTUMN, SubSeason.at(SeasonCalendar.fromSolarTerm(17, 6, 7)));
+        assertEquals(SubSeason.LATE_WINTER, SubSeason.at(SeasonCalendar.fromSolarTerm(23, 6, 7)));
+        // Days past the term's length are held at its last
+        assertEquals(SeasonCalendar.fromSolarTerm(3, 6, 7), SeasonCalendar.fromSolarTerm(3, 40, 7), 1e-9);
+    }
 }

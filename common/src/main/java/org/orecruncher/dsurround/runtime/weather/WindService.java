@@ -35,11 +35,14 @@ public final class WindService {
     private final ISeasonalInformation seasons;
     private final IBiomeLibrary biomeLibrary;
     private final Configuration.WeatherOptions options;
+    private final Configuration.SeasonOptions seasonOptions;
     private final IDimensionOracle dimensionInformation;
     private final Wind wind = new Wind();
 
     public WindService(IWeatherSimulation weatherSimulation, ISeasonalInformation seasons, IBiomeLibrary biomeLibrary,
-                       Configuration.WeatherOptions options, IDimensionOracle dimensionInformation) {
+                       Configuration.WeatherOptions options, Configuration.SeasonOptions seasonOptions,
+                       IDimensionOracle dimensionInformation) {
+        this.seasonOptions = seasonOptions;
         this.dimensionInformation = dimensionInformation;
         this.weatherSimulation = weatherSimulation;
         this.seasons = seasons;
@@ -127,7 +130,7 @@ public final class WindService {
                 && DustStorms.isDusty(this.seasons.getPrecipitationAt(at), level.getBiome(at).value(), this.biomeLibrary);
         this.wind.setReach(this.options.precipitation.precipitationRange);
         var clock = level.getDefaultClockTime();
-        var windstorm = this.options.storms.enableWindstorms && this.seasons.hasSeasons()
+        var windstorm = this.seasonOptions.enableWindstorms && this.seasons.hasSeasons()
                 ? Windstorms.strength(clock, Windstorms.chance(this.seasons.isSpring(), this.seasons.isAutumn(),
                         this.seasons.isEarly() ? 0 : this.seasons.isMiddle() ? 1 : 2)) : 0F;
         this.wind.tick(rainLevel, level.isThundering(), dusty, windstorm, clock / SharedConstants.TICKS_PER_GAME_DAY, RANDOM);

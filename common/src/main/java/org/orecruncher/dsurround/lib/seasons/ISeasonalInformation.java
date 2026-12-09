@@ -45,6 +45,15 @@ public interface ISeasonalInformation {
      * Indicates if the current season is considered Autumn/Fall.
      */
     boolean isAutumn();
+
+    /**
+     * Where in the year it is, in sub-seasons from the start of early spring (0 up to 12), at a day's resolution so
+     * that what follows it (leaf thinning, falling leaves) changes once a day: empty where there are no seasons, or
+     * the provider can't say
+     */
+    default Optional<SeasonCalendar.Place> yearPlace() {
+        return Optional.empty();
+    }
     /**
      * Indicates if the current season is considered Winter.
      */

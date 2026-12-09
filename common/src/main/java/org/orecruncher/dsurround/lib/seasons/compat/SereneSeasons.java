@@ -10,6 +10,7 @@ import net.minecraft.world.level.biome.Biome;
 import org.orecruncher.dsurround.eventing.IClientTickStart;
 import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.lib.function.CachingSupplier;
+import org.orecruncher.dsurround.lib.seasons.SeasonCalendar;
 import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
 import sereneseasons.api.season.ISeasonState;
 import sereneseasons.api.season.Season;
@@ -57,6 +58,20 @@ public class SereneSeasons extends AbstractSeasonProvider {
         }
 
         return Optional.of(this.computed);
+    }
+
+    /**
+     * From how far through its year the cycle is, its year starting at early spring as ours does, at the middle of
+     * the day
+     */
+    @Override
+    public Optional<SeasonCalendar.Place> yearPlace() {
+        var state = this.seasonStateCache.get();
+        int dayTicks = state.getDayDuration();
+        int subSeasonTicks = state.getSubSeasonDuration();
+        if (dayTicks <= 0 || subSeasonTicks <= 0)
+            return Optional.empty();
+        return Optional.of(SeasonCalendar.Place.at(SeasonCalendar.fromCycle(state.getSeasonCycleTicks(), dayTicks, subSeasonTicks)));
     }
 
     public boolean isSpring() {

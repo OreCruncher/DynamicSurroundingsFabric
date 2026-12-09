@@ -270,7 +270,7 @@ is known of 26.4.
   `bench-ecliptic` world stalled there): give an Ecliptic Seasons scenario a world of its own. `common` compiles against
   its Fabric jar, as the API is the same on both (`lib/seasons/compat/EclipticSeasons`).
   Without either, `SeasonManager` picks `SimulatedSeasons` (5.4.0), which answers as vanilla while
-  `seasonOptions.enableSimulatedSeasons` is off (no restart). Its calendar (`lib/seasons/SeasonCalendar`, `SubSeason`)
+  `seasonOptions.simulated.enableSimulatedSeasons` is off (no restart). Its calendar (`lib/seasons/SeasonCalendar`, `SubSeason`)
   is the overworld clock's day: 12 sub-seasons, three a season of its own `springDays`...`winterDays`, early spring on
   day 0, worked out once a day, days turning at midnight (`SeasonCalendar.day`: clock + 6000); a season at 0 is skipped, the look eased toward the next season over the last
   `SeasonCalendar.EASE_DAYS` before the gap (`Place.blended`: colors, thinning, falling leaves and temperature work
@@ -298,11 +298,16 @@ is known of 26.4.
   (neighbors read from the section's region), as thinned faces alone left crowns solid at range.
   Thinning leaves also shade their neighbors' corners less (`MixinBlockModelLighterCache`, where vanilla's lighter and
   Indigo both read ambient occlusion), or a trunk inside a bare crown stayed nearly black.
+  Settings: Season Options holds what follows any provider (thinning, falling leaves, windstorms); its `simulated`
+  group (`SimulatedSeasonOptions`) the calendar, lengths, temperature and colors, which the seasons mods do
+  themselves. Thinning and falling leaves need a place in the year: `ISeasonalInformation.yearPlace()` (simulated's
+  `Place`; Serene's cycle ticks, `SeasonCalendar.fromCycle`; Ecliptic's solar term and day in it, `fromSolarTerm`),
+  at a day's resolution so chunks rebuild once a day (`SeasonalTintHandler`).
   Falling leaves (`effects/seasons/LeafFall`, `MixinFallingParticlesLeavesBlock` on the game's chance a display tick
   drops one): up to about 4.6x while a patch thins, 0.2x once bare (`seasonOptions.seasonalFallingLeaves`), times
   `1 + 9 * wind²` (the wind's strength at the block as a share of a full storm's, `SceneWind.strength`, with Wind
   Blows Particles), capped at 30% a sample (a late autumn gale reaches it). `tinted_leaves` and `pale_oak_leaves` are in `wind_blown`, so they drift.
-  Windstorms (`runtime/weather/Windstorms`, `weatherOptions.storms.enableWindstorms`): 30% of autumn days and 35/15/3% of early/mid/late spring's, a
+  Windstorms (`runtime/weather/Windstorms`, `seasonOptions.enableWindstorms`): 30% of autumn days and 35/15/3% of early/mid/late spring's, a
   dry storm's wind for 3-8 game hours from the clock alone (shared), with any seasons provider;
   `Wind.tick` takes the larger of it and the rain's wind, and gusts come closer together. The
   block comes from `SectionCompiler.compile`'s loop (`MixinSectionCompiler`, both of NeoForge's overloads) and the

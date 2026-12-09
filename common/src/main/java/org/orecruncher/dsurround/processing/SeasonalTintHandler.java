@@ -23,8 +23,9 @@ import org.orecruncher.dsurround.lib.seasons.SeasonManager;
 import org.orecruncher.dsurround.lib.seasons.compat.SimulatedSeasons;
 
 /**
- * Keeps simulated seasons' colors (see {@link SeasonalTints}) up to date: once a day, or as the settings, the held
- * sub-season or the level change, it hands the new look over and has the chunks in view built again. They are marked
+ * Keeps what follows the season in chunks (see {@link SeasonalTints}) up to date: simulated seasons' colors, and leaf
+ * thinning and falling leaves with any provider that can say where in the year it is (simulated seasons, Serene
+ * Seasons, Ecliptic Seasons). Once a day, or as the settings, the held sub-season or the level change, it hands the new look over and has the chunks in view built again. They are marked
  * dirty as a block change marks them, so each keeps its old look on screen until it is built again.
  */
 public class SeasonalTintHandler extends AbstractClientHandler {
@@ -76,16 +77,20 @@ public class SeasonalTintHandler extends AbstractClientHandler {
     }
 
     private SeasonalTints.Look look(ClientLevel level) {
-        if (!(SeasonManager.HANDLER instanceof SimulatedSeasons seasons) || !seasons.isActive())
+        var provider = SeasonManager.HANDLER;
+        var place = provider.yearPlace();
+        if (place.isEmpty())
             return SeasonalTints.Look.OFF;
-        boolean leaves = this.options.seasonalLeafColors;
-        boolean grass = this.options.seasonalGrassColors;
+        // Colors are simulated seasons' alone: the seasons mods color leaves and grass themselves
+        boolean simulated = provider instanceof SimulatedSeasons;
+        boolean leaves = simulated && this.options.simulated.seasonalLeafColors;
+        boolean grass = simulated && this.options.simulated.seasonalGrassColors;
         // Fast leaves are drawn solid, where a thinned copy's gaps would show the color under them
         boolean thinning = this.options.seasonalLeafThinning && ThinnedLeaves.available() && GameUtils.getMC().options.cutoutLeaves().get();
         boolean falling = this.options.seasonalFallingLeaves;
         if (!leaves && !grass && !thinning && !falling)
             return SeasonalTints.Look.OFF;
-        return new SeasonalTints.Look(leaves, grass, thinning, seasons.today().place(), level, SimulatedSeasons.hasSeasons(level), falling);
+        return new SeasonalTints.Look(leaves, grass, thinning, place.get(), level, SimulatedSeasons.hasSeasons(level), falling);
     }
 
     /**

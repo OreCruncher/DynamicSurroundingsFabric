@@ -100,7 +100,7 @@ public class Configuration extends ConfigurationData {
     public final WeatherOptions weatherOptions = new WeatherOptions();
 
     @Property
-    @Comment("Configuration options for simulated seasons, when no seasons mod is installed")
+    @Comment("Configuration options for seasons: what follows the season with any seasons mod, and the mod's own simulated seasons")
     public final SeasonOptions seasonOptions = new SeasonOptions();
 
     @Property
@@ -622,10 +622,6 @@ public class Configuration extends ConfigurationData {
         public boolean enableStormSounds = true;
 
         @Property
-        @Comment("Dry windstorms blow through on some autumn and early spring days, as strong as a storm's wind with no rain. Needs a seasons mod or simulated seasons")
-        public boolean enableWindstorms = true;
-
-        @Property
         @Comment("Rain that sounds like what it falls on: ringing on metal, ticking on glass, pattering on leaves, plinking on water, duller on soft ground, boxy on wood")
         public boolean enableRainSurfaces = true;
     }
@@ -724,6 +720,24 @@ public class Configuration extends ConfigurationData {
 
     public static class SeasonOptions {
         @Property
+        @Comment("Trees thin out as their leaves fall in late autumn, bare through winter and in leaf again by spring, with simulated seasons, Serene Seasons or Ecliptic Seasons. With Fancy leaves only")
+        public boolean seasonalLeafThinning = true;
+
+        @Property
+        @Comment("More leaves fall from the trees as they thin in autumn, and few from bare ones in winter, with simulated seasons, Serene Seasons or Ecliptic Seasons")
+        public boolean seasonalFallingLeaves = true;
+
+        @Property
+        @Comment("Dry windstorms blow through on some autumn and early spring days, as strong as a storm's wind with no rain, with simulated seasons, Serene Seasons or Ecliptic Seasons")
+        public boolean enableWindstorms = true;
+
+        @Property
+        @Comment("The mod's own seasons, for when no seasons mod is installed: the year, how long each season lasts, and what changes with it only there")
+        public final SimulatedSeasonOptions simulated = new SimulatedSeasonOptions();
+    }
+
+    public static class SimulatedSeasonOptions {
+        @Property
         @Comment("Enable/disable simulated seasons: a year of four seasons, three parts each, that looks different as it goes. Purely visual, and off while a seasons mod is installed")
         public boolean enableSimulatedSeasons = false;
 
@@ -770,14 +784,6 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Grass yellows and browns through autumn, dulls to straw in winter and greens again in spring; leaf litter takes on the trees' autumn colors")
         public boolean seasonalGrassColors = true;
-
-        @Property
-        @Comment("Trees thin out as their leaves fall in late autumn, bare through winter and in leaf again by spring. With Fancy leaves only")
-        public boolean seasonalLeafThinning = true;
-
-        @Property
-        @Comment("More leaves fall from the trees as they thin in autumn, and few from bare ones in winter")
-        public boolean seasonalFallingLeaves = true;
     }
 
     public static class FogOptions {

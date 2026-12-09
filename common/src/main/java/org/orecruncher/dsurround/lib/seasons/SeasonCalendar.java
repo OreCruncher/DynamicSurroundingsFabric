@@ -124,6 +124,25 @@ public final class SeasonCalendar {
     /**
      * Where the day falls in the year, in sub-seasons from the start of early spring, 0 up to 12: the day's middle
      */
+    /**
+     * The position from a season cycle counted in ticks from the start of early spring (Serene Seasons'), at the middle
+     * of the day it is in
+     */
+    public static double fromCycle(long cycleTicks, int dayTicks, int subSeasonTicks) {
+        double daysPerSubSeason = (double) subSeasonTicks / dayTicks;
+        double position = (Math.floorDiv(cycleTicks, dayTicks) + 0.5D) / daysPerSubSeason;
+        return position - Math.floor(position / SUB_SEASONS) * SUB_SEASONS;
+    }
+
+    /**
+     * The position from a solar term (Ecliptic Seasons': 24 a year from the Beginning of Spring, two a sub-season) and
+     * the day within it, from 0, at the middle of the day
+     */
+    public static double fromSolarTerm(int term, int dayInTerm, int termDays) {
+        int day = Math.clamp(dayInTerm, 0, termDays - 1);
+        return (Math.floorMod(term, 2 * SUB_SEASONS) + (day + 0.5D) / termDays) / 2D;
+    }
+
     public static double position(long day, int subSeasonDays) {
         return place(day, new int[]{subSeasonDays, subSeasonDays, subSeasonDays, subSeasonDays}).position();
     }
