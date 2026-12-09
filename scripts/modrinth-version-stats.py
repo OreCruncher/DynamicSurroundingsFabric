@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
 
-"""Download share by Minecraft version (1.21+) for a set of Modrinth projects.
+"""Download share by Minecraft version (1.20+) for a set of Modrinth projects.
 
-Usage: python scripts/modrinth-version-stats.py [slug ...] > tables.md
-Prints one Markdown table per project. No API key needed.
+Usage: python scripts/modrinth-version-stats.py [--from VERSION] [slug ...] > tables.md
+Prints one Markdown table per project. No API key needed. --from counts versions from an older one
+(--from 1.12.2, say); 1.20 by default.
 """
 import re
 import sys
@@ -24,12 +25,15 @@ def key(v):
     return [int(x) for x in re.findall(r'\d+', v)]
 
 
+FROM = [1, 20]
+
+
 def wanted(v):
-    # Release versions only (no snapshots/pre-releases), 1.21.x and the year-based 26.x+
+    # Release versions only (no snapshots/pre-releases), from FROM on, the year-based 26.x+ included
     if not re.fullmatch(r'[\d.]+', v):
         return False
     k = key(v)
-    return k[0] >= 26 or k[:2] == [1, 21]
+    return k[0] >= 26 or (k[0] == 1 and k >= FROM)
 
 
 def fetch(slug):
@@ -51,7 +55,8 @@ def report(slug):
             for l in lds:
                 loaders[g][l] += share / len(lds)
     s = sum(total.values())
-    print(f'### {slug}\n\n1.21+ downloads: {s:,.0f}\n')
+    since = '.'.join(map(str, FROM))
+    print(f'### {slug}\n\n{since}+ downloads: {s:,.0f}\n')
     print('| Version | Downloads | Share | Loaders |')
     print('|---|---:|---:|---|')
     for g in sorted(total, key=key):
@@ -61,5 +66,9 @@ def report(slug):
 
 
 if __name__ == '__main__':
-    for slug in sys.argv[1:] or DEFAULT_SLUGS:
+    args = sys.argv[1:]
+    if args[:1] == ['--from']:
+        FROM = key(args[1])
+        args = args[2:]
+    for slug in args or DEFAULT_SLUGS:
         report(slug)
