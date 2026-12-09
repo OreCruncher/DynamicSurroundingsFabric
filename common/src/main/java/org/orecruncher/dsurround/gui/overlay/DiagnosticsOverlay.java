@@ -18,6 +18,8 @@ import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.ICollectDiagnostics;
 import org.orecruncher.dsurround.gui.overlay.plugins.*;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.logging.LogThrottle;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
@@ -29,8 +31,11 @@ import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.processing.AreaBlockEffects;
 
 import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /***
@@ -104,6 +109,9 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
     private final LoggingTimerEMA rendering = new LoggingTimerEMA("Render Diagnostic");
     private final String branding;
     private final List<IDiagnosticPlugin> plugins;
+    // The plugins whose tick threw this tick, said on the overlay; each one's first failure is logged
+    private final Set<String> failed = new LinkedHashSet<>();
+    private final LogThrottle<String> failures = LogThrottle.oncePerKey(Library.LOGGER, "diagnostics plugin failures", null);
     private final CollectDiagnosticsEvent reusableEvent = new CollectDiagnosticsEvent();
     private final ObjectArray<FormattedCharSequence> left = new ObjectArray<>(64);
     private final ObjectArray<FormattedCharSequence> right = new ObjectArray<>(64);
@@ -207,7 +215,7 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
         this.addToTextOutput(null, BIOME_DIAGNOSTIC_HEADER_COLOR);
 
         for (var soundType : SoundEventType.values()) {
-            this.addToTextOutput(soundType.getName().toUpperCase(), BIOME_DIAGNOSTIC_TITLE_COLOR);
+            this.addToTextOutput(soundType.getName().toUpperCase(Locale.ROOT), BIOME_DIAGNOSTIC_TITLE_COLOR);
             var sounds = info.getSounds(soundType);
             if (sounds.isEmpty()) {
                 this.addToTextOutput("Nothing", BIOME_DIAGNOSTIC_COLOR);
@@ -235,8 +243,20 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
     }
 
     private void tickDebugDiagnostic(Minecraft client) {
-        // Perform tick on the plugins
-        this.plugins.forEach(p -> p.tick(client));
+        // Perform tick on the plugins, each guarded: one that throws (often over a mod's block, entity or item) costs
+        // only its own lines. Their collecting is guarded by the event, which runs every subscriber whatever one does
+        this.failed.clear();
+        for (var p : this.plugins) {
+            try {
+                p.tick(client);
+            } catch (VirtualMachineError fatal) {
+                throw fatal;
+            } catch (Throwable t) {
+                var name = p.getClass().getSimpleName();
+                this.failed.add(name);
+                this.failures.error(name, t, "Diagnostics plugin %s failed ticking (logged once)", name);
+            }
+        }
 
         this.reusableEvent.clear();
         this.reusableEvent.add(CollectDiagnosticsEvent.Section.Header, this.branding);
@@ -252,6 +272,8 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
         this.reusableEvent.add(this.rendering);
 
         ICollectDiagnostics.EVENT.invoker().onCollect(this.reusableEvent);
+        for (var name : this.failed)
+            this.reusableEvent.add(CollectDiagnosticsEvent.Section.Misc, Component.literal(name + " failed: see the log").withStyle(style -> style.withColor(ColorPalette.RED)));
 
         this.left.clear();
         this.right.clear();

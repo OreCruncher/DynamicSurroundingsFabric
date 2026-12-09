@@ -7,6 +7,7 @@ import net.minecraft.client.sounds.MusicManager;
 import net.minecraft.network.chat.Component;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.music.DSurroundMusicManager;
+import org.orecruncher.dsurround.lib.Library;
 
 public class MusicManagerCommandHandler {
 
@@ -30,7 +31,10 @@ public class MusicManagerCommandHandler {
             } else {
                 return Component.translatable("dsurround.command.dsmm.notpresent");
             }
+        } catch (VirtualMachineError fatal) {
+            throw fatal;
         } catch (Throwable t) {
+            Library.LOGGER.error(t, "/dsmm playing failed");
             return Component.translatable("dsurround.command.dsmm.whatsplaying.failure", t.getMessage());
         }
     }
@@ -43,7 +47,10 @@ public class MusicManagerCommandHandler {
             } else {
                 return Component.translatable("dsurround.command.dsmm.notpresent");
             }
+        } catch (VirtualMachineError fatal) {
+            throw fatal;
         } catch (Throwable t) {
+            Library.LOGGER.error(t, "/dsmm command failed");
             return Component.translatable("dsurround.command.dsmm." + command.commandName() + ".failure", t.getMessage());
         }
     }

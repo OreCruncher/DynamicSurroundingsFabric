@@ -48,6 +48,28 @@ public class FlameTongue extends SoftPuffParticle {
      * as it dies.
      */
     public record Palette(float[] hot, float[] warm, float[] cool) {
+
+        /**
+         * The color at a point in a life, 0 to 1: from hot to warm by {@code warmAt}, then from warm to cool. Written
+         * into {@code into}, which is returned.
+         */
+        public float[] colorAt(float life, float warmAt, float[] into) {
+            float[] from, to;
+            float t;
+            if (life < warmAt) {
+                from = this.hot;
+                to = this.warm;
+                t = life / warmAt;
+            } else {
+                from = this.warm;
+                to = this.cool;
+                t = (life - warmAt) / (1F - warmAt);
+            }
+            t = Mth.clamp(t, 0F, 1F);
+            for (int i = 0; i < 3; i++)
+                into[i] = Mth.lerp(t, from[i], to[i]);
+            return into;
+        }
     }
 
     /**
@@ -179,20 +201,6 @@ public class FlameTongue extends SoftPuffParticle {
      * Its color at a point in its life, 0 to 1, burning through a palette's colors. The array is reused.
      */
     static float[] colorAt(float life, Palette palette) {
-        float[] from, to;
-        float t;
-        if (life < WARM_AT) {
-            from = palette.hot();
-            to = palette.warm();
-            t = life / WARM_AT;
-        } else {
-            from = palette.warm();
-            to = palette.cool();
-            t = (life - WARM_AT) / (1F - WARM_AT);
-        }
-        t = Mth.clamp(t, 0F, 1F);
-        for (int i = 0; i < 3; i++)
-            COLOR[i] = Mth.lerp(t, from[i], to[i]);
-        return COLOR;
+        return palette.colorAt(life, WARM_AT, COLOR);
     }
 }

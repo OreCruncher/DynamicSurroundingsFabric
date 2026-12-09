@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.lib.seasons.compat;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.biome.Biome;
 import org.orecruncher.dsurround.eventing.IClientTickStart;
@@ -119,6 +120,17 @@ public class SereneSeasons extends AbstractSeasonProvider {
             }
         }
         return biome.value().getTemperature(blockPos, this.levelOracle.seaLevel());
+    }
+
+    @Override
+    public float getWetSeason(Holder<Biome> biome) {
+        if (!SeasonHelper.usesTropicalSeasons(biome))
+            return 0F;
+        return switch (this.seasonStateCache.get().getTropicalSeason()) {
+            case MID_WET -> 1F;
+            case EARLY_WET, LATE_WET -> 0.5F;
+            default -> 0F;
+        };
     }
 
     @Override

@@ -51,6 +51,7 @@ public final class BiomeInfoBuilder implements IBiomeIdentity {
     TextColor fogColor;
     FogDensity fogDensity = FogDensity.NONE;
     FogDensity groundFog = FogDensity.NONE;
+    float heatHaze;
     Script additionalSoundChance = DEFAULT_SOUND_CHANCE;
     Script moodSoundChance = DEFAULT_SOUND_CHANCE;
     private boolean built;
@@ -122,6 +123,7 @@ public final class BiomeInfoBuilder implements IBiomeIdentity {
         entry.fogColor().ifPresent(color -> this.fogColor = color);
         entry.fogDensity().ifPresent(density -> this.fogDensity = density);
         entry.groundFog().ifPresent(density -> this.groundFog = density);
+        entry.heatHaze().ifPresent(strength -> this.heatHaze = strength);
         entry.additionalSoundChance().ifPresent(chance -> this.additionalSoundChance = chance);
         entry.moodSoundChance().ifPresent(chance -> this.moodSoundChance = chance);
 

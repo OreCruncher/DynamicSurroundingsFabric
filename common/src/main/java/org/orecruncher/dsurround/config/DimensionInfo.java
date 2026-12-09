@@ -66,6 +66,8 @@ public class DimensionInfo {
     protected boolean dynamicClouds = true;
     // Whether world actors (dust devils and the like) appear here, in the biomes given them
     protected boolean worldActors = true;
+    // How strong the heat haze is everywhere here, 0 to 1: none unless a rule gives it (the Nether's is 1)
+    protected float heatHaze;
 
     // The dimension's own cloud height, used unless a rule sets one
     private final int defaultCloudHeight;
@@ -135,6 +137,7 @@ public class DimensionInfo {
             config.groundFog().ifPresent(v -> this.groundFog = v);
             config.dynamicClouds().ifPresent(v -> this.dynamicClouds = v);
             config.worldActors().ifPresent(v -> this.worldActors = v);
+            config.heatHaze().ifPresent(v -> this.heatHaze = v);
         }
     }
 
@@ -206,6 +209,10 @@ public class DimensionInfo {
 
     public boolean worldActors() {
         return this.worldActors;
+    }
+
+    public float heatHaze() {
+        return this.heatHaze;
     }
 
 }

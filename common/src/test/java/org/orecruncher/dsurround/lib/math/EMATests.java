@@ -103,6 +103,21 @@ public class EMATests {
     }
 
     @Test
+    void readingThePeakLeavesTheWindowsAlone() {
+        // A recording reads from its own thread: a read moving the window on raced the render thread's samples, and
+        // started the window at the read, keeping an old peak too long
+        long[] now = {0L};
+        var timer = new TimerEMA("frame", 100, () -> now[0]);
+        timer.update(9_000_000D);
+        now[0] = TimerEMA.PEAK_WINDOW_NANOS * 3 / 2;
+        assertEquals(9D, timer.getPeakMSecs(), 1.0E-9);
+        // More than two seconds after the 9: forgotten, though a read came between
+        now[0] = TimerEMA.PEAK_WINDOW_NANOS * 22 / 10;
+        timer.update(1_000_000D);
+        assertEquals(1D, timer.getPeakMSecs(), 1.0E-9);
+    }
+
+    @Test
     void peakIsForgottenWhenSamplesStop() {
         long[] now = {0L};
         var timer = new TimerEMA("frame", 100, () -> now[0]);

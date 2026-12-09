@@ -33,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.commands.handlers.WeatherCommandHandler;
 import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.lib.config.ConfigPreset;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
@@ -365,6 +366,9 @@ public final class ScenarioRunner {
             problems += config.applyPreset(new ConfigPreset(run.label(), null, null, false, run.settings()));
             if (problems > 0)
                 throw new IllegalStateException(problems + " settings didn't apply (see the log)");
+            // The last scene's /dsweather holds go with it: on 1.12.2 a ground fog held at 100% carried into the runs
+            // after it (the fog's field then asked no biomes). This scene's commands, run on arriving, set its own again
+            WeatherCommandHandler.releaseHolds();
             result.addProperty("started", LocalDateTime.now().toString());
             // In the manifest from the start, so a run that fails says how far it got
             this.runResults.add(result);
@@ -727,6 +731,11 @@ public final class ScenarioRunner {
         this.finished = true;
         Profiler.setCaption(null);
         this.stopSounds();
+        try {
+            WeatherCommandHandler.releaseHolds();
+        } catch (Exception e) {
+            Library.LOGGER.warn("Bench: unable to let the /dsweather holds go: %s", e);
+        }
         if (this.baseline != null) {
             try {
                 ContainerManager.resolve(Configuration.class).applyPreset(this.baseline);

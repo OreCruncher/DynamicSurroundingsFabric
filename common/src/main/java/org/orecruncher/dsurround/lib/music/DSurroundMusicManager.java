@@ -18,6 +18,8 @@ import org.orecruncher.dsurround.lib.logging.ModLog;
 import org.orecruncher.dsurround.mixinutils.MixinHelpers;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 
+import java.util.Locale;
+
 public final class DSurroundMusicManager extends MusicManager {
 
     private static final IModLog LOGGER = ModLog.createChild(ContainerManager.resolve(IModLog.class), "MusicManager");
@@ -163,11 +165,11 @@ public final class DSurroundMusicManager extends MusicManager {
         UNPAUSE;
 
         public String commandName() {
-            return this.name().toLowerCase();
+            return this.name().toLowerCase(Locale.ROOT);
         }
 
         public static Commands of(String name) {
-            return Commands.valueOf(name.toUpperCase());
+            return Commands.valueOf(name.toUpperCase(Locale.ROOT));
         }
     }
 

@@ -75,6 +75,7 @@ public class Handlers {
         this.register(LightningHandler.class);
         this.register(GroundFogHandler.class);
         this.register(CloudHandler.class);
+        this.register(HeatHazeHandler.class);
         this.register(WindowFrostHandler.class);
 
         IClientTickEnd.EVENT.register(this::tick);

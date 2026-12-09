@@ -11,6 +11,7 @@ import org.orecruncher.dsurround.config.biome.biometraits.BiomeTraits;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 
 public enum SyntheticBiome {
     // Used to represent a value that is not the others.  Will not show up in
@@ -49,7 +50,7 @@ public enum SyntheticBiome {
 
     @Nullable
     public static SyntheticBiome getByName(String name) {
-        return lookup.get(name.toLowerCase());
+        return lookup.get(name.toLowerCase(Locale.ROOT));
     }
 
     public String getName() {

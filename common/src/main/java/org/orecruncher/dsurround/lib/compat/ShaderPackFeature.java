@@ -24,6 +24,7 @@ public enum ShaderPackFeature {
     RAINBOWS(config -> config.weatherOptions.sky.enableRainbows),
     HALOS(config -> config.weatherOptions.sky.enableHalos),
     GROUND_FOG(config -> config.fogOptions.enableGroundFog),
+    HEAT_HAZE(config -> config.fogOptions.enableHeatHaze),
     DYNAMIC_CLOUDS(config -> config.weatherOptions.sky.enableDynamicClouds),
     PARTICLE_WEATHER(config -> config.weatherOptions.precipitation.enableParticlePrecipitation),
     WINDOW_FROST(config -> config.weatherOptions.enableWindowFrost),

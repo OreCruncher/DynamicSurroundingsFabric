@@ -746,6 +746,15 @@ public class Configuration extends ConfigurationData {
         @MovedFrom("weatherOptions.groundFogQuality")
         @Comment("How finely the ground fog is drawn. Fast costs least; Fabulous costs several times Fancy")
         public GroundFogQuality groundFogQuality = GroundFogQuality.FANCY;
+
+        @Property
+        @Comment("The air wavering with heat over lava and magma, and where it is hot: the Nether, deserts in the sun")
+        public boolean enableHeatHaze = true;
+
+        @Property
+        @Slider(min = 10, max = 200)
+        @Comment("How strongly the heat haze bends what is seen through it, in percent")
+        public int heatHazeStrength = 40;
     }
 
     public static class AuroraOptions {

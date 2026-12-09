@@ -19,7 +19,7 @@ public final class ApparitionPath implements ActorPath {
     public static final int MAX_LIFETIME = 6000;
     static final float FADE_TICKS = 80F;
     // Its haunts: the first where it started, the others this far from it, in blocks
-    static final int HAUNTS = 4;
+    static final int HAUNTS = Haunts.COUNT;
     private static final float MIN_HAUNT_DISTANCE = 8F;
     private static final float MAX_HAUNT_DISTANCE = 18F;
     // How long it stays with a haunt, in ticks, its way there included
@@ -30,10 +30,8 @@ public final class ApparitionPath implements ActorPath {
     private static final float MIN_BOB_TICKS = 70F;
     private static final float MAX_BOB_TICKS = 110F;
 
-    private final double[] hauntX = new double[HAUNTS];
-    private final double[] hauntZ = new double[HAUNTS];
+    private final Haunts haunts;
     private final int lifetime;
-    private final int hauntTicks;
     private final float bobRate;
     private final float bobPhase;
     private final long seed;
@@ -46,17 +44,7 @@ public final class ApparitionPath implements ActorPath {
         this.seed = seed;
         var random = Randomizer.create(seed);
         this.lifetime = MIN_LIFETIME + random.nextInt(MAX_LIFETIME - MIN_LIFETIME + 1);
-        this.hauntTicks = MIN_HAUNT_TICKS + random.nextInt(MAX_HAUNT_TICKS - MIN_HAUNT_TICKS + 1);
-        this.hauntX[0] = x;
-        this.hauntZ[0] = z;
-        // Around where it started, a quarter turn or so apart, so the next is never beside the last
-        var turn = random.nextFloat() * Mth.TWO_PI;
-        for (int i = 1; i < HAUNTS; i++) {
-            turn += Mth.HALF_PI + (random.nextFloat() - 0.5F);
-            var distance = Mth.lerp(random.nextFloat(), MIN_HAUNT_DISTANCE, MAX_HAUNT_DISTANCE);
-            this.hauntX[i] = x + Mth.cos(turn) * distance;
-            this.hauntZ[i] = z + Mth.sin(turn) * distance;
-        }
+        this.haunts = new Haunts(random, x, z, MIN_HAUNT_DISTANCE, MAX_HAUNT_DISTANCE, MIN_HAUNT_TICKS, MAX_HAUNT_TICKS);
         this.bobRate = Mth.TWO_PI / Mth.lerp(random.nextFloat(), MIN_BOB_TICKS, MAX_BOB_TICKS);
         this.bobPhase = random.nextFloat() * Mth.TWO_PI;
     }
@@ -71,27 +59,34 @@ public final class ApparitionPath implements ActorPath {
      */
     @Override
     public double x(float age) {
-        return this.hauntX[this.hauntAt(age)];
+        return this.haunts.x(this.hauntAt(age));
     }
 
     @Override
     public double z(float age) {
-        return this.hauntZ[this.hauntAt(age)];
+        return this.haunts.z(this.hauntAt(age));
     }
 
     /**
      * The haunt it is with, at an age
      */
     public int hauntAt(float age) {
-        return Math.floorMod((int) (age / this.hauntTicks), HAUNTS);
+        return this.haunts.at(age);
     }
 
     public double hauntX(int haunt) {
-        return this.hauntX[haunt];
+        return this.haunts.x(haunt);
     }
 
     public double hauntZ(int haunt) {
-        return this.hauntZ[haunt];
+        return this.haunts.z(haunt);
+    }
+
+    /**
+     * The haunts, for one keeping away from a player
+     */
+    Haunts haunts() {
+        return this.haunts;
     }
 
     /**

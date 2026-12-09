@@ -3,6 +3,8 @@
 
 package org.orecruncher.dsurround.lib.platform;
 
+import java.util.Locale;
+
 public enum MinecraftServerType {
     VANILLA(false),
     PAPER(false),
@@ -22,7 +24,7 @@ public enum MinecraftServerType {
     }
 
     public static MinecraftServerType fromBrand(String serverBrand) {
-        var brand = serverBrand.toLowerCase();
+        var brand = serverBrand.toLowerCase(Locale.ROOT);
         return switch (brand) {
             case "vanilla" -> VANILLA;
             case "paper" -> PAPER;

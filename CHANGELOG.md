@@ -1,3 +1,18 @@
+> ### DynamicSurroundings-26.3-5.4.0
+
+**What's New**
+* Heat haze: the air wavers over lava and magma, all through the Nether, and over deserts, badlands and savannas while the sun is high in a clear sky. Heat haze and its strength are in the Fog options; `/dsweather haze 0-100` holds it anywhere for a look. Off in the Low performance preset and with a shader pack
+
+**Fixes**
+* **Visuals**
+  * Beach waves skipped or doubled up along the shore as a storm built or eased
+  * A wisp, dust devil or other world actor that failed was ticked again every tick, and the actors after it stood still; it is now dropped
+* **Interface**
+  * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines
+  * Under a Turkish locale, the music manager's commands and the overlay's sound type titles went wrong (names were cased in the player's language)
+* **Profiling**
+  * Recordings and the overlay could show wrong peaks for the render timers, read while the render thread was writing them
+
 > ### DynamicSurroundings-26.3-5.3.0
 
 Documentation can be found at [ReadTheDocs](https://dynamic-surroundings.readthedocs.io/en/latest/index.html) website.

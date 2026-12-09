@@ -22,7 +22,8 @@ public record DimensionConfigRule(
         Optional<Boolean> simulateWind,
         Optional<Boolean> groundFog,
         Optional<Boolean> dynamicClouds,
-        Optional<Boolean> worldActors) {
+        Optional<Boolean> worldActors,
+        Optional<Float> heatHaze) {
 
     public static final Codec<DimensionConfigRule> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
                     Identifier.CODEC.fieldOf("dimId").forGetter(DimensionConfigRule::dimensionId),
@@ -36,7 +37,8 @@ public record DimensionConfigRule(
                 Codec.BOOL.optionalFieldOf("simulateWind").forGetter(DimensionConfigRule::simulateWind),
                 Codec.BOOL.optionalFieldOf("groundFog").forGetter(DimensionConfigRule::groundFog),
                 Codec.BOOL.optionalFieldOf("dynamicClouds").forGetter(DimensionConfigRule::dynamicClouds),
-                Codec.BOOL.optionalFieldOf("worldActors").forGetter(DimensionConfigRule::worldActors))
+                Codec.BOOL.optionalFieldOf("worldActors").forGetter(DimensionConfigRule::worldActors),
+                Codec.floatRange(0F, 1F).optionalFieldOf("heatHaze").forGetter(DimensionConfigRule::heatHaze))
                 .apply(instance, DimensionConfigRule::new));
 
     @Override
@@ -54,6 +56,7 @@ public record DimensionConfigRule(
         this.groundFog.ifPresent(v -> builder.append(" groundFog: ").append(v));
         this.dynamicClouds.ifPresent(v -> builder.append(" dynamicClouds: ").append(v));
         this.worldActors.ifPresent(v -> builder.append(" worldActors: ").append(v));
+        this.heatHaze.ifPresent(v -> builder.append(" heatHaze: ").append(v));
         return builder.toString();
     }
 

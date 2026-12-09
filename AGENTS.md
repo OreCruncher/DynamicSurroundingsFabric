@@ -690,6 +690,16 @@ is known of 26.4.
     Drawn in `IWorldRender.WINDOW_FROST`, its depth tested in the shader against a copy of what the main pass left.
     "Outside" uses the `MOTION_BLOCKING` heightmap, then sky light on either side (`canSeeSky` is only sky light 15,
     which a glass roof doesn't reduce).
+  - Heat haze (`effects/heathaze`, run by `processing/HeatHazeHandler`, ported from the 1.12.2 line; the package's
+    `package-info.java` has the whole): the scene copied and redrawn over itself bent by rising noise, one screen pass
+    drawn last of our effects (`IWorldRender.HEAT_HAZE`), so weather, fog and particles waver too. Everywhere, the
+    stronger of `heatHaze` in `dimensions.json` (the Nether's 1) and in `biomes.json` (deserts and badlands 1, lush
+    ones 0.6, savannas 0.4), averaged over 41x41 columns and scaled by sun, storm, clouds and sky light
+    (`HeatHazeConditions`, with `ISeasonalInformation.getWetSeason`: Serene Seasons' tropical wet season); and over
+    lava, fluids at 1000 K or more (`lib/platform/FluidTemperature`, which each platform sets: NeoForge's `FluidType`,
+    Fabric API's `FluidVariantAttributes`) and magma near the camera in any dimension (`HeatField`, kept up from
+    `IBlockUpdates` and `IChunkLoad`, handed to the shader as a texture, `HeatGrid`). Off under water or lava, with a
+    shader pack, and in the Low preset. `/dsweather haze 0-100|clear`; `scripts/bench/heat-haze.json`.
 
 ## Environment gotchas
 - Git Bash mangles backslash escapes inside heredocs passed to Python (`'\\'`, `§`, `\s`): use the Edit/Write
@@ -706,7 +716,7 @@ is known of 26.4.
 
 ## Branches
 - `main`: the 26.x line, on 26.3 (NeoForge 26.3.0.119 to build and run, 26.3.0.101+ for players, Architectury 22.0.5, Cloth Config 26.3.159; NeoForge's
-  client launch class is `net.neoforged.fml.startup.Client`). 5.2.0 is the latest release (tag `26.3-5.2.0`); the 26.x line has the
+  client launch class is `net.neoforged.fml.startup.Client`). 5.3.0 is the latest release (tag `26.3-5.3.0`); the 26.x line has the
   realistic aurora, which 1.21.11 doesn't (see Versions). Never rebase it.
   - It came from `OreCruncher/26.2`, the 26.2 port, started from 0.4.5 and carrying 0.4.6 through 0.4.9, moved to 26.3
     and merged into `main` for 5.1.0. Up to then `main` was the 1.21.1 line, which is why its history holds 0.4.9's

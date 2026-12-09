@@ -320,6 +320,21 @@
     "fogColor": "#FFEA97"
   },
   {
+    "biomeSelector": "(def.isArid() || (WASTELAND && HOT && DRY)) && !(LUSH || COLD || SNOWY || UNDERGROUND || SYNTHETIC || def.isOtherDimension())",
+    "_comment": "Heat haze at its strongest over deserts, badlands and hot, dry wastelands: how strong it is with the sun high in a clear sky. The sun, the weather and the sky over the player decide how much shows",
+    "heatHaze": 1.0
+  },
+  {
+    "biomeSelector": "(def.isArid() || (WASTELAND && HOT && DRY)) && LUSH && !(COLD || SNOWY || UNDERGROUND || SYNTHETIC || def.isOtherDimension())",
+    "_comment": "Less heat haze over arid land with plants on it",
+    "heatHaze": 0.6
+  },
+  {
+    "biomeSelector": "HOT && DRY && !(def.isArid() || WASTELAND || WET || SWAMP || JUNGLE || BEACH || RIVER || def.isAnyOcean() || COLD || SNOWY || UNDERGROUND || SYNTHETIC || def.isOtherDimension())",
+    "_comment": "Some heat haze over hot, dry land: savannas, scrub",
+    "heatHaze": 0.4
+  },
+  {
     "biomeSelector": "def.isOpenLand() && !(MUSHROOM || SNOWY || SWAMP || JUNGLE || BEACH || WASTELAND || WET)",
     "_comment": "Coyote",
     "acoustics": [

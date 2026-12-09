@@ -56,7 +56,9 @@ steps have time limits.
 - **Settings** are dotted config paths, as presets use. Before each run, every path any run sets is put back to what it
   was when the session started, so runs don't leak into each other, and again at the end; settings needing a restart are
   refused up front. A session killed partway leaves `bench-results/settings-to-restore.json`, and the next one puts those
-  back first.
+  back first. `/dsweather` holds (the storm's strength, wind, ground fog, heat haze, clouds, frost, rainbow) are let go
+  before each run and at the end too, so a scene that holds one sets it in its own commands; another scene's no longer
+  carries into it.
 - **Commands** are typed as the player would: the server's (`time`, `weather`, `gamerule`, `summon`) run on the
   built-in server with full permission, as the player and where they stand; the mod's (`dsweather ...`) on the client.
   1.21.11's gamerules are snake case (`advance_time`, `advance_weather`, `spawn_mobs`). A server command that fails

@@ -455,7 +455,7 @@ public class ProfilingTests {
         }
         recorder.join();
 
-        var text = ProfileSummary.of(file).text("storm");
+        var text = ProfileSummary.of(file, List.of()).text("storm");
         assertTrue(text.length() <= ProfileSummary.LIMIT, text.length() + " characters");
         assertTrue(text.startsWith("Dynamic Surroundings profile: storm, "), text);
         assertTrue(text.contains("GPU: Test GPU/PCIe/SSE2 (discrete; OpenGL, driver 4.6.0 Test Driver 1.2.3)"), text);
@@ -515,6 +515,21 @@ public class ProfilingTests {
 
         var text = summary.text("weather");
         assertTrue(text.contains("Clouds 0.36/0.03 (9%/2%), Clouds build 0.00/0.18 (0%/9%)"), text);
+    }
+
+    @Test
+    void aPartIsNamedForItsEffectWhicheverOrderTheyWereRead() {
+        // A second's timers share a timestamp, and a recording file hands those back in any order: the part read first
+        var summary = new ProfileSummary(List.of("Clouds", "- Build", "Weather", "- Sheets"));
+        summary.frame(new ProfileSummary.FrameSecond(100, 10, 12, 14, 4, 2));
+        summary.timer("- Sheets", 0.001, 0.25);
+        summary.timer("Weather", 0.30, 0.13);
+        summary.timer("- Build", 0.001, 0.18);
+        summary.timer("Clouds", 0.36, 0.03);
+
+        var text = summary.text("weather");
+        assertTrue(text.contains("Weather sheets 0.00/0.25"), text);
+        assertTrue(text.contains("Clouds build 0.00/0.18"), text);
     }
 
     @Test

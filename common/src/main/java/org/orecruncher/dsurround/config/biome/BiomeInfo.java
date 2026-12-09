@@ -53,6 +53,7 @@ public final class BiomeInfo implements Comparable<BiomeInfo>, IBiomeIdentity, I
     private final TextColor fogColor;
     private final FogDensity fogDensity;
     private final FogDensity groundFog;
+    private final float heatHaze;
     private final Script additionalSoundChance;
     private final Script moodSoundChance;
 
@@ -73,6 +74,7 @@ public final class BiomeInfo implements Comparable<BiomeInfo>, IBiomeIdentity, I
         this.fogColor = builder.fogColor;
         this.fogDensity = builder.fogDensity;
         this.groundFog = builder.groundFog;
+        this.heatHaze = builder.heatHaze;
         this.additionalSoundChance = builder.additionalSoundChance;
         this.moodSoundChance = builder.moodSoundChance;
     }
@@ -124,6 +126,13 @@ public final class BiomeInfo implements Comparable<BiomeInfo>, IBiomeIdentity, I
      */
     public FogDensity getGroundFog() {
         return this.groundFog;
+    }
+
+    /**
+     * How strong the heat haze is over the biome with the sun high in a clear sky, 0 to 1 (see HeatHazeConditions)
+     */
+    public float getHeatHaze() {
+        return this.heatHaze;
     }
 
     @Override
@@ -229,6 +238,8 @@ public final class BiomeInfo implements Comparable<BiomeInfo>, IBiomeIdentity, I
 
         builder.append("\nfogDensity: ").append(this.fogDensity.getName());
         builder.append("\ngroundFog: ").append(this.groundFog.getName());
+        if (this.heatHaze > 0F)
+            builder.append("\nheatHaze: ").append(this.heatHaze);
         if (!this.actors.isEmpty())
             builder.append("\nactors: ").append(this.actors.stream().map(ActorEntry::toString).collect(Collectors.joining(", ")));
 

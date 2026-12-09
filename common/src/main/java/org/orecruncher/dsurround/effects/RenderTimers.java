@@ -9,6 +9,7 @@ import org.orecruncher.dsurround.effects.aurora.RealisticAuroraRenderer;
 import org.orecruncher.dsurround.effects.clouds.CloudRenderer;
 import org.orecruncher.dsurround.effects.frost.FrostRenderer;
 import org.orecruncher.dsurround.effects.groundfog.GroundFogVolume;
+import org.orecruncher.dsurround.effects.heathaze.HeatHazeRenderer;
 import org.orecruncher.dsurround.effects.halo.HaloRenderer;
 import org.orecruncher.dsurround.effects.lightning.LightningRenderer;
 import org.orecruncher.dsurround.effects.particles.ParticleLayerTimers;
@@ -45,6 +46,7 @@ public final class RenderTimers {
             GroundFogVolume.MARCH_TIMER,
             GroundFogVolume.SMOOTH_TIMER,
             GroundFogVolume.COMPOSITE_TIMER,
+            HeatHazeRenderer.RENDER_TIMER,
             FrostRenderer.RENDER_TIMER,
             LightningRenderer.RENDER_TIMER,
             CloudRenderer.RENDER_TIMER,

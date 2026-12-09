@@ -55,12 +55,6 @@ public final class BlockQuerySamples {
      * @param nanos   their time
      */
     record Taken(long batches, long units, long nanos) {
-        /**
-         * A unit's time, in nanoseconds; 0 with none
-         */
-        double nanosPerUnit() {
-            return this.units == 0 ? 0 : (double) this.nanos / this.units;
-        }
     }
 
     /**

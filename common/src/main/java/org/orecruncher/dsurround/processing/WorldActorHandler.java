@@ -47,6 +47,7 @@ import org.orecruncher.dsurround.sound.ISoundFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -176,6 +177,8 @@ public class WorldActorHandler extends AbstractClientHandler {
     // The longest any actor lives, in slots, so chances from slots before it can still be running
     private final int lifetimeSlots;
     private final ObjectArray<IActor> actors = new ObjectArray<>();
+    // The kinds whose actor has thrown ticking, said once each
+    private final EnumSet<ActorKind> failedKinds = EnumSet.noneOf(ActorKind.class);
     // The chance each running actor started from, by actor; summoned ones have none
     private final Map<IActor, Long> chances = new IdentityHashMap<>();
     // The chances looked at, by key, with the slot they were in, to forget them once past
@@ -255,7 +258,7 @@ public class WorldActorHandler extends AbstractClientHandler {
 
         var particles = particleShare(GameUtils.getGameSettings().particles().get());
         this.actors.removeIf(actor -> {
-            boolean over = !actor.tick(clientLevel, particles);
+            boolean over = !this.ticked(actor, clientLevel, particles);
             if (!over && this.inRange(player, actor.x(), actor.z(), this.types.get(actor.kind()).keepRange(clientLevel)) && this.kindEnabled(actor.kind()))
                 return false;
             var chance = this.chances.remove(actor);
@@ -272,6 +275,25 @@ public class WorldActorHandler extends AbstractClientHandler {
         long time = clientLevel.getGameTime();
         if (time % CHECK_TICKS == 0)
             this.lookForNew(clientLevel, player, time);
+    }
+
+    /**
+     * Ticks an actor. One that throws (a mod's block under a vortex, an apparition's route over one) is taken as over,
+     * so it is dropped and its chance isn't started again, logged once a kind. Left in, it threw again each tick, and the
+     * actors not yet ticked that tick stood still.
+     *
+     * @return whether it goes on
+     */
+    private boolean ticked(IActor actor, ClientLevel level, float particles) {
+        try {
+            return actor.tick(level, particles);
+        } catch (VirtualMachineError fatal) {
+            throw fatal;
+        } catch (Throwable t) {
+            if (this.failedKinds.add(actor.kind()))
+                this.logger.error(t, "A world actor (%s) failed and was dropped (logged once a kind)", actor.kind());
+            return false;
+        }
     }
 
     // Apparitions don't stand in one another: two that meet are nudged apart

@@ -18,9 +18,11 @@ public class TimerEMA extends EMA implements ITimer {
     static final long PEAK_WINDOW_NANOS = 1_000_000_000L;
 
     private final LongSupplier clock;
-    private long windowStart = Long.MIN_VALUE;
-    private double windowPeak;
-    private double previousPeak;
+    // Written by update (the render thread) only; read from others too (a recording's), so volatile: a 64-bit value
+    // can be read half written otherwise
+    private volatile long windowStart = Long.MIN_VALUE;
+    private volatile double windowPeak;
+    private volatile double previousPeak;
 
     public TimerEMA(final String name) {
         super(name);
@@ -51,11 +53,26 @@ public class TimerEMA extends EMA implements ITimer {
     }
 
     /**
-     * The largest sample of the last second or two, in milliseconds; 0 if there were none
+     * The largest sample of the last second or two, in milliseconds; 0 if there were none. Only reads: asked from
+     * another thread (a recording's), moving the window on here raced update's, so the old window's peak could land in
+     * the new one, or a sample be lost
      */
     public double getPeakMSecs() {
-        this.roll();
-        return Math.max(this.windowPeak, this.previousPeak) / 1000000;
+        long start = this.windowStart;
+        if (start == Long.MIN_VALUE)
+            return 0D;
+        double window = this.windowPeak;
+        double previous = this.previousPeak;
+        // What moving the window on now would leave
+        long elapsed = this.clock.getAsLong() - start;
+        double peak;
+        if (elapsed < PEAK_WINDOW_NANOS)
+            peak = Math.max(window, previous);
+        else if (elapsed < 2 * PEAK_WINDOW_NANOS)
+            peak = window;
+        else
+            peak = 0D;
+        return peak / 1000000;
     }
 
     /**

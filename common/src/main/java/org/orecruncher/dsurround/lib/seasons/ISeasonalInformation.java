@@ -5,6 +5,7 @@ package org.orecruncher.dsurround.lib.seasons;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
@@ -111,6 +112,16 @@ public interface ISeasonalInformation {
      */
     default float getRainCap() {
         return 1F;
+    }
+
+    /**
+     * How far into its wet season a biome with a wet and a dry season instead of warm and cold ones is (Serene Seasons'
+     * tropical biomes): 1 in the middle of it, 0.5 as it comes and goes, 0 through the dry season, and 0 for any other
+     * biome or without such seasons (the default). Whether it rains there at all is the caller's question: a desert's
+     * wet season brings it no rain. Client thread.
+     */
+    default float getWetSeason(Holder<Biome> biome) {
+        return 0F;
     }
 
     /**

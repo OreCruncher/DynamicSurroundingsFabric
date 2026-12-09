@@ -68,4 +68,9 @@ public interface IDimensionOracle {
      * Whether world actors (dust devils and the like) appear here, in the biomes given them
      */
     boolean worldActors();
+
+    /**
+     * How strong the heat haze is everywhere here, 0 to 1 (the Nether's air wavers); 0 for none
+     */
+    float heatHaze();
 }

@@ -85,4 +85,9 @@ public final class DimensionOracle implements IDimensionOracle {
     public boolean worldActors() {
         return this.dimensionInfo.get().worldActors();
     }
+
+    @Override
+    public float heatHaze() {
+        return this.dimensionInfo.get().heatHaze();
+    }
 }

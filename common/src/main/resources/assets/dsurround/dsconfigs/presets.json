@@ -9,15 +9,15 @@
 //   Combat & RPG (RPG): pop-offs, crit words, swing/bow/jump/toolbar sounds, burning flames, death mist, footprints,
 //     skull flames
 //   Weather & sky (Atmosphere): storms, particle precipitation, dust, drips, window streaks and frost, ground fog,
-//     clouds, fog, auroras, rainbows and halos, wind on particles, rain ripples, storm and thunder sounds
+//     heat haze, clouds, fog, auroras, rainbows and halos, wind on particles, rain ripples, storm and thunder sounds
 //   World details (World): steam, bubble columns, flame jets, waterfalls, fireflies, breath
 //   Sound polish: ambience, remapped steps, footstep accents, brush steps, waterfall sounds, rain on surfaces
 // Left out on purpose: the HUD (compass, clock, light levels: personal layout), Scary Content (a comfort choice no
 // preset turns back on), ranges and quality (the performance presets'), technical settings, and anything that needs
 // a restart (the music manager).
 // The performance presets (Low, Medium, High) set quality and ranges, and the costliest details measured with the
-// bench (scripts/bench): waterfall mist and froth, dynamic clouds, and the light from flames and fireflies. Those
-// three are also features, so a feature preset applied after Low turns them back on: accepted.
+// bench (scripts/bench): waterfall mist and froth, dynamic clouds, the light from flames and fireflies, and heat haze
+// (a pass over the whole screen in the Nether or near lava). Those are also features, so a feature preset applied after Low turns them back on: accepted.
 // A test checks every path names a property and every value fits it.
 [
   {
@@ -46,6 +46,7 @@
       "weatherOptions.precipitation.enableWindowStreaks": false,
       "weatherOptions.enableWindowFrost": false,
       "fogOptions.enableGroundFog": false,
+      "fogOptions.enableHeatHaze": false,
       "weatherOptions.sky.enableDynamicClouds": false,
       "weatherOptions.storms.enableStormSounds": false,
       "soundOptions.replaceThunderSounds": false,
@@ -96,6 +97,7 @@
       "weatherOptions.precipitation.enableWindowStreaks": true,
       "weatherOptions.enableWindowFrost": true,
       "fogOptions.enableGroundFog": true,
+      "fogOptions.enableHeatHaze": true,
       "weatherOptions.sky.enableDynamicClouds": true,
       "weatherOptions.storms.enableStormSounds": true,
       "weatherOptions.storms.enableRainSurfaces": true,
@@ -191,6 +193,7 @@
       "weatherOptions.precipitation.enableWindowStreaks": true,
       "weatherOptions.enableWindowFrost": true,
       "fogOptions.enableGroundFog": true,
+      "fogOptions.enableHeatHaze": true,
       "weatherOptions.sky.enableDynamicClouds": true,
       "weatherOptions.storms.enableStormSounds": true,
       "weatherOptions.storms.enableRainSurfaces": true,
@@ -261,7 +264,10 @@
       "waterfallOptions.enableRings": false,
       "weatherOptions.sky.enableDynamicClouds": false,
       "flameJetOptions.enableLight": false,
-      "fireflyOptions.enableLight": false
+      "fireflyOptions.enableLight": false,
+      // A pass over the whole screen wherever it shows: at 1920x1080, 0.11 ms of GPU in a desert's and 0.25 over lava,
+      // on either loader (bench, heat-haze.json, 2026-12-08)
+      "fogOptions.enableHeatHaze": false
     }
   },
   {
@@ -281,7 +287,8 @@
       "waterfallOptions.enableRings": true,
       "weatherOptions.sky.enableDynamicClouds": true,
       "flameJetOptions.enableLight": true,
-      "fireflyOptions.enableLight": true
+      "fireflyOptions.enableLight": true,
+      "fogOptions.enableHeatHaze": true
     }
   },
   {
@@ -304,7 +311,8 @@
       "waterfallOptions.enableRings": true,
       "weatherOptions.sky.enableDynamicClouds": true,
       "flameJetOptions.enableLight": true,
-      "fireflyOptions.enableLight": true
+      "fireflyOptions.enableLight": true,
+      "fogOptions.enableHeatHaze": true
     }
   }
 ]
