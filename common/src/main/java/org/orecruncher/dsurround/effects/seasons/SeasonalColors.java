@@ -47,8 +47,8 @@ public final class SeasonalColors {
     private static final float[] GRASS_AMOUNTS = {
             0.25F, 0.30F, 0.15F,
             0.00F, 0.00F, 0.00F,
-            0.15F, 0.30F, 0.45F,
-            0.50F, 0.55F, 0.45F
+            0.15F, 0.35F, 0.55F,
+            0.70F, 0.80F, 0.60F
     };
 
     private SeasonalColors() {
