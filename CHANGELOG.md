@@ -13,6 +13,10 @@
 * **Profiling**
   * Recordings and the overlay could show wrong peaks for the render timers, read while the render thread was writing them
 
+**Changes**
+* **Performance**
+  * Ground fog no longer looks again at ground that blocks changing far below it can't move: water settling in caves under newly made terrain cost up to 2.5 ms every 5 ticks
+
 > ### DynamicSurroundings-26.3-5.3.0
 
 Documentation can be found at [ReadTheDocs](https://dynamic-surroundings.readthedocs.io/en/latest/index.html) website.

@@ -116,7 +116,7 @@ public class HeatHazeHandler extends AbstractClientHandler {
         var it = blockPositions.iterator();
         while (it.hasNext()) {
             long pos = it.nextLong();
-            this.field.columnChanged(BlockPos.getX(pos), BlockPos.getZ(pos));
+            this.field.columnChanged(BlockPos.getX(pos), BlockPos.getY(pos), BlockPos.getZ(pos));
         }
     }
 
