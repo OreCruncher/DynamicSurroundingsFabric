@@ -572,6 +572,10 @@ is known of 26.4.
   take no arguments, may use each other (compiled in dependency order; loops and unknown or other-section names are
   reported and left out with what uses them); one of constants and pure functions folds to a constant. Names ignore
   case, as every script name does. `ConfigFuzz` skips the file; `ScriptDefinitionsTests` fuzzes it.
+  An unknown name's error suggests the nearest known one, code names and `def.` names alike (`engine/NameSuggestions`,
+  from OreLib 3.7.0: within a quarter of the name's length in edits, ignoring case): "Unable to locate variable
+  'diurnal.isDayy' (did you mean 'diurnal.isDay'?)", and for a call `RpnConverter` names the function ("Unexpected
+  '(': Unable to locate function 'math.sqr' (did you mean 'math.sqrt'?)").
 - Tags in `dsconfigs/tags/<registry>/...` are client-side tag definitions. Reference other tags with `#`
   (`#c:is_cold`); a plain `c:` entry is a mistake (a test checks).
   Tagging a biome's kind stops `BiomeEffectsAnalyzer` (music, loops, grass) for it altogether, so whatever else that

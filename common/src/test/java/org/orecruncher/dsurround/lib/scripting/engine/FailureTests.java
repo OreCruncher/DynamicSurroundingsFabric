@@ -83,7 +83,9 @@ public class FailureTests {
             compile("1 +", 1, 3, "+", "Expected 2 operands, but found 1"),
             compile("(true || false) ||", 1, 17, "||", "Expected 2 operands, but found 1"),
             compile("math.cos(Math.toRadians(45)", 1, 9, "(", "Mismatched parentheses"),
-            compile("math.DoesNotExist(12 * Math.PI)", 1, 18, "(", "Unexpected '(' (undefined function/typo?)"),
+            // An unknown function is named, with the nearest known name if one is close (NameSuggestionTests)
+            compile("math.DoesNotExist(12 * Math.PI)", 1, 18, "(", "Unexpected '(': Unable to locate function 'math.DoesNotExist'"),
+            compile("5 (1)", 1, 3, "(", "Unexpected '(' (undefined function/typo?)"),
             compile("1 + 2)", 1, 6, ")", "Mismatched parenthesis: missing '('"),
             compile("bad.parmVarArgs(1)", 1, 1, "bad.parmVarArgs", "Mismatched variable arguments: expected at least 2 but received 1"),
             compile("bad.parm(1)", 1, 1, "bad.parm", "Mismatched variable arguments: expected 2 but received 1"),
