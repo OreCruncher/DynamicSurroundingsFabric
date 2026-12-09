@@ -43,7 +43,7 @@ public class MusicManagerCommandHandler {
         try {
             if (musicManager instanceof DSurroundMusicManager mm) {
                 mm.doCommand(command);
-                return Component.translatable("dsurround.command.dsmm." + command.commandName() + ".success", command);
+                return Component.translatable("dsurround.command.dsmm." + command.commandName() + ".success");
             } else {
                 return Component.translatable("dsurround.command.dsmm.notpresent");
             }

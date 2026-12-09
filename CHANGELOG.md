@@ -20,6 +20,7 @@
 * **Interface**
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines
   * Under a Turkish locale, the music manager's commands and the overlay's sound type titles went wrong (names were cased in the player's language)
+  * `/dsmm reset`, `pause` and `unpause` did their work but replied with an error
 * **Profiling**
   * Recordings and the overlay could show wrong peaks for the render timers, read while the render thread was writing them
 
