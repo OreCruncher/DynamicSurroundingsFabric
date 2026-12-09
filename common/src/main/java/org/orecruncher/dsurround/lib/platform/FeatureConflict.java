@@ -62,7 +62,11 @@ public enum FeatureConflict {
      * Async Particles draws particle layers from copies of their pipelines, past the point that binds a soft one's depth
      * copy: the draw crashes on the unbound block. The layers drawn the vanilla way need nothing bound.
      */
-    SOFT_PARTICLES("Soft edges of mist and flames", ASYNC_PARTICLES);
+    SOFT_PARTICLES("Soft edges of mist and flames", ASYNC_PARTICLES),
+    /**
+     * A seasons mod provides the seasons
+     */
+    SIMULATED_SEASONS("Simulated seasons", SERENE_SEASONS, ECLIPTIC_SEASONS);
 
     private final String feature;
     private final List<KnownMod> mods;

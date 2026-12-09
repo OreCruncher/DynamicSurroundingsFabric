@@ -10,7 +10,7 @@
 //     skull flames
 //   Weather & sky (Atmosphere): storms, particle precipitation, dust, drips, window streaks and frost, ground fog,
 //     heat haze, clouds, fog, auroras, rainbows and halos, wind on particles, rain ripples, storm and thunder sounds
-//   World details (World): steam, bubble columns, flame jets, waterfalls, fireflies, breath
+//   World details (World): steam, bubble columns, flame jets, waterfalls, fireflies, breath, simulated seasons
 //   Sound polish: ambience, remapped steps, footstep accents, brush steps, waterfall sounds, rain on surfaces
 // Left out on purpose: the HUD (compass, clock, light levels: personal layout), Scary Content (a comfort choice no
 // preset turns back on), ranges and quality (the performance presets'), technical settings, and anything that needs
@@ -120,7 +120,7 @@
     }
   },
   {
-    // World details: waterfalls, flame jets, fireflies, steam, bubble columns, breath
+    // World details: waterfalls, flame jets, fireflies, steam, bubble columns, breath, simulated seasons
     "id": "world",
     "values": {
       "blockEffects.steamColumnEnabled": true,
@@ -141,7 +141,8 @@
       "entityEffects.enableSplashRings": true,
       "entityEffects.enableBobbingRings": true,
       "blockEffects.enableBeachWaves": true,
-      "entityEffects.enableAnimalBreath": true
+      "entityEffects.enableAnimalBreath": true,
+      "seasonOptions.enableSimulatedSeasons": true
     }
   },
   {
@@ -169,6 +170,7 @@
     // Performance settings are Medium's
     "id": "defaults",
     "values": {
+      "seasonOptions.enableSimulatedSeasons": false,
       "entityEffects.enableDamagePopoffs": true,
       "entityEffects.showCritWords": true,
       "entityEffects.enableSwingEffect": true,

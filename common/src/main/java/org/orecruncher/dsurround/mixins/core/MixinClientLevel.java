@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.mixins.core;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Minecraft;
@@ -17,12 +18,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.effects.systems.DisplayTickSamples;
 import org.orecruncher.dsurround.eventing.IChunkLoad;
 import org.orecruncher.dsurround.eventing.handlers.BlockUpdateHandler;
 import org.orecruncher.dsurround.lib.random.Randomizer;
+import org.orecruncher.dsurround.lib.seasons.compat.SimulatedSeasons;
 import org.orecruncher.dsurround.mixinutils.MixinHelpers;
 import org.orecruncher.dsurround.runtime.audio.EnhancedSoundProcessor;
 import org.orecruncher.dsurround.runtime.audio.FixedFilter;
@@ -199,5 +202,15 @@ public class MixinClientLevel {
         if (level == mc.level && mc.isSameThread())
             DisplayTickSamples.offer(level, state, pos);
         return state;
+    }
+
+    /**
+     * Vanilla's rain or snow follows simulated seasons' temperature: its weather drawing (with particle weather off),
+     * splashes and rain sounds all ask here. Only the answer is changed, as it returns, so a seasons mod's own hook in
+     * this method (Serene Seasons' and Ecliptic Seasons' are) still works; simulated seasons are off with one installed.
+     */
+    @ModifyReturnValue(method = "getPrecipitationAt(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/biome/Biome$Precipitation;", at = @At("RETURN"))
+    private Biome.Precipitation dsurround$seasonalPrecipitation(Biome.Precipitation original, BlockPos pos) {
+        return SimulatedSeasons.vanillaPrecipitation((ClientLevel) (Object) this, pos, original);
     }
 }

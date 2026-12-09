@@ -24,6 +24,7 @@ public final class Commands {
         new MusicManagerCommand().register(dispatcher, registryAccess);
         new VersionCommand().register(dispatcher, registryAccess);
         new ProfileCommand().register(dispatcher, registryAccess);
+        new SeasonCommand().register(dispatcher, registryAccess);
         new WeatherCommand().register(dispatcher, registryAccess);
     }
 }

@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.runtime.variables;
 
 import dev.architectury.hooks.level.biome.BiomeHooks;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.biome.Biome;
 import org.orecruncher.dsurround.config.BiomeTrait;
 import org.orecruncher.dsurround.config.libraries.IBiomeLibrary;
@@ -45,7 +46,10 @@ public final class BiomeVariables extends VariableSet {
      */
     public BiomeVariables(IBiomeLibrary biomeLibrary) {
         this(biomeLibrary, biome -> GameUtils.getPlayer()
-                .map(p -> biome.getPrecipitationAt(p.blockPosition(), p.level().getSeaLevel()))
+                .map(p -> p.level() instanceof ClientLevel client
+                        // Follows the season: simulated seasons hook the client level's question, seasons mods the biome's
+                        ? client.getPrecipitationAt(p.blockPosition())
+                        : biome.getPrecipitationAt(p.blockPosition(), p.level().getSeaLevel()))
                 .orElse(Biome.Precipitation.NONE));
     }
 

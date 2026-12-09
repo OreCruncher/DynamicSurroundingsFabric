@@ -99,6 +99,10 @@ public class Configuration extends ConfigurationData {
     public final WeatherOptions weatherOptions = new WeatherOptions();
 
     @Property
+    @Comment("Configuration options for simulated seasons, when no seasons mod is installed")
+    public final SeasonOptions seasonOptions = new SeasonOptions();
+
+    @Property
     @Comment("Configuration options for fog effects")
     public final FogOptions fogOptions = new FogOptions();
 
@@ -713,6 +717,21 @@ public class Configuration extends ConfigurationData {
         @Slider(min = 0, max = 100)
         @Comment("How likely a quarter of a day of cold fair weather is to have a halo, as a percent")
         public int haloChance = 25;
+    }
+
+    public static class SeasonOptions {
+        @Property
+        @Comment("Enable/disable simulated seasons: a year of four seasons, three parts each, that looks different as it goes. Purely visual, and off while a seasons mod is installed")
+        public boolean enableSimulatedSeasons = false;
+
+        @Property
+        @IntegerRange(min = 1, max = 30)
+        @Comment("How many days each part of a season lasts: early, mid and late spring, and so on. A year is 12 times this")
+        public int subSeasonDays = 8;
+
+        @Property
+        @Comment("The season warms and cools the world: snow instead of rain in winter where it is cool enough, frost and breath when it is cold")
+        public boolean seasonalTemperature = true;
     }
 
     public static class FogOptions {

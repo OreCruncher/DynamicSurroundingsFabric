@@ -269,6 +269,15 @@ is known of 26.4.
   world it has been in, opened without it, waits on a screen at load that a bench run can't answer (the Fabric
   `bench-ecliptic` world stalled there): give an Ecliptic Seasons scenario a world of its own. `common` compiles against
   its Fabric jar, as the API is the same on both (`lib/seasons/compat/EclipticSeasons`).
+  Without either, `SeasonManager` picks `SimulatedSeasons` (5.4.0), which answers as vanilla while
+  `seasonOptions.enableSimulatedSeasons` is off (no restart). Its calendar (`lib/seasons/SeasonCalendar`, `SubSeason`)
+  is the overworld clock's day: 12 sub-seasons of `subSeasonDays`, early spring on day 0, worked out once a day;
+  `/time set <ticks>` starts the year again, a named time (`/time set day`) only moves forward. Temperature offsets are
+  eased between sub-seasons' middles, only for biomes from 0.15 to 0.8 in dimensions with sky, days and no roof.
+  Vanilla's rain or snow follows through `MixinClientLevel`'s return hook on `ClientLevel.getPrecipitationAt` (also what
+  `GroundWetness` and the player's `biome.*` precipitation ask). `/dsseason [sub_season|clear]` holds one; the bench
+  lets it go. Run with `-Pseasons=none` to try it. The design for seasonal colors and leaf thinning still to come is in
+  the 5.4.0 notes.
 - Low-end stand-ins (both platforms, IDE configs too): `runClientPotatoCpu` (4 logical CPUs, 2 GB heap),
   `runClientPotatoFill` (3840x2160 window, a slower GPU's load per pixel), `runClientPotato` (both). The Gradle tasks
   pin the CPUs with `scripts/run-affinity.ps1`; after an IDE launch run it by hand (see the script).

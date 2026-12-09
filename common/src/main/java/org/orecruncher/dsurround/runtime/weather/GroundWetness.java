@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.runtime.weather;
 
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -26,7 +27,11 @@ public final class GroundWetness {
      * How open a place is to rain: 0 under cover or where it doesn't rain (snow, a dry biome), to 1 in the open
      */
     public static float openToRain(Level level, BlockPos pos) {
-        boolean rains = level.getBiome(pos).value().getPrecipitationAt(pos, level.getSeaLevel()) == Biome.Precipitation.RAIN;
+        // The client level's own question follows the season (simulated seasons hook it; seasons mods the biome's)
+        var falling = level instanceof ClientLevel client
+                ? client.getPrecipitationAt(pos)
+                : level.getBiome(pos).value().getPrecipitationAt(pos, level.getSeaLevel());
+        boolean rains = falling == Biome.Precipitation.RAIN;
         return rains ? Shelter.exposure(level, pos) : 0F;
     }
 
