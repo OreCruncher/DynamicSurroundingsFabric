@@ -2,9 +2,9 @@
 
 **What's New**
 * Heat haze: the air wavers over lava and magma, all through the Nether, and over deserts, badlands and savannas while the sun is high in a clear sky. Heat haze and its strength are in the Fog options; `/dsweather haze 0-100` holds it anywhere for a look. Off in the Low performance preset and with a shader pack
-* Windstorms: on some autumn days, and often in early spring, a dry windstorm blows through for a few hours, gusting as hard as a storm and shaking leaves from the trees. With Serene Seasons, Ecliptic Seasons or simulated seasons; in Season Options
+* Seasons: trees thin out and drop more leaves through autumn, stand bare in winter and leaf out again in spring (with Fancy leaves), and dry windstorms blow through on some autumn and early spring days. **This happens with any seasons mod: Serene Seasons, Ecliptic Seasons, or the new simulated seasons.** Each can be turned off in Season Options. See [Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/seasons.html)
+* Simulated seasons, for worlds without a seasons mod: a year shared by every player in a world, with autumn colors, winter snow and a length you set for each season. Off by default; the World preset turns them on, and `/dsseason` shows or holds the season
 * More leaves fall in a strong wind, and oak, birch and the other tinted leaves drift with it as cherry petals do
-* Simulated seasons, for worlds without a seasons mod: a year of four seasons, each early, mid and late, shared by every player in a world. Leaves turn yellow, orange and red in autumn, tree by tree, and brown in winter, thinning out as they fall until trees are bare twigs (with Fancy leaves), with many more falling leaves while they do (thinning and falling leaves follow Serene Seasons and Ecliptic Seasons too); grass yellows and dulls to straw. Winter brings snow instead of rain where it is cool enough, with frost and breath in the cold. Resource packs can set each kind of leaves' autumn colors (`dsconfigs/seasonal_leaves.json`). Each season's length can be set, and 0 skips it. Off by default; in Season Options, and the World preset turns them on. `/dsseason` shows the season and holds one for a look. Off while Serene Seasons or Ecliptic Seasons is installed
 
 **Fixes**
 * **Visuals**
