@@ -334,7 +334,6 @@ public class Configuration extends ConfigurationData {
         public WaterRippleStyle waterRippleStyle = WaterRippleStyle.PIXELATED_CIRCLE;
 
         @Property
-        @Experimental
         @Comment("Enable/disable waves lapping on the shores of oceans and large lakes, bigger in a storm")
         public boolean enableBeachWaves = true;
     }
@@ -694,7 +693,6 @@ public class Configuration extends ConfigurationData {
 
     public static class Sky {
         @Property
-        @Experimental
         @MovedFrom("weatherOptions.enableDynamicClouds")
         @Comment("Clouds that change with the weather: scattered puffs that build up through fair afternoons, a low dark deck in a storm, towering in a thunderstorm. Drawn in place of vanilla's clouds")
         public boolean enableDynamicClouds = true;
@@ -803,7 +801,6 @@ public class Configuration extends ConfigurationData {
         // switch over as it is, and that NONE as off (the quality's other values leave it on). Declared before the
         // quality, whose NONE (no longer one of its values) is put back to the default on load
         @Property
-        @Experimental
         @MovedFrom(value = {"weatherOptions.enableGroundFog", "weatherOptions.groundFogQuality"},
                 values = {"true=true", "false=false", "NONE=false"})
         @Comment("Mist lying low over the ground in swamps and eerie biomes, drifting with the wind")

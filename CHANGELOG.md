@@ -25,6 +25,7 @@
   * Recordings and the overlay could show wrong peaks for the render timers, read while the render thread was writing them
 
 **Changes**
+* Beach waves, ground fog and dynamic clouds are no longer experimental
 * **Performance**
   * Ground fog no longer looks again at ground that blocks changing far below it can't move: water settling in caves under newly made terrain cost up to 2.5 ms every 5 ticks
   * Ground fog works out its shape again only where the ground changed or came into view: its tick costs about a third of what it did, standing or on the move
