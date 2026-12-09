@@ -573,6 +573,8 @@
   "dsurround.config.seasonOptions.seasonalLeafColors.tooltip": "Leaves turn yellow, orange and red in autumn, tree by tree and some trees later than others, then brown in winter and a fresh green in spring. Each kind of leaves has its own colors (birch turns yellow); conifers and trees of warm places stay green. Resource packs can set the colors in dsconfigs/seasonal_leaves.json.",
   "dsurround.config.seasonOptions.seasonalGrassColors": "Seasonal grass colors",
   "dsurround.config.seasonOptions.seasonalGrassColors.tooltip": "Grass yellows and browns through autumn, dulls to straw in winter and greens again in spring. Leaf litter takes on the colors of the trees above it in autumn.",
+  "dsurround.config.seasonOptions.seasonalLeafThinning": "Seasonal Leaf Thinning",
+  "dsurround.config.seasonOptions.seasonalLeafThinning.tooltip": "Trees thin out as their leaves fall in late autumn, are bare through winter and are in leaf again by spring. With Fancy leaves only",
   "dsurround.config.weatherOptions": "Weather Options",
   "dsurround.config.weatherOptions.tooltip": "Configuration options for weather",
   "dsurround.config.weatherOptions.enableWindowFrost": "Frost on windows",

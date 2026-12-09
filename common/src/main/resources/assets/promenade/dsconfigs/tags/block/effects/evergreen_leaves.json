@@ -1,0 +1,20 @@
+{
+  "values": [
+    {
+      "id": "promenade:palm_leaves",
+      "required": false
+    },
+    {
+      "id": "promenade:palm_hanging_leaves",
+      "required": false
+    },
+    {
+      "id": "promenade:snowy_palm_leaves",
+      "required": false
+    },
+    {
+      "id": "promenade:snowy_spruce_leaves",
+      "required": false
+    }
+  ]
+}

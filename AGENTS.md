@@ -286,8 +286,14 @@ is known of 26.4.
   colors come from tree-sized Voronoi patches (`LeafPatches`, position only) picking from the leaf block's palette in
   `dsconfigs/seasonal_leaves.json` (`SeasonalLeaves`), each patch turning on its own day; `effects/evergreen_leaves`
   never turn. The handler hands a new `Look` over once a day (or on a setting, hold or reload) and marks the sections
-  in view dirty (`setSectionRangeDirty`), so they rebuild keeping their old look until then. Leaf thinning, still to
-  come, is in the 5.4.0 notes.
+  in view dirty (`setSectionRangeDirty`), so they rebuild keeping their old look until then.
+  Leaf thinning (`effects/seasons/ThinnedLeaves`, `LeafThinning`): `MixinSpriteLoader` stitches the block atlas with
+  three thinned copies of each leaf texture (named `leaves`, with gaps, not translucent: 25/45/65% of its pixels gone,
+  in clumps from its gaps, nested), and a leaf block's quads are swapped for a copy's while its chunk is built. The
+  block comes from `SectionCompiler.compile`'s loop (`MixinSectionCompiler`, both of NeoForge's overloads) and the
+  quads from `SimpleModelWrapper.getQuads` (`MixinSimpleModelWrapper`), not `ModelBlockRenderer`: Fabric API's renderer
+  redirects `tesselateBlock` to its own, which reads quads there too. Mods building chunks themselves (Sodium) or with
+  models of their own keep full leaves. Cutout quads only, and only with Fancy leaves (Fast draws leaves solid).
 - Low-end stand-ins (both platforms, IDE configs too): `runClientPotatoCpu` (4 logical CPUs, 2 GB heap),
   `runClientPotatoFill` (3840x2160 window, a slower GPU's load per pixel), `runClientPotato` (both). The Gradle tasks
   pin the CPUs with `scripts/run-affinity.ps1`; after an IDE launch run it by hand (see the script).

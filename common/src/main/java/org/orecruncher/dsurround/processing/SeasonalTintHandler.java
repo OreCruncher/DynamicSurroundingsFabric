@@ -11,6 +11,7 @@ import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.effects.seasons.SeasonalLeaves;
 import org.orecruncher.dsurround.effects.seasons.SeasonalTints;
+import org.orecruncher.dsurround.effects.seasons.ThinnedLeaves;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
@@ -60,7 +61,7 @@ public class SeasonalTintHandler extends AbstractClientHandler {
             return;
         var next = this.look(level);
         var current = SeasonalTints.look();
-        boolean changed = next.leaves() != current.leaves() || next.grass() != current.grass()
+        boolean changed = next.leaves() != current.leaves() || next.grass() != current.grass() || next.thinning() != current.thinning()
                 || next.position() != current.position() || next.level() != current.level() || next.seasonal() != current.seasonal();
         if (changed)
             SeasonalTints.publish(next);
@@ -79,9 +80,11 @@ public class SeasonalTintHandler extends AbstractClientHandler {
             return SeasonalTints.Look.OFF;
         boolean leaves = this.options.seasonalLeafColors;
         boolean grass = this.options.seasonalGrassColors;
-        if (!leaves && !grass)
+        // Fast leaves are drawn solid, where a thinned copy's gaps would show the color under them
+        boolean thinning = this.options.seasonalLeafThinning && ThinnedLeaves.available() && GameUtils.getMC().options.cutoutLeaves().get();
+        if (!leaves && !grass && !thinning)
             return SeasonalTints.Look.OFF;
-        return new SeasonalTints.Look(leaves, grass, seasons.today().position(), level, SimulatedSeasons.hasSeasons(level));
+        return new SeasonalTints.Look(leaves, grass, thinning, seasons.today().position(), level, SimulatedSeasons.hasSeasons(level));
     }
 
     /**
@@ -99,6 +102,6 @@ public class SeasonalTintHandler extends AbstractClientHandler {
     protected void gatherDiagnostics(CollectDiagnosticsEvent event) {
         var look = SeasonalTints.look();
         if (look.any())
-            event.add(CollectDiagnosticsEvent.Section.Systems, "Seasonal tints: leaves %s, grass %s, at %.2f of the year's 12".formatted(look.leaves(), look.grass(), look.position()));
+            event.add(CollectDiagnosticsEvent.Section.Systems, "Seasonal tints: leaves %s, grass %s, thinning %s, at %.2f of the year's 12".formatted(look.leaves(), look.grass(), look.thinning(), look.position()));
     }
 }

@@ -740,6 +740,10 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Grass yellows and browns through autumn, dulls to straw in winter and greens again in spring; leaf litter takes on the trees' autumn colors")
         public boolean seasonalGrassColors = true;
+
+        @Property
+        @Comment("Trees thin out as their leaves fall in late autumn, bare through winter and in leaf again by spring. With Fancy leaves only")
+        public boolean seasonalLeafThinning = true;
     }
 
     public static class FogOptions {

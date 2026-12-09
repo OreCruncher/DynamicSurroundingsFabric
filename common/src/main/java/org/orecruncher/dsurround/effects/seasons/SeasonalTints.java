@@ -42,15 +42,16 @@ public final class SeasonalTints {
      *
      * @param leaves      leaves change color
      * @param grass       grass and leaf litter change color
+     * @param thinning    leaves thin out (see {@link ThinnedLeaves}): the setting, with leaves drawn with their gaps
      * @param position    where in the year, in sub-seasons from the start of early spring
      * @param level       the level it is for
      * @param seasonal    whether the level's dimension has seasons
      */
-    public record Look(boolean leaves, boolean grass, double position, @Nullable ClientLevel level, boolean seasonal) {
-        public static final Look OFF = new Look(false, false, 0D, null, false);
+    public record Look(boolean leaves, boolean grass, boolean thinning, double position, @Nullable ClientLevel level, boolean seasonal) {
+        public static final Look OFF = new Look(false, false, false, 0D, null, false);
 
         public boolean any() {
-            return (this.leaves || this.grass) && this.seasonal && this.level != null;
+            return (this.leaves || this.grass || this.thinning) && this.seasonal && this.level != null;
         }
     }
 
@@ -202,6 +203,24 @@ public final class SeasonalTints {
                     tag -> library != null ? library.is(tag, defaultState) : defaultState.is(tag));
             return new Profile(leaves, evergreen, palette);
         });
+    }
+
+    /**
+     * The thinned copy of its leaves a block is drawn with (see {@link LeafThinning#stage}): 0 for none, as for blocks
+     * that aren't leaves, never turn, or are in a biome without seasons
+     */
+    static int thinningStage(Look current, BlockState state, int x, int y, int z, BlockPos.MutableBlockPos scratch) {
+        if (!current.thinning() || failed)
+            return 0;
+        var profile = profile(state);
+        if (!profile.leaves() || profile.evergreen())
+            return 0;
+        long patch = LeafPatches.patch(x, z);
+        float shift = (LeafPatches.unit(patch, 32) * 2F - 1F) * PATCH_SHIFT;
+        float bareness = LeafThinning.bareness(current.position(), shift);
+        if (bareness <= 0F || biomeWeight(current, scratch.set(x, y, z)) <= 0F)
+            return 0;
+        return LeafThinning.stage(bareness, LeafPatches.unit(LeafPatches.block(x, y, z), 48));
     }
 
     private static float biomeWeight(Look current, BlockPos pos) {
