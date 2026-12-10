@@ -18,6 +18,9 @@
   * Wasteland wind blew in the Nether, the void and sulfur caves, and on top of the desert wind in badlands; it now plays only in the Overworld's other wastelands, and as quietly as Windswept's
   * Wolves howled in jungles (the sparse jungle keeps them), and ravens called on snowy beaches
   * Savannas lost their storm wind, Windswept Savanna its wind, and the music packs' night, village and season music; they now call with African animals (below) rather than North America's coyotes, hawks and eagles
+  * Jungles lost their storm wind and the music packs' music, and the sparse jungle its wolves; deep oceans lost their storm wind and music, and Deep Frozen Ocean was silent (it has the arctic wind now). Crows, owls, hawks and eagles no longer call over deep oceans
+  * The Extended resource pack's ocean music never played
+  * Windswept hills played the mountain wind over their own, the Orchard two loops at once, and the Bog the cold woods' loop over its own; crows and owls called on Mushroom Fields; hawks and eagles over rivers didn't follow the time of day
   * Storm wind didn't blow in a biome another mod hands the world, or in a modded dimension's biome that isn't tagged with its dimension
 * **Interface**
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines

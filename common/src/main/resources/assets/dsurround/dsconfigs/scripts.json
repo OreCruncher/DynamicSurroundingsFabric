@@ -33,7 +33,7 @@
     "isFrozenOcean": "lib.oneof(biome.getId(), 'minecraft:frozen_ocean', 'minecraft:deep_frozen_ocean')",
     "isOtherDimension": "NETHER || END",
     "_openLand": "The Overworld's surface away from water",
-    "isOpenLand": "!(UNDERGROUND || def.isShallowOcean() || RIVER || def.isOtherDimension())",
+    "isOpenLand": "!(UNDERGROUND || def.isAnyOcean() || RIVER || def.isOtherDimension())",
     "isTemperate": "lib.isBetween(biome.getTemperature(), 0.2, 1.0)",
     "isWooded": "FOREST || CONIFEROUS || DECIDUOUS",
     "isArid": "DESERT || BADLANDS",
