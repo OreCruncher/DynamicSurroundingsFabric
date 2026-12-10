@@ -102,3 +102,24 @@ link. Everything above still holds; new since snapshot 7:
 
 Plan: ship on 26.3, wait for NeoForge and Architectury, run `version-compat.py` again on the release, and start with
 the frame's order.
+
+### Release (checked 2026-12-09)
+
+26.4 came out 2026-12-08. `version-compat.py` gives the same list for the release as for snapshot 10: 60 of the mod's
+1174 classes don't link (the mod has grown since). Between snapshot 10 and the release nothing changed in
+`LevelRenderer`, the sky, weather, cloud, fog or OIT classes, or the shaders. So everything above still holds. Changed
+since then:
+
+- **Sounds.** `SoundEventListener.onPlaySound` takes a `boolean` as well, and `SimpleSoundInstance.forUI` lost its
+  volume and pitch overloads. The mod uses neither.
+- **Block sounds in detail.** `BlockSoundSet` (`world.level.block.sounds`) is a record of optional sound holders and
+  a registry (`BlockSoundSets`, `#block_sound_set` tags such as `sounds_wooden`). A state gives a `ResourceKey`
+  (`getSounds()`) or resolves it through a `LevelReader`, so the sets are world data, not constants. What sorts blocks
+  by sound type (`RainSurface`, `FootstepSounds`, `BlockInfoBuilder`, `SoundLibrary`'s step sounds, `/dsdump blocks`)
+  has to work from keys or tags and gather once the world's registries are in.
+- **Game data.** `ice_caves` is the only new biome. 38 new vanilla tags (ice caves and icicles, `pathfinding/*`,
+  `worldgen/biome/is_cave`), and `freeze_immune_entity_types` and `ignores_poison_and_regen` are gone. Data pack 129.
+- **Dependencies** were all out on 2026-12-09: Fabric API 0.169.3+26.4, NeoForge 26.4.0.4-beta (betas only),
+  Architectury 23.0.1, Cloth Config 26.4.162, Sodium, Iris and Simple Voice Chat. Serene Seasons, Ecliptic Seasons and
+  Biomes O' Plenty had none, so the dev clients and the bench's seasons scenarios (Serene's `season set`) have to wait
+  or run with `-Pseasons=none`.
