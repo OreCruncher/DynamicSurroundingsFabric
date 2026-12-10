@@ -6,7 +6,7 @@
 // the plains scenes (rain, crowd) are found. The crowd is in plains.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",

@@ -7,7 +7,7 @@
 // gives the same wind), and the bigger run's first ones are the smaller run's.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",

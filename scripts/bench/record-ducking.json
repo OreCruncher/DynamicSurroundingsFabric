@@ -6,7 +6,7 @@
 // Sounds section ("Record ducking: 100% (record 4 blocks)"). See README.md for the format.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",

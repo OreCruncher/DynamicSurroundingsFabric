@@ -3,7 +3,7 @@
 // spot as boats.json, whose pool it rebuilds. The season is set because one left by another scenario stays, and in winter the pool freezes.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",

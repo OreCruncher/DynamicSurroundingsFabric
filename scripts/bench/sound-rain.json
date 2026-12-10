@@ -8,7 +8,7 @@
 // sound device, as sound.json does: run it first in a chain. See README.md for the format.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",

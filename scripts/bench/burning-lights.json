@@ -6,7 +6,7 @@
 // them as they were summoned (2026-11-07, run after precipitation.json's scenes: no Point Lights recorded).
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",

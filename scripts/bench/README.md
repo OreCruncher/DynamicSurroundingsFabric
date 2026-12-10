@@ -29,7 +29,7 @@ steps have time limits.
 ```jsonc
 {
   "world": "bench",            // folder in saves; made if missing (creative, cheats on)
-  "seed": 20261030,            // seed to make it with
+  "seed": 20261208,            // seed to make it with
   "setup": ["gamerule advance_time false"],   // commands once the world is open
   "warmup": 15,                // seconds after the terrain is drawn, before recording
   "record": 60,                // seconds recorded a run

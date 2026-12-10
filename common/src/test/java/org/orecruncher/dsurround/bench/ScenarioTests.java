@@ -28,7 +28,7 @@ public class ScenarioTests {
         var scenario = Scenario.read(Path.of("../scripts/bench/dust-low.json"));
         assertEquals("dust-low", scenario.name());
         assertEquals("bench", scenario.world());
-        assertEquals(20261030L, scenario.seed().orElseThrow());
+        assertEquals(20261208L, scenario.seed().orElseThrow());
         assertEquals("minecraft:desert", scenario.scenes().get("dust").biome());
         assertEquals("weather", scenario.scenes().get("dust").profile());
         assertEquals(List.of("default", "low"), scenario.runs().stream().map(Scenario.Run::label).toList());
