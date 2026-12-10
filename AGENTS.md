@@ -182,7 +182,12 @@ is known of 26.4.
   (`AbstractSeasonProvider`, final methods over the providers' `temperatureAt`/`precipitationAt`/`precipitates`: Serene
   Seasons answers past the oracle), each timed; which kind is slow says what a pack hooks: shapes for rays, level lookups
   for random samples, biomes for the oracle, the seasons mod for the season questions; the scanner only works while the player moves, and rays need
-  sounds, so compare recordings of alike scenes)); unzip
+  sounds, so compare recordings of alike scenes), and what building chunk sections cost once a second
+  (`dsurround.SectionBuilds`, through `profiling/SectionBuildSamples`: each build timed around `SectionCompiler.compile`
+  from `MixinSectionCompiler`'s `@WrapMethod`s, a build counted once though NeoForge's overload nests in vanilla's; in
+  one section in eight, a thread's, our seasonal colors (the seasonal part, not the game's tint we wrap) and leaf
+  thinning timed a block at a time, those builds kept apart as the timing makes them dearer; none timed when another
+  mod builds chunks (Sodium)); unzip
   it and read it with the JDK's `jfr` (`jfr print --json --events ...`), or summarize it with
   `python scripts/jfr-summary.py <zip or jfr>` (frames; timers: mean and end of the running averages, share of the frame, and peak (CPU peaks a JVM pause could explain left out: a GC pause inside a timed draw reads as its spike); for a
   timer measured rarely, once a second or less, trust the end, not the mean; handler percentiles per tick (ticks a GC pause or other JVM stop landed in left out) and what
@@ -290,7 +295,9 @@ is known of 26.4.
   colors come from tree-sized Voronoi patches (`LeafPatches`, position only) picking from the leaf block's palette in
   `dsconfigs/seasonal_leaves.json` (`SeasonalLeaves`), each patch turning on its own day; `effects/evergreen_leaves`
   never turn. The handler hands a new `Look` over once a day (or on a setting, hold or reload) and marks the sections
-  in view dirty (`setSectionRangeDirty`), so they rebuild keeping their old look until then.
+  in view dirty (`setSectionRangeDirty`), so they rebuild keeping their old look until then, a ring of columns at a
+  time from the camera outward over 5 seconds (`effects/seasons/RingRebuild`): all at once held one frame 36-122 ms at
+  each change, the game's next buffer waiting behind thousands of mesh uploads (`seasons-mesh.json`, 2026-12-09).
   Leaf thinning (`effects/seasons/ThinnedLeaves`, `LeafThinning`): `MixinSpriteLoader` stitches the block atlas with
   three thinned copies of each leaf texture (named `leaves`, with gaps, not translucent: 25/45/65% of its pixels gone,
   in 2x2 blobs from its gaps, nested, so holes survive mipmaps), and a leaf block's quads are swapped for a copy's

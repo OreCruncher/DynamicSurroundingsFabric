@@ -17,6 +17,10 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -117,6 +121,11 @@ public final class ScenarioRunner {
     private static final double FLY_HEIGHT = 230D;
     private double flySpeed;
     private Vec3 boatMiddle = Vec3.ZERO;
+    // The window size the bench set last (0 until it sets one)
+    private int windowWidth;
+    private int windowHeight;
+    // The render distance the session started with, put back at its end (0 until read)
+    private int sessionRenderDistance;
     // Server commands that failed, from the server's thread
     private final Set<String> commandFailures = ConcurrentHashMap.newKeySet();
     private final JsonArray failedCommands = new JsonArray();
@@ -314,7 +323,8 @@ public final class ScenarioRunner {
                 mc.getMusicManager().stopPlaying();
         });
         if (this.scenario.width().isPresent() && this.scenario.height().isPresent())
-            mc.getWindow().setWindowed(this.scenario.width().getAsInt(), this.scenario.height().getAsInt());
+            this.setWindow(this.scenario.width().getAsInt(), this.scenario.height().getAsInt());
+        this.sessionRenderDistance = mc.options.renderDistance().get();
         // Its hints would sit in every screenshot
         mc.getTutorial().setStep(TutorialSteps.NONE);
         mc.options.save();
@@ -341,6 +351,15 @@ public final class ScenarioRunner {
         return true;
     }
 
+    /**
+     * The window's size, remembered so a run of the same size as the last doesn't resize it again
+     */
+    private void setWindow(int width, int height) {
+        Minecraft.getInstance().getWindow().setWindowed(width, height);
+        this.windowWidth = width;
+        this.windowHeight = height;
+    }
+
     private void queueRun(int index, Scenario.Run run) {
         var scene = this.scenario.scenes().get(run.scene());
         var result = new JsonObject();
@@ -359,6 +378,10 @@ public final class ScenarioRunner {
             int shotTick;
             boolean shot;
             boolean recorded;
+            // The step's tick the recording started at (the first recording since the game started waits longer), and
+            // how many of the scene's timed commands have run
+            int recordingTick;
+            int timedRun;
         };
 
         this.step(tag + ": settings", () -> {
@@ -371,6 +394,16 @@ public final class ScenarioRunner {
             // after it (the fog's field then asked no biomes). This scene's commands, run on arriving, set its own again
             WeatherCommandHandler.releaseHolds();
             SeasonCommandHandler.releaseHold();
+            // The run's window size, or the scenario's again after a run that had its own
+            var width = run.width().isPresent() ? run.width() : this.scenario.width();
+            var height = run.height().isPresent() ? run.height() : this.scenario.height();
+            if (width.isPresent() && height.isPresent() && (width.getAsInt() != this.windowWidth || height.getAsInt() != this.windowHeight))
+                this.setWindow(width.getAsInt(), height.getAsInt());
+            // The run's render distance, or the scenario's, or the session's own again
+            var distance = run.renderDistance().orElse(this.scenario.renderDistance().orElse(this.sessionRenderDistance));
+            var renderDistance = Minecraft.getInstance().options.renderDistance();
+            if (distance > 0 && renderDistance.get() != distance)
+                renderDistance.set(distance);
             result.addProperty("started", LocalDateTime.now().toString());
             // In the manifest from the start, so a run that fails says how far it got
             this.runResults.add(result);
@@ -382,7 +415,7 @@ public final class ScenarioRunner {
                 // Arriving to one side of the place, if the scene says so: its ground loaded before its commands run
                 if (scene.offsetX() != 0 || scene.offsetZ() != 0) {
                     var server = server();
-                    found = found.thenCompose(l -> server.submit(() -> SceneFinder.offset(server.overworld(), l, scene.offsetX(), scene.offsetZ())));
+                    found = found.thenCompose(l -> server.submit(() -> SceneFinder.offset(levelOf(server, l.dimension()), l, scene.offsetX(), scene.offsetZ())));
                 }
                 arrival.found = found;
             }
@@ -469,6 +502,23 @@ public final class ScenarioRunner {
                     throw new IllegalStateException("the profile didn't start: " + said.stream().map(c -> c.getString()).toList());
                 return false;
             }
+            // The scene's timed commands, counted from when the recording started, each listed in the manifest
+            if (arrival.recordingTick == 0 && Profiler.state() == Profiler.State.RECORDING)
+                arrival.recordingTick = this.stepTicks;
+            while (arrival.recordingTick > 0 && arrival.timedRun < scene.recordCommands().size()) {
+                var timed = scene.recordCommands().get(arrival.timedRun);
+                if (this.stepTicks - arrival.recordingTick < Math.round(timed.seconds() * TICKS_PER_SECOND))
+                    break;
+                for (var command : timed.commands())
+                    this.command(command);
+                var ran = new JsonObject();
+                ran.addProperty("at", timed.seconds());
+                ran.addProperty("tick", this.stepTicks - arrival.recordingTick);
+                if (!result.has("recordCommands"))
+                    result.add("recordCommands", new JsonArray());
+                result.getAsJsonArray("recordCommands").add(ran);
+                arrival.timedRun++;
+            }
             // The screenshot as recording starts, without the HUD (chat, the profile's indicator): hidden for a couple of
             // ticks, so a frame is drawn without it, then taken and the HUD shown again. The scene's shot commands run
             // as the HUD is hidden, and the shot waits their delay
@@ -510,8 +560,10 @@ public final class ScenarioRunner {
         var server = server();
         var remembered = this.locations.get(name);
         return server.submit(() -> {
-            var level = server.overworld();
-            if (remembered != null && (remembered.marked() || SceneFinder.stillThere(level, remembered))) {
+            var level = levelOf(server, scene.dimension() != null ? scene.dimension() : OVERWORLD);
+            // A place remembered in another dimension (the scene's has changed) is found again
+            if (remembered != null && remembered.dimension().equals(level.dimension().identifier().toString())
+                    && (remembered.marked() || SceneFinder.stillThere(level, remembered))) {
                 result.addProperty("how", remembered.marked() ? "marked" : "remembered");
                 return remembered;
             }
@@ -668,6 +720,20 @@ public final class ScenarioRunner {
         }
     }
 
+    private static final String OVERWORLD = "minecraft:overworld";
+
+    /**
+     * The server's level for a dimension's name
+     *
+     * @throws IllegalArgumentException if the world has no such dimension
+     */
+    private static ServerLevel levelOf(MinecraftServer server, String dimension) {
+        var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension)));
+        if (level == null)
+            throw new IllegalArgumentException("this world has no dimension " + dimension);
+        return level;
+    }
+
     private static MinecraftServer server() {
         var server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null)
@@ -738,6 +804,11 @@ public final class ScenarioRunner {
             SeasonCommandHandler.releaseHold();
         } catch (Exception e) {
             Library.LOGGER.warn("Bench: unable to let the /dsweather and /dsseason holds go: %s", e);
+        }
+        // The render distance a run set, back to the session's, so the next scenario isn't drawn farther
+        if (this.sessionRenderDistance > 0 && Minecraft.getInstance().options.renderDistance().get() != this.sessionRenderDistance) {
+            Minecraft.getInstance().options.renderDistance().set(this.sessionRenderDistance);
+            Minecraft.getInstance().options.save();
         }
         if (this.baseline != null) {
             try {

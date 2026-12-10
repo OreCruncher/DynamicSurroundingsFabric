@@ -3,17 +3,24 @@
 
 package org.orecruncher.dsurround.mixins.core;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.client.renderer.chunk.SectionCompiler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 import org.orecruncher.dsurround.effects.seasons.ThinnedLeaves;
+import org.orecruncher.dsurround.profiling.SectionBuildSamples;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.List;
 
 @Mixin(SectionCompiler.class)
 public class MixinSectionCompiler {
@@ -35,5 +42,35 @@ public class MixinSectionCompiler {
     @Inject(method = {COMPILE, COMPILE_NEOFORGE}, at = @At("RETURN"))
     private void dsurround$meshed(CallbackInfoReturnable<SectionCompiler.Results> cir) {
         ThinnedLeaves.meshed();
+    }
+
+    /**
+     * Times the section's build while /dsprofile records (SectionBuildSamples); one that throws still ends its timing
+     */
+    @WrapMethod(method = COMPILE)
+    private SectionCompiler.Results dsurround$timed(SectionPos pos, RenderSectionRegion region, VertexSorting sorting,
+                                                    SectionBufferBuilderPack pack, Operation<SectionCompiler.Results> original) {
+        SectionBuildSamples.buildStarted();
+        try {
+            return original.call(pos, region, sorting, pack);
+        } finally {
+            SectionBuildSamples.buildEnded();
+        }
+    }
+
+    /**
+     * NeoForge's overload, which the vanilla one forwards to and its own chunk building calls directly; a build counts
+     * once either way. Not there on Fabric, hence not required: it only feeds a recording, which then shows no builds
+     */
+    @WrapMethod(method = COMPILE_NEOFORGE, require = 0)
+    private SectionCompiler.Results dsurround$timedNeoForge(SectionPos pos, RenderSectionRegion region, VertexSorting sorting,
+                                                            SectionBufferBuilderPack pack, List<?> renderers,
+                                                            Operation<SectionCompiler.Results> original) {
+        SectionBuildSamples.buildStarted();
+        try {
+            return original.call(pos, region, sorting, pack, renderers);
+        } finally {
+            SectionBuildSamples.buildEnded();
+        }
     }
 }

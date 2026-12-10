@@ -7,8 +7,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.effects.seasons.RingRebuild;
 import org.orecruncher.dsurround.effects.seasons.SeasonalLeaves;
 import org.orecruncher.dsurround.effects.seasons.SeasonalTints;
 import org.orecruncher.dsurround.effects.seasons.ThinnedLeaves;
@@ -26,7 +28,8 @@ import org.orecruncher.dsurround.lib.seasons.compat.SimulatedSeasons;
  * Keeps what follows the season in chunks (see {@link SeasonalTints}) up to date: simulated seasons' colors, and leaf
  * thinning and falling leaves with any provider that can say where in the year it is (simulated seasons, Serene
  * Seasons, Ecliptic Seasons). Once a day, or as the settings, the held sub-season or the level change, it hands the new look over and has the chunks in view built again. They are marked
- * dirty as a block change marks them, so each keeps its old look on screen until it is built again.
+ * dirty as a block change marks them, so each keeps its old look on screen until it is built again, a ring of columns
+ * at a time from the camera outward over {@link RingRebuild#SPREAD_TICKS} ticks (all at once held a frame up to 120 ms).
  */
 public class SeasonalTintHandler extends AbstractClientHandler {
 
@@ -35,6 +38,11 @@ public class SeasonalTintHandler extends AbstractClientHandler {
     private final IModLog seasonsLog;
     // Set by a reload: the chunks in view are built again on the next tick
     private boolean rebuildWanted;
+    // The rings of chunk columns still to mark, around the section the camera was in when the look changed
+    private @Nullable RingRebuild rebuild;
+    private @Nullable ClientLevel rebuildLevel;
+    private int rebuildX;
+    private int rebuildZ;
 
     public SeasonalTintHandler(ITagLibrary tagLibrary, Configuration config, IModLog logger) {
         super("Seasonal Tints", config, logger);
@@ -67,13 +75,17 @@ public class SeasonalTintHandler extends AbstractClientHandler {
         if (changed)
             SeasonalTints.publish(next);
         if ((changed || this.rebuildWanted) && (next.any() || current.any()))
-            rebuild(level);
+            this.startRebuild(level);
         this.rebuildWanted = false;
+        if (this.rebuild != null && (this.rebuildLevel != level || !this.rebuild.tick(this::markRing)))
+            this.rebuild = null;
     }
 
     @Override
     public void onDisconnect() {
         SeasonalTints.publish(SeasonalTints.Look.OFF);
+        this.rebuild = null;
+        this.rebuildLevel = null;
     }
 
     private SeasonalTints.Look look(ClientLevel level) {
@@ -94,14 +106,33 @@ public class SeasonalTintHandler extends AbstractClientHandler {
     }
 
     /**
-     * Every chunk section in view is built again, keeping its old look until then
+     * Every chunk section in view is to be built again, keeping its old look until then: the camera's column now, the
+     * rest ring by ring (a change while one is under way starts again from the middle)
      */
-    private static void rebuild(ClientLevel level) {
+    private void startRebuild(ClientLevel level) {
         var mc = GameUtils.getMC();
-        int distance = mc.options.getEffectiveRenderDistance() + 1;
         var camera = SectionPos.of(mc.gameRenderer.mainCamera().position());
-        level.setSectionRangeDirty(camera.x() - distance, level.getMinSectionY(), camera.z() - distance,
-                camera.x() + distance, level.getMaxSectionY(), camera.z() + distance);
+        this.rebuild = new RingRebuild(mc.options.getEffectiveRenderDistance() + 1);
+        this.rebuildLevel = level;
+        this.rebuildX = camera.x();
+        this.rebuildZ = camera.z();
+    }
+
+    /**
+     * The columns of a ring, top to bottom: the square's north and south edges, then its west and east between them
+     */
+    private void markRing(int ring) {
+        var level = this.rebuildLevel;
+        if (level == null)
+            return;
+        int x = this.rebuildX, z = this.rebuildZ;
+        int minY = level.getMinSectionY(), maxY = level.getMaxSectionY();
+        level.setSectionRangeDirty(x - ring, minY, z - ring, x + ring, maxY, z - ring);
+        if (ring == 0)
+            return;
+        level.setSectionRangeDirty(x - ring, minY, z + ring, x + ring, maxY, z + ring);
+        level.setSectionRangeDirty(x - ring, minY, z - ring + 1, x - ring, maxY, z + ring - 1);
+        level.setSectionRangeDirty(x + ring, minY, z - ring + 1, x + ring, maxY, z + ring - 1);
     }
 
     @Override

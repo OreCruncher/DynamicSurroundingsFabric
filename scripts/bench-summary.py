@@ -5,7 +5,7 @@
 """
 Summarizes a bench results folder (scripts/bench/README.md): each run's recording through jfr-summary.py, the runs of
 one label averaged over the scenario's repeats, as tables to compare the settings: the frame (fps, GPU and CPU time
-drawing it), each render timer (GPU and CPU ms a frame), each client tick handler (ms a tick), with the client tick,
+drawing it, the worst second's 95th percentile and the longest frame, in ms), each render timer (GPU and CPU ms a frame), each client tick handler (ms a tick), with the client tick,
 and enhanced sound processing where a recording has it (scripts/bench/sound.json).
 
     python scripts/bench-summary.py <results folder>          (default: the newest, from bench-results/latest.txt)
@@ -25,6 +25,8 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 DRAWING = re.compile(r"drawing a frame .*mean: GPU ([\d.]+), CPU ([\d.]+)")
 FPS = re.compile(r"^\s+(\d+) fps; frame mean ([\d.]+)")
+# The worst second's 95th percentile and the longest frame: hitches, such as every section in view rebuilt at once
+PEAKS = re.compile(r"95th percentile: median [\d.]+, worst ([\d.]+); longest frame ([\d.]+)")
 # A render timer row: name, then gpu mean, gpu end, gpu peak, cpu mean, ...
 TIMER = re.compile(r"^  (\S.*?)\s+([\d.]+)\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s+[\d.]+\s+[\d.]+\s+\d+\s+\S+\s+\S+\s+\S+$")
 # A handler row: name, ran %, p50, p95, p99, max, mean a tick, share
@@ -51,6 +53,9 @@ def summarize(recording):
             continue
         if m := FPS.match(line):
             numbers["frame"]["fps"] = float(m.group(1))
+        elif m := PEAKS.search(line):
+            numbers["frame"]["p95"] = float(m.group(1))
+            numbers["frame"]["longest"] = float(m.group(2))
         elif m := DRAWING.search(line):
             numbers["frame"]["gpu"] = float(m.group(1))
             numbers["frame"]["cpu"] = float(m.group(2))
@@ -121,12 +126,13 @@ def main():
         print(f"\n== {scene} ({len(runs[labels[0]])} run(s) a label)")
         width = max(len(label) for label in labels) + 2
 
-        print(f"  {'frame':{width}} {'fps':>6} {'GPU ms':>8} {'CPU ms':>8}")
+        print(f"  {'frame':{width}} {'fps':>6} {'GPU ms':>8} {'CPU ms':>8} {'p95 worst':>10} {'longest':>8}")
         for label in labels:
             frames = [r["frame"] for r in runs[label]]
             gpu = [f.get("gpu", 0.0) for f in frames]
             line = (f"  {label:{width}} {mean([f.get('fps', 0.0) for f in frames]):6.0f} {mean(gpu):8.3f} "
-                    f"{mean([f.get('cpu', 0.0) for f in frames]):8.3f}")
+                    f"{mean([f.get('cpu', 0.0) for f in frames]):8.3f} {mean([f.get('p95', 0.0) for f in frames]):10.2f} "
+                    f"{mean([f.get('longest', 0.0) for f in frames]):8.1f}")
             print(line + (spread(gpu, 3) if args.spread else ""))
 
         timers = list(dict.fromkeys(t for label in labels for r in runs[label] for t in r["timers"]))

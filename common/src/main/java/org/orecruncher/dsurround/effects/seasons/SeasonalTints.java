@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.lib.seasons.SeasonCalendar;
+import org.orecruncher.dsurround.profiling.SectionBuildSamples;
 import org.orecruncher.dsurround.tags.BiomeTags;
 import org.orecruncher.dsurround.tags.BlockEffectTags;
 
@@ -153,7 +154,15 @@ public final class SeasonalTints {
         call.resolver = outer;
 
         try {
-            int seasonal = seasonal(current, resolver, state, pos, color);
+            // Timed in a sampled section build while /dsprofile records (SectionBuildSamples): ours alone, not the
+            // game's tint above
+            long began = SectionBuildSamples.workStarted();
+            int seasonal;
+            try {
+                seasonal = seasonal(current, resolver, state, pos, color);
+            } finally {
+                SectionBuildSamples.colorEnded(began);
+            }
             return (color & 0xFF000000) | seasonal;
         } catch (RuntimeException e) {
             // Turned off rather than failing every block of every chunk

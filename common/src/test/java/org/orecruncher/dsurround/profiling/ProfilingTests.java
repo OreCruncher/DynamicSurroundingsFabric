@@ -858,6 +858,113 @@ public class ProfilingTests {
     }
 
     @Test
+    void sectionBuildsAreCountedOnceAndOnlyWhileRecording() {
+        SectionBuildSamples.stop();
+        SectionBuildSamples.take();
+        // Not recording: nothing counted, no clock read for the season work
+        SectionBuildSamples.buildStarted();
+        assertEquals(0L, SectionBuildSamples.workStarted());
+        SectionBuildSamples.buildEnded();
+        var taken = SectionBuildSamples.take();
+        assertEquals(0L, taken.sections() + taken.sampledSections());
+
+        SectionBuildSamples.start();
+        try {
+            // NeoForge's overload inside the vanilla one: one build
+            SectionBuildSamples.buildStarted();
+            SectionBuildSamples.buildStarted();
+            SectionBuildSamples.buildEnded();
+            SectionBuildSamples.buildEnded();
+            taken = SectionBuildSamples.take();
+            assertEquals(1L, taken.sections() + taken.sampledSections());
+
+            // A stop part way through still ends the build it timed, and the next isn't counted
+            SectionBuildSamples.buildStarted();
+            SectionBuildSamples.stop();
+            SectionBuildSamples.buildEnded();
+            SectionBuildSamples.buildStarted();
+            SectionBuildSamples.buildEnded();
+            taken = SectionBuildSamples.take();
+            assertEquals(1L, taken.sections() + taken.sampledSections());
+        } finally {
+            SectionBuildSamples.stop();
+        }
+    }
+
+    @Test
+    void seasonWorkIsTimedInOneSectionInEightAndOnlyInsideABuild() {
+        SectionBuildSamples.start();
+        try {
+            SectionBuildSamples.take();
+            // Outside a build (a particle's color, on this thread): not counted
+            SectionBuildSamples.colorEnded(SectionBuildSamples.workStarted());
+            assertEquals(0L, SectionBuildSamples.take().colorCalls());
+
+            // Two whole rounds of sampling, wherever this thread's count stood: two sampled, in every build a color, a
+            // leaf block's stage and its six faces' quad lists, counted only in the sampled two
+            int builds = 2 * SectionBuildSamples.SAMPLE_EVERY;
+            for (int i = 0; i < builds; i++) {
+                SectionBuildSamples.buildStarted();
+                SectionBuildSamples.colorEnded(SectionBuildSamples.workStarted());
+                SectionBuildSamples.thinningEnded(SectionBuildSamples.workStarted());
+                for (int face = 0; face < 6; face++)
+                    SectionBuildSamples.thinningList();
+                SectionBuildSamples.buildEnded();
+            }
+            // Outside a build, a list isn't counted either
+            SectionBuildSamples.thinningList();
+            var taken = SectionBuildSamples.take();
+            assertEquals(2L, taken.sampledSections());
+            assertEquals(builds - 2L, taken.sections());
+            assertEquals(2L, taken.colorCalls());
+            assertEquals(2L, taken.thinningBlocks());
+            assertEquals(12L, taken.thinningLists());
+            assertTrue(taken.colorNanos() >= 0L && taken.thinningNanos() >= 0L);
+            assertTrue(taken.sampledBuildNanos() >= taken.colorNanos() + taken.thinningNanos());
+        } finally {
+            SectionBuildSamples.stop();
+        }
+    }
+
+    @Test
+    void sectionBuildEventsAreInTheRecording() throws Exception {
+        var file = this.folder.resolve("test.jfr");
+        var recorder = new Thread(() -> {
+            try {
+                ProfileRecording.record(file, Duration.ofSeconds(2), environment());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+        recorder.start();
+        // Builds as the chunk builders would make them, a few a tick
+        while (recorder.isAlive()) {
+            for (int i = 0; i < 4; i++) {
+                SectionBuildSamples.buildStarted();
+                SectionBuildSamples.colorEnded(SectionBuildSamples.workStarted());
+                SectionBuildSamples.buildEnded();
+            }
+            Thread.sleep(50);
+        }
+        recorder.join();
+
+        var events = RecordingFile.readAllEvents(file).stream()
+                .filter(e -> e.getEventType().getName().equals("dsurround.SectionBuilds"))
+                .toList();
+        assertFalse(events.isEmpty());
+        long sections = 0, sampled = 0, colors = 0;
+        for (var event : events) {
+            sections += event.getInt("sections");
+            sampled += event.getInt("sampledSections");
+            colors += event.getLong("colorCalls");
+        }
+        assertTrue(sections > 0);
+        assertTrue(sampled > 0);
+        // One color a build, timed only in the sampled ones
+        assertEquals(sampled, colors);
+    }
+
+    @Test
     void blockQueriesEventsHoldWhatWasCounted() throws Exception {
         var file = this.folder.resolve("test.jfr");
         try (var recording = new Recording()) {
@@ -1075,7 +1182,7 @@ public class ProfilingTests {
                     .map(p -> p.getFileName().toString())
                     .sorted()
                     .toList();
-            assertEquals(List.of("AuroraEvent.java", "BlockQueriesEvent.java", "EnhancedSoundsEvent.java", "EnvironmentEvent.java", "FeatureEvent.java", "FramesEvent.java", "HandlerTickEvent.java", "ModEvent.java", "ParticlesEvent.java", "ProfileRecording.java", "ProfileSummary.java", "RandomBlockSamplesEvent.java", "RealisticAuroraEvent.java", "RenderTimerEvent.java"), users);
+            assertEquals(List.of("AuroraEvent.java", "BlockQueriesEvent.java", "EnhancedSoundsEvent.java", "EnvironmentEvent.java", "FeatureEvent.java", "FramesEvent.java", "HandlerTickEvent.java", "ModEvent.java", "ParticlesEvent.java", "ProfileRecording.java", "ProfileSummary.java", "RandomBlockSamplesEvent.java", "RealisticAuroraEvent.java", "RenderTimerEvent.java", "SectionBuildsEvent.java"), users);
         }
     }
 }

@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.mixins.core.MixinSpriteContentsAccessor;
+import org.orecruncher.dsurround.profiling.SectionBuildSamples;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -222,8 +223,18 @@ public final class ThinnedLeaves {
         var blocks = meshing.blocks;
         if (state == null || blocks == null)
             return quads;
-        if (meshing.stage < 0)
-            meshing.stage = SeasonalTints.thinningStage(look, blocks, state, meshing.x, meshing.y, meshing.z, meshing.scratch);
+        // While /dsprofile records, in a sampled section build (SectionBuildSamples): every call counted, a call for
+        // each face, and the block's stage, worked out on its first, timed. Not every call: two clock reads each were
+        // most of a call's time
+        SectionBuildSamples.thinningList();
+        if (meshing.stage < 0) {
+            long began = SectionBuildSamples.workStarted();
+            try {
+                meshing.stage = SeasonalTints.thinningStage(look, blocks, state, meshing.x, meshing.y, meshing.z, meshing.scratch);
+            } finally {
+                SectionBuildSamples.thinningEnded(began);
+            }
+        }
         if (meshing.stage == 0)
             return quads;
 

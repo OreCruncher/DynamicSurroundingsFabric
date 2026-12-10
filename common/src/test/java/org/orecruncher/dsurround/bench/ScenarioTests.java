@@ -9,8 +9,10 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -63,6 +65,17 @@ public class ScenarioTests {
     }
 
     @Test
+    void everyScenarioReads() throws Exception {
+        // A scenario that doesn't read fails only once a bench run reaches it, in the middle of a chain
+        try (var files = Files.list(Path.of("../scripts/bench"))) {
+            var names = files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".json")).toList();
+            assertFalse(names.isEmpty());
+            for (var name : names)
+                assertDoesNotThrow(() -> Scenario.read(Path.of("../scripts/bench/" + name)), name);
+        }
+    }
+
+    @Test
     void movedScenariosHaveNoSidewaysTeleport() throws Exception {
         // A sideways tp in the commands lands the stage's fills where nothing is loaded yet: they fail, and the player
         // falls to the ground. Raised stages stand aside with "offset" instead (README.md, "Raised stages")
@@ -84,6 +97,53 @@ public class ScenarioTests {
                  "runs": [{"scene": "stage"}]}""");
         assertEquals(List.of("fill again"), scenario.scenes().get("stage").settledCommands());
         assertEquals(List.of(), scenario.scenes().get("plain").settledCommands());
+    }
+
+    @Test
+    void scenesMayRunCommandsPartWayThroughTheRecording() {
+        var scenario = parse("""
+                {"scenes": {"turn": {"recordCommands": [{"at": 20, "commands": ["dsseason early_winter"]},
+                                                        {"at": 5, "commands": ["dsseason late_autumn", "say hi"]}]},
+                            "plain": {}},
+                 "runs": [{"scene": "turn"}]}""");
+        var timed = scenario.scenes().get("turn").recordCommands();
+        // In the order they run, whatever the file's
+        assertEquals(List.of(5D, 20D), timed.stream().map(Scenario.Timed::seconds).toList());
+        assertEquals(List.of("dsseason late_autumn", "say hi"), timed.getFirst().commands());
+        assertEquals(List.of(), scenario.scenes().get("plain").recordCommands());
+    }
+
+    @Test
+    void aRunMayHaveAWindowSizeOfItsOwn() {
+        var scenario = parse("""
+                {"video": {"width": 1920, "height": 1080}, "scenes": {"desert": {}},
+                 "runs": [{"label": "4k", "scene": "desert", "video": {"width": 3840, "height": 2160}},
+                          {"label": "1080p", "scene": "desert"}]}""");
+        assertEquals(OptionalInt.of(3840), scenario.runs().get(0).width());
+        assertEquals(OptionalInt.of(2160), scenario.runs().get(0).height());
+        // The scenario's, then
+        assertTrue(scenario.runs().get(1).width().isEmpty());
+    }
+
+    @Test
+    void aRenderDistanceForTheScenarioOrARun() {
+        var scenario = parse("""
+                {"video": {"renderDistance": 16}, "scenes": {"forest": {}},
+                 "runs": [{"label": "far", "scene": "forest", "video": {"renderDistance": 32}},
+                          {"label": "usual", "scene": "forest"}]}""");
+        assertEquals(OptionalInt.of(16), scenario.renderDistance());
+        assertEquals(OptionalInt.of(32), scenario.runs().get(0).renderDistance());
+        assertTrue(scenario.runs().get(1).renderDistance().isEmpty());
+    }
+
+    @Test
+    void aSceneMayBeInAnotherDimension() {
+        var scenario = parse("""
+                {"scenes": {"lava": {"biome": "minecraft:basalt_deltas", "dimension": "minecraft:the_nether"}, "plain": {}},
+                 "runs": [{"scene": "lava"}]}""");
+        assertEquals("minecraft:the_nether", scenario.scenes().get("lava").dimension());
+        // The Overworld, then
+        assertNull(scenario.scenes().get("plain").dimension());
     }
 
     @Test
@@ -165,6 +225,16 @@ public class ScenarioTests {
                 {"repeats": 3, "scenes": {"s": {}},
                  "runs": [{"label": "a", "scene": "s"}, {"label": "b", "scene": "s"}]}""");
         assertEquals(List.of("a", "b", "b", "a", "a", "b"), scenario.order().stream().map(Scenario.Run::label).toList());
+    }
+
+    @Test
+    void aRunMadeOnceComesFirstAndIsNotRepeated() {
+        // Wherever it is in the list: the session's first run reads high, so it goes ahead of every measured one
+        var scenario = parse("""
+                {"repeats": 2, "scenes": {"s": {}},
+                 "runs": [{"label": "a", "scene": "s"}, {"label": "prime", "scene": "s", "once": true},
+                          {"label": "b", "scene": "s"}]}""");
+        assertEquals(List.of("prime", "a", "b", "b", "a"), scenario.order().stream().map(Scenario.Run::label).toList());
     }
 
     @Test

@@ -582,6 +582,46 @@ def block_queries(jfr, recording):
               f"{total('traceNanos') / rays:.0f} ns a ray (a calculation's fixed cost shared out over its rays)")
 
 
+def section_builds(jfr, recording):
+    """Chunk sections built and their time, and in the sampled ones our season work's share of a build"""
+    seconds = [fields for _, fields, _ in events(jfr, recording, ["dsurround.SectionBuilds"], 1)]
+    if not seconds:
+        return
+    total = lambda key: sum(int(number(f.get(key))) for f in seconds)
+    sections, sampled = total("sections"), total("sampledSections")
+    print(f"\n== Section builds ({len(seconds)} seconds; chunk sections built on the builder threads, timed around "
+          f"SectionCompiler.compile; in one section in eight our seasonal colors and leaf thinning timed too, a block "
+          f"at a time, so those builds read a little dear and are kept apart)")
+    if not sections and not sampled:
+        # Every recording builds some sections, if only as the player turns: none means nothing was timed
+        print("  none timed: the game's section builds weren't hooked (another mod building chunks, such as Sodium), "
+              "or nothing was built")
+        return
+    if sections:
+        build = total("buildNanos")
+        print(f"  builds: {sections / len(seconds):.1f} a second, {build / sections / 1000:.0f} us a section, "
+              f"{build / 1e6 / len(seconds):.2f} ms a second over all the builder threads")
+    peak = max(seconds, key=lambda f: int(number(f.get("sections"))) + int(number(f.get("sampledSections"))))
+    print(f"  busiest second: {int(number(peak.get('sections'))) + int(number(peak.get('sampledSections')))} sections")
+    if sampled:
+        sampled_ns = total("sampledBuildNanos")
+        colors, color_ns = total("colorCalls"), total("colorNanos")
+        thins, thin_ns, lists = total("thinningBlocks"), total("thinningNanos"), total("thinningLists")
+        print(f"  sampled: {sampled} sections, {sampled_ns / sampled / 1000:.0f} us a section")
+        if colors:
+            print(f"    seasonal colors: {colors / sampled:.0f} a section, {color_ns / colors:.0f} ns each, "
+                  f"{100 * color_ns / sampled_ns:.1f}% of the sampled builds' time")
+        else:
+            print("    seasonal colors: none (seasons off, or no seasonal tint in view)")
+        if thins:
+            # The stage, once a leaf block, is timed; the quad lists asked for after it, a lookup a face, only counted
+            print(f"    leaf thinning: {thins / sampled:.0f} leaf blocks a section, their stage {thin_ns / thins:.0f} ns each, "
+                  f"{100 * thin_ns / sampled_ns:.1f}% of the sampled builds' time; {lists / sampled:.0f} quad lists a "
+                  f"section looked up, untimed")
+        else:
+            print("    leaf thinning: none (no thinning in this season, Fast leaves, or no leaves)")
+
+
 def callers(jfr, recording, args):
     mods, nearest, ours, total = Counter(), Counter(), Counter(), 0
     for _, fields, frames in events(jfr, recording, ["jdk.ExecutionSample"]):
@@ -750,6 +790,7 @@ def main():
     random_block_samples(jfr, recording, args)
     enhanced_sounds(jfr, recording)
     block_queries(jfr, recording)
+    section_builds(jfr, recording)
 
     by_thread = Counter()
     methods = defaultdict(Counter)

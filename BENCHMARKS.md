@@ -48,6 +48,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-12-09: ground fog cells kept (`ground-fog-field.json`)](#results-2026-12-09-ground-fog-cells-kept-ground-fog-fieldjson)
 - [Results, 2026-12-09: random block effects from the game's display tick](#results-2026-12-09-random-block-effects-from-the-games-display-tick)
 - [Measured, 2026-12-09: the biome survey and building a biome](#measured-2026-12-09-the-biome-survey-and-building-a-biome)
+- [Results, 2026-12-09: simulated seasons and heat haze](#results-2026-12-09-simulated-seasons-and-heat-haze)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -1684,6 +1685,119 @@ for a minute each. Asked by 1.12.2's notes before changing either.
   first build in a session pays it). The first build after joining took 67 ms (classes loading), the first mod biome
   32 ms (its jar's files opened), one ocean 12 ms. 23 biomes were built in two minutes, the last two minutes in. A
   build's selectors are compiled once (kept on the script and by its text), so a biome built late costs the same.
+
+## Results, 2026-12-09: simulated seasons and heat haze
+
+NeoForge, OpenGL unless marked, 1920x1080, the machine above, on `OreCruncher/26.3-5.4.0` (5.4.0 work, `faccd1c6` with
+the changes below uncommitted). Two repeats of each label, A B, B A. Seasons scenarios ran with `-Pseasons=none`
+(`bench-chain.py` adds it), as with Serene Seasons, the bench's default, simulated seasons stand aside. New in the
+bench for these: commands part way through a recording (`recordCommands`), a run's own window size and render distance,
+and scenes in another dimension. Frame GPU and CPU are ms a frame, means over the recording.
+
+### Seasons standing still (`seasons.json`)
+
+A forest at noon, simulated seasons off against on, each season held with `/dsseason`.
+
+| Run | fps | Frame GPU | Frame CPU |
+|---|---|---|---|
+| summer off / on | 853 / 863 | 0.835 / 0.822 | 0.482 / 0.478 |
+| autumn off / on | 864 / 862 | 0.822 / 0.826 | 0.479 / 0.470 |
+| winter off / on | 869 / 917 | 0.820 / 0.758 | 0.475 / 0.484 |
+| winter on, leaves not thinned | 844 | 0.840 | 0.510 |
+| dark forest winter off / on | 649 / 666 | 1.176 / 1.159 | 0.487 / 0.472 |
+| late autumn gale, falling leaves off / on | 832 / 816 | 0.862 / 0.863 | 0.498 / 0.511 |
+
+- Seasonal colors cost nothing once a season is drawn: they are in the chunk meshes.
+- Thinned winter leaves draw faster than full ones (GPU 0.758 against 0.820 off, 0.840 with thinning off).
+- Falling leaves in a gale (up to 30% a display tick sample) cost about 2% of the frame rate, on the CPU (0.511
+  against 0.498).
+- The Seasonal Tints handler isn't among the seven costliest handlers in any run (under about 0.015 ms a tick).
+
+### A change of season (`seasons-mesh.json`, `seasons-far.json`)
+
+Mid summer to late autumn 10 seconds into the recording, early winter at 20 (`recordCommands`). Longest frame and
+lowest frame rate (of `dsurround.Frames`' once-a-second samples) in the 6 seconds after each change, each repeat:
+
+| Build, run | Season on | Season off | Elsewhere in the recordings |
+|---|---|---|---|
+| Before, OpenGL | 67.0 ms, 122 ms | 13.0 ms, 13.0 ms | 10-20 ms |
+| Before, potato CPU | 86.7 ms, 81.3 ms | 7.2 ms (and 193 ms, the session's first run) | 10-25 ms |
+| `RingRebuild`, OpenGL | 15.8 ms, 10.3 ms | 20.5 ms, 8.5 ms | 13-17 ms |
+| `RingRebuild`, potato CPU | 12.7 ms, 7.5 ms | 23.4 ms, 10.1 ms | 11-17 ms |
+| `RingRebuild`, Vulkan | 13.0 ms, 11.8 ms | 34.1 ms, 10.7 ms | 11-20 ms |
+| `RingRebuild`, render distance 32 | 12.0 ms, 12.3 ms | 17.9 ms, 16.0 ms | 11-19 ms |
+
+- Before, a change marked every section in view dirty at once (`setSectionRangeDirty`). They rebuilt within a few
+  frames, and the burst of mesh uploads made the game's next `StagedVertexBuffer` pool buffer stall as it was mapped
+  (`glMapNamedBufferRange`), holding one frame for 36-122 ms: the render thread's samples in the long frames were
+  there.
+- `effects/seasons/RingRebuild` marks a ring of columns at a time from the camera out, over 100 ticks
+  (`SPREAD_TICKS`), and the long frame is gone: what is left is no longer than the off runs' own spikes.
+- The rebuild costs frame rate while it runs instead: at render distance 32 the lowest second was 711-780 fps against
+  about 880 around it, for about 4 seconds a change. A change comes once a game day.
+- The off runs' longer frames (20.5, 23.4, 34.1, 17.9 ms, and the potato's 193 ms) are all repeat 1 of `turn-off`, which
+  with A B, B A is the session's first recording: the game settling. The Vulkan one had 6 GC pauses, the longest
+  27.3 ms. Their repeat 2, later in the same sessions, was 7.2-16 ms. Both scenarios now start with a `prime` run made
+  once (`"once": true`), so no measured label is the session's first; these numbers are from before that.
+- The Vulkan run was made with the ring rebuild already in (the chain recompiles for each scenario), so it has no
+  before.
+- Flying over the forest in late autumn at 0.55 blocks a tick, new chunks built with seasonal colors and thinning:
+  906 fps on against 914 off, frame GPU 0.732 against 0.721 (`seasons-mesh.json`'s `flying` runs).
+- The potato runs are `runClientBenchPotatoCpu` (4 logical CPUs, 2 GB heap).
+
+### Section builds with seasons (`seasons-mesh.json`, `dsurround.SectionBuilds`)
+
+The section build event (`profiling/SectionBuildSamples`), run twice the same evening. Clean builds are the sections
+that didn't time our work, ms a section on the builder threads:
+
+| Run | Sections a second | Seasons off | Seasons on |
+|---|---|---|---|
+| Flying over new autumn terrain, first run | about 40 | 3.78 / 3.63 | 4.36 / 4.46 |
+| Same, second run | about 38 | 3.95 / 3.64 | 4.18 / 4.18 |
+| Season change | 1-2 off / 34 on | 2.1-2.2 (almost nothing rebuilt) | 3.2 (184-190 in the busiest second) |
+
+- With seasons on a section takes 0.4-0.7 ms longer to build (10-19%), on the game's builder threads: the frame rate
+  didn't move (flying 1008 fps on against 998 off).
+- In the sampled sections (one in eight): seasonal colors 60-80 a section at 0.5-0.7 us, about 1% of a build; leaf
+  thinning's stage, worked out once a leaf block from its neighbors, 1,900-2,200 blocks a section at 68-81 ns, 3-5%.
+  The rest of the difference is likely the 11,000-12,600 quad lists a section asks for while thinning (a lookup a
+  face, counted, not timed), and anything else the hooks touch.
+- The first run timed thinning at every quad list: two clock reads each were most of a call's time, and the sampled
+  builds came out 0.6-1.3 ms dearer than the clean ones. It now times the stage once a block; the sampled builds are
+  within the clean ones' spread.
+- Both runs had long frames this event doesn't explain: 96 and 123 ms in seasons-off change windows of the first,
+  24 and 32.5 ms in seasons-on windows of the second (10-16 ms in the earlier sessions). No GC pause at them, the
+  render thread's few samples ordinary. The machine wasn't idle (a browser open on it); check again in an idle chain.
+
+### Heat haze (`heat-haze.json`, `screen-passes.json`, `nether-haze.json`)
+
+The haze is one screen pass, so its cost follows the pixels and the haze's reach; the heat field (lava, magma, hot
+fluids near the camera) is cheap on the CPU (Heat Haze Handler about 0.02 ms a tick, its CPU draw time about 0.01 ms).
+Heat Haze timer GPU ms a frame, and the frame:
+
+| Scene | Haze GPU | Frame GPU off / on | fps off / on |
+|---|---|---|---|
+| Desert, held at 100% (`screen-passes.json`) | 0.133 | 0.551 / 0.599 | 1142 / 1098 |
+| Desert, held at 100%, 3840x2160 | 0.578 | 0.818 / 1.403 | 800 / 538 |
+| Swamp in rain, ground fog and haze held (`screen-passes.json`) | 0.105 | 1.157 / 1.230 | 626 / 619 |
+| Same, 3840x2160 | 0.592 | 3.351 / 3.955 | 236 / 210 |
+| Nether wastes, a lava sea's shore (`nether-haze.json`) | 0.251 | 0.736 / 0.970 | 962 / 785 |
+| Basalt deltas, among lava pools | 0.234 | 0.541 / 0.690 | 1210 / 1017 |
+| Crimson forest, no lava near | 0.115 | 0.966 / 1.079 | 800 / 731 |
+
+On Vulkan (`-PgraphicsBackend=vulkan`), the same scenes: desert 0.128 ms (0.647 at 4K), swamp stack 0.105 (0.623 at 4K
+over ground fog's 1.76), and `heat-haze.json`'s pool of lava dug in the plains 0.26 ms (frame GPU 0.863 against 1.123).
+On OpenGL, on 2026-12-08, that pool, a lavafall and lava from a ceiling each added 0.24-0.25 ms of frame GPU.
+
+- No hitches: the longest frames with haze on are no longer than with it off (Nether wastes 12.5 against 21.5 ms).
+- Near lava it costs about twice the desert's, as more of the screen is bent. At 4K the desert's is 0.58 ms, so a
+  Nether scene at 4K is likely about 1 ms (not measured). The Low preset turns it off.
+- Screenshots compared off against on showed the haze drawn on both renderers (the desert's on Vulkan changed 7.1% of
+  the pixels, 9.9% on OpenGL; over lava 37%).
+- The Nether scenes stand on the ground nearest a little above the lava sea, in air, with 40 blocks of clear view
+  ahead, and put out fire near the player as they arrive and as the warm-up starts (`SceneFinder.groundY`,
+  `openView`). The first tries stood on the bedrock roof, in fire (the fire's overlay filled the screen), and facing a
+  netherrack wall: check a roofed scene's screenshots.
 
 ## Rerunning
 

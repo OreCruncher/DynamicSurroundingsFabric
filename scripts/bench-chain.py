@@ -14,6 +14,7 @@ the logs (summary.txt).
     python scripts/bench-chain.py --only aurora clouds             these only
     python scripts/bench-chain.py --skip gpu-drops-wide            all but these
     python scripts/bench-chain.py --list                           only list what would run
+    python scripts/bench-chain.py --gradle-arg=-PgraphicsBackend=vulkan      added to every scenario's run (repeatable)
 
 Left out unless named with --only (SKIPPED gives why): the scenarios that need a sound device (run those first, by
 hand, while someone is there to check the sound started), those for listening to or looking at, and the ones not
@@ -46,7 +47,17 @@ SKIPPED = {
 
 # Longest a scenario may take before its game is stopped (the bench's steps have their own limits; this is for a
 # game that hangs outright). The longest on 26.3 took about 15 minutes.
+# Gradle arguments a scenario needs beyond the platform's run (its header comment says why)
+EXTRA_ARGS = {
+    "seasons": ["-Pseasons=none"],
+    "seasons-mesh": ["-Pseasons=none"],
+    "seasons-far": ["-Pseasons=none"],
+}
+
 SCENARIO_TIMEOUT = 60 * 60
+# The display timeouts a chain found, kept until it puts them back: a chain killed before then (its task stopped) leaves
+# them here, and the next chain restores them first rather than taking "off" for the user's setting
+SAVED_TIMEOUTS = ROOT / "build" / "bench-chain" / "display-timeouts.json"
 
 
 def powershell(command):
@@ -81,12 +92,12 @@ def latest_results(platform):
     return Path(latest.read_text(encoding="utf-8").strip()).resolve()
 
 
-def run_scenario(platform, task, name, log_folder):
+def run_scenario(platform, task, name, log_folder, gradle_args=()):
     started = datetime.now()
     before = latest_results(platform)
     log = log_folder / f"{name}.log"
     gradlew = str(ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew"))
-    command = [gradlew, f":{platform}:{task}", f"-Pscenario=scripts/bench/{name}.json"]
+    command = [gradlew, f":{platform}:{task}", f"-Pscenario=scripts/bench/{name}.json", *EXTRA_ARGS.get(name, []), *gradle_args]
     with open(log, "w", encoding="utf-8", errors="replace") as out:
         try:
             code = subprocess.run(command, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, timeout=SCENARIO_TIMEOUT).returncode
@@ -120,6 +131,8 @@ def main():
     parser.add_argument("--skip", nargs="+", default=[], metavar="SCENARIO")
     parser.add_argument("--no-retry", action="store_true", help="don't run unfinished scenarios again")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--gradle-arg", dest="gradle_args", action="append", default=[], metavar="ARG",
+                        help="added to every scenario's Gradle run, as --gradle-arg=-PgraphicsBackend=vulkan (repeatable)")
     args = parser.parse_args()
 
     every = sorted(p.stem for p in BENCH.glob("*.json"))
@@ -135,7 +148,7 @@ def main():
 
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    print(f"{len(chain)} scenarios on {args.platform} ({args.task}), commit {commit}{' with uncommitted changes' if dirty else ', clean tree'}")
+    print(f"{len(chain)} scenarios on {args.platform} ({' '.join([args.task, *args.gradle_args])}), commit {commit}{' with uncommitted changes' if dirty else ', clean tree'}")
     for name in chain:
         print(f"  {name}")
     if not args.only:
@@ -145,6 +158,12 @@ def main():
 
     log_folder = ROOT / "build" / "bench-chain" / datetime.now().strftime("%Y%m%d-%H%M%S")
     log_folder.mkdir(parents=True, exist_ok=True)
+    if SAVED_TIMEOUTS.exists():
+        saved = json.loads(SAVED_TIMEOUTS.read_text(encoding="utf-8"))
+        print(f"A chain was stopped before putting the display timeouts back: restoring AC {saved['AC'] // 60} min, "
+              f"DC {saved['DC'] // 60} min", flush=True)
+        set_display_timeouts(saved["AC"] // 60, saved["DC"] // 60)
+        SAVED_TIMEOUTS.unlink()
     timeouts = display_timeouts()
     # Turned off only when they can be put back: restoring a guess would leave the user's setting lost
     keep_display_on = "AC" in timeouts and "DC" in timeouts
@@ -155,17 +174,18 @@ def main():
     chain_started = time.time()
     try:
         if keep_display_on:
+            SAVED_TIMEOUTS.write_text(json.dumps(timeouts), encoding="utf-8")
             set_display_timeouts(0, 0)
         for i, name in enumerate(chain, 1):
             print(f"[{i}/{len(chain)}] {name} ...", flush=True)
-            r = run_scenario(args.platform, args.task, name, log_folder)
+            r = run_scenario(args.platform, args.task, name, log_folder, args.gradle_args)
             results.append(r)
             print("    " + describe(r), flush=True)
         if not args.no_retry:
             for r in [r for r in results if not r["finished"]]:
                 print(f"[again] {r['name']} ...", flush=True)
                 (log_folder / "again").mkdir(exist_ok=True)
-                again = run_scenario(args.platform, args.task, r["name"], log_folder / "again")
+                again = run_scenario(args.platform, args.task, r["name"], log_folder / "again", args.gradle_args)
                 again["again"] = True
                 results.append(again)
                 print("    " + describe(again), flush=True)
@@ -173,9 +193,10 @@ def main():
         # Back to what it was, in whole minutes as powercfg sets it
         if keep_display_on:
             set_display_timeouts(timeouts["AC"] // 60, timeouts["DC"] // 60)
+            SAVED_TIMEOUTS.unlink(missing_ok=True)
 
     hours = (time.time() - chain_started) / 3600
-    lines = [f"Chain of {len(chain)} scenarios on {args.platform} ({args.task}), commit {commit}"
+    lines = [f"Chain of {len(chain)} scenarios on {args.platform} ({' '.join([args.task, *args.gradle_args])}), commit {commit}"
              f"{' with uncommitted changes' if dirty else ', clean tree'}, {hours:.1f} hours",
              f"Logs in {log_folder}", ""]
     lines += [("again: " if r.get("again") else "") + describe(r) for r in results]
