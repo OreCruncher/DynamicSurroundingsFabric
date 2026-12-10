@@ -467,7 +467,10 @@ is known of 26.4.
   pass:
   - Soft particles are drawn inside the open pass, so they read the previous frame's depth, copied in the particle lights
     phase: there is no gap to copy this frame's in, with Improved Transparency off. The copy is one frame old in a fast
-    turn; the fade hides most of it. With it on they read this frame's, copied before its stages
+    turn; the fade hides most of it. It is made only while something reads it: soft particles about, in view or not
+    (`DepthDemand`: each says so as it ticks, or turning toward one would show a frame of hard edges; a new one that
+    isn't a `SoftPuffParticle` calls `SoftParticles.keepDepth()` in its `tick`), or lights or streaks that frame (timer
+    `Scene Depth`). With it on they read this frame's, copied before its stages
     (`SoftParticles.captureBeforeTransparency`), and so does everything else that reads the copy: point lights, ground
     fog, dust. That copy also goes back to the main target before our effects draw, or mist in the depth hides clouds and
     weather behind it in a hole of its shape. So all of them see solid things only: with it on, clouds, rain and fog

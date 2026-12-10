@@ -99,6 +99,7 @@ public class FrostBreathParticle extends SingleQuadParticle {
 
     @Override
     public void tick() {
+        SoftParticles.keepDepth();
         this.xo = this.x;
         this.yo = this.y;
         this.zo = this.z;

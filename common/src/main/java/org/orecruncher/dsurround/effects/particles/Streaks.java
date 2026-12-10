@@ -95,6 +95,13 @@ public final class Streaks {
     }
 
     /**
+     * Whether there are streaks waiting to be drawn
+     */
+    static boolean hasStreaks() {
+        return begun && QUADS.vertexCount() > 0;
+    }
+
+    /**
      * Draws the streaks recorded this frame into {@code target}, then forgets them. Called outside any render pass,
      * after the scene's depth has been captured.
      *

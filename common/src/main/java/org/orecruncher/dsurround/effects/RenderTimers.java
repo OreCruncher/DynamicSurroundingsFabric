@@ -14,6 +14,7 @@ import org.orecruncher.dsurround.effects.halo.HaloRenderer;
 import org.orecruncher.dsurround.effects.lightning.LightningRenderer;
 import org.orecruncher.dsurround.effects.particles.ParticleLayerTimers;
 import org.orecruncher.dsurround.effects.particles.PointLights;
+import org.orecruncher.dsurround.effects.particles.SoftParticles;
 import org.orecruncher.dsurround.effects.particles.Streaks;
 import org.orecruncher.dsurround.effects.precipitation.PrecipitationShaders;
 import org.orecruncher.dsurround.effects.rainbow.RainbowRenderer;
@@ -51,6 +52,7 @@ public final class RenderTimers {
             LightningRenderer.RENDER_TIMER,
             CloudRenderer.RENDER_TIMER,
             CloudRenderer.FIELD_TIMER,
+            SoftParticles.DEPTH_TIMER,
             PointLights.RENDER_TIMER,
             Streaks.RENDER_TIMER,
             ParticleLayerTimers.MIST,
