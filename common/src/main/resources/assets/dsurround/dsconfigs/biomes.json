@@ -95,9 +95,7 @@
   },
   {
     "biomeSelector": "SAVANNA",
-    "_comment": "Basic Savanna",
-    "priority": 100,
-    "clearSounds": true,
+    "_comment": "Basic Savanna: African bush (the loops are South African), on top of the winds, calls and music other rules give it",
     "acoustics": [
       {
         "factory": "biome.savanna.day",
@@ -335,8 +333,8 @@
     "heatHaze": 0.4
   },
   {
-    "biomeSelector": "def.isOpenLand() && !(MUSHROOM || SNOWY || SWAMP || JUNGLE || BEACH || WASTELAND || WET)",
-    "_comment": "Coyote",
+    "biomeSelector": "def.isOpenLand() && !(MUSHROOM || SNOWY || SWAMP || JUNGLE || BEACH || WASTELAND || WET || SAVANNA)",
+    "_comment": "Coyote: North America's, not the African savanna's",
     "acoustics": [
       {
         "factory": "coyote",
@@ -407,8 +405,8 @@
     ]
   },
   {
-    "biomeSelector": "!(UNDERGROUND || def.isShallowOcean() || def.isOtherDimension()) && !(MUSHROOM || DEAD || SWAMP || JUNGLE || WASTELAND || SNOWY)",
-    "_comment": "Raptors: hawks and eagles, as often as each other, and rarer than the common birds",
+    "biomeSelector": "!(UNDERGROUND || def.isShallowOcean() || def.isOtherDimension()) && !(MUSHROOM || DEAD || SWAMP || JUNGLE || WASTELAND || SNOWY || SAVANNA)",
+    "_comment": "Raptors: hawks and eagles, as often as each other, and rarer than the common birds. Not savannas: these are North America's red-shouldered hawk and bald eagle",
     "acoustics": [
       {
         "factory": "raptor",
@@ -421,6 +419,23 @@
         "conditions": "def.isFairDay()",
         "type": "mood",
         "weight": 2
+      }
+    ]
+  },
+  {
+    "biomeSelector": "SAVANNA",
+    "_comment": "Savannas: black-backed jackals at night, African fish eagles by day. Each is the only call there at its time, so they take half the usual chance rather than every call (after Animal calls, which sets the chance)",
+    "moodSoundChance": "def.callChance() * 0.5",
+    "acoustics": [
+      {
+        "factory": "jackal",
+        "conditions": "def.isFairNight()",
+        "type": "mood"
+      },
+      {
+        "factory": "fish_eagle",
+        "conditions": "def.isFairDay()",
+        "type": "mood"
       }
     ]
   },

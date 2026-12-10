@@ -1,0 +1,53 @@
+{
+  "name": "fish_eagle",
+  "source": {
+    "title": "VISARENDE.mp3",
+    "url": "https://freesound.org/people/dawidsounds/sounds/130501/",
+    "author": "dawidsounds",
+    "license": "CC0",
+    "file": "130501__dawidsounds__visarende.mp3",
+    "notes": "44.1 kHz stereo MP3, 10.8 s: a pair of African fish eagles in Ndumo nature reserve, South Africa. The calls sit at 1.2-1.5 kHz with harmonics to 3 kHz, up to 32 dB over the floor. Another bird chirps at 4-5 kHz, with hard clicks, at 2.2-3.4 s and 8.3-10.6 s, so the clips keep clear of it and the low-pass takes what is left; the last phrase (8.7-9.6 s) is under it and left out. A stand-in for the tawny eagle, which has no recording with a commercial-use license on Freesound or Commons. Chosen by ear (2026-12-09): filters alone left the background audible, and the denoise only a little less; the gate between calls (the barred owl's settings) took it 8-12 dB further. A high shelf (-6 dB above 2 kHz) softens the harmonics at 2.5-3 kHz.",
+    "prepare": "python scripts/sound-clean.py <file> fish_eagle_clean.wav --highpass 600 --lowpass 3500 --denoise -12, then --source fish_eagle_clean.wav"
+  },
+  "settings": {
+    "highpass": 600,
+    "lowpass": 3500,
+    "pad_before": 0.0,
+    "pad_after": 0.0,
+    "fade_in": 0.03,
+    "fade_out": 0.25,
+    "target_rms_peak": -12.5,
+    "treble": [
+      -6,
+      2000
+    ],
+    "gate": {
+      "threshold": -24.5,
+      "range": 12,
+      "ratio": 3,
+      "attack": 8,
+      "release": 300,
+      "knee": 3
+    }
+  },
+  "clips": [
+    {
+      "file": "ambient/birds/fish_eagle1",
+      "start": 0.3,
+      "end": 1.52,
+      "notes": "the long first call and two short ones"
+    },
+    {
+      "file": "ambient/birds/fish_eagle2",
+      "start": 3.08,
+      "end": 5.3,
+      "notes": "a run of short calls"
+    },
+    {
+      "file": "ambient/birds/fish_eagle3",
+      "start": 5.33,
+      "end": 7.5,
+      "notes": "the long call and its run"
+    }
+  ]
+}

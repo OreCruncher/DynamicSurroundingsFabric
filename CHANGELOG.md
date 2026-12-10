@@ -5,6 +5,7 @@
 * Seasons: trees thin out and drop more leaves through autumn, stand bare in winter and leaf out again in spring (with Fancy leaves), and dry windstorms blow through on some autumn and early spring days. **This happens with any seasons mod: Serene Seasons, Ecliptic Seasons, or the new simulated seasons.** Each can be turned off in Season Options. See [Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/seasons.html)
 * Simulated seasons, for worlds without a seasons mod: a year shared by every player in a world, with autumn colors, winter snow and a length you set for each season. Off by default; the World preset turns them on, and `/dsseason` shows or holds the season
 * More leaves fall in a strong wind, and oak, birch and the other tinted leaves drift with it as cherry petals do
+* Savannas have calls of their own: black-backed jackals at night and African fish eagles by day
 
 **Fixes**
 * **Visuals**
@@ -16,6 +17,7 @@
 * **Sound**
   * Wasteland wind blew in the Nether, the void and sulfur caves, and on top of the desert wind in badlands; it now plays only in the Overworld's other wastelands, and as quietly as Windswept's
   * Wolves howled in jungles (the sparse jungle keeps them), and ravens called on snowy beaches
+  * Savannas lost their storm wind, Windswept Savanna its wind, and the music packs' night, village and season music; they now call with African animals (below) rather than North America's coyotes, hawks and eagles
   * Storm wind didn't blow in a biome another mod hands the world, or in a modded dimension's biome that isn't tagged with its dimension
 * **Interface**
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines

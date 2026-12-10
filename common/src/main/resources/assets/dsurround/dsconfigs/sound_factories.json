@@ -708,6 +708,22 @@
     }
   },
   {
+    "location": "dsurround:jackal",
+    "soundEvent": "dsurround:jackal",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
+  },
+  {
+    "location": "dsurround:fish_eagle",
+    "soundEvent": "dsurround:fish_eagle",
+    "pitch": {
+      "min": 0.9,
+      "max": 1.1
+    }
+  },
+  {
     "location": "dsurround:raven",
     "soundEvent": "dsurround:raven",
     "pitch": {
