@@ -211,4 +211,16 @@ public class VolumeCategoriesTests {
             VolumeCategories.rebuild(Map.of());
         }
     }
+
+    @Test
+    void diagnosticsNameASoundsCategoryBesideItsSource() {
+        var forest = Identifier.fromNamespaceAndPath("dsurround", "biome.forest");
+        VolumeCategories.rebuild(Map.of(forest, VolumeCategory.BIOMES));
+        try {
+            assertEquals("ambient/biomes", VolumeCategories.sourceName(play(SoundEvent.createVariableRangeEvent(forest))));
+            assertEquals("ambient", VolumeCategories.sourceName(play(SoundEvents.STONE_BREAK)));
+        } finally {
+            VolumeCategories.rebuild(Map.of());
+        }
+    }
 }

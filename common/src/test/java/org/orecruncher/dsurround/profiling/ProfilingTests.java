@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipInputStream;
@@ -703,6 +704,36 @@ public class ProfilingTests {
         assertEquals(2, second.types().size());
         // Taken: counted afresh
         assertTrue(ParticleSamples.take().types().isEmpty());
+    }
+
+    @Test
+    void aSourcesWritesRunOneAtATime() throws InterruptedException {
+        // JFR's periodic thread and the recording's own, as it ends, both run a sampled source's write
+        var inside = new AtomicInteger();
+        var most = new AtomicInteger();
+        var source = ProfileRecording.Source.sampled(ParticlesEvent.class, () -> {
+            most.accumulateAndGet(inside.incrementAndGet(), Math::max);
+            try {
+                Thread.sleep(2);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            inside.decrementAndGet();
+        }, () -> {
+        }, () -> {
+        });
+        var write = Objects.requireNonNull(source.write());
+        Runnable writes = () -> {
+            for (int i = 0; i < 20; i++)
+                write.run();
+        };
+        var a = new Thread(writes);
+        var b = new Thread(writes);
+        a.start();
+        b.start();
+        a.join();
+        b.join();
+        assertEquals(1, most.get());
     }
 
     @Test

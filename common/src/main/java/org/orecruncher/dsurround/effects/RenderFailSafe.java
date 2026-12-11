@@ -3,13 +3,15 @@
 
 package org.orecruncher.dsurround.effects;
 
+import org.orecruncher.dsurround.lib.logging.FailSafes;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 
 /**
  * Guards an effect's drawing. If drawing throws, the error is logged once and the effect is turned off, instead of
  * the error being thrown every frame or ending the game, and the caller gets the chance to put back anything it left
  * half done (drawing state, a half built buffer). Turned back on by {@link #reset}, which effects call when their
- * shader is reloaded: reloading resources (F3+T) is how a player would pick up a fix.
+ * shader is reloaded: reloading resources (F3+T) is how a player would pick up a fix. While it is off,
+ * {@code /dsconflicts} lists it ({@link FailSafes}).
  * <p>
  * Errors the JVM can't recover from (running out of memory, say) are passed on rather than caught. Used on the render
  * thread only.
@@ -40,6 +42,8 @@ public final class RenderFailSafe {
      * Turns the effect back on.
      */
     public void reset() {
+        if (this.failed)
+            FailSafes.cleared(this);
         this.failed = false;
     }
 
@@ -61,7 +65,9 @@ public final class RenderFailSafe {
             throw fatal;
         } catch (Throwable t) {
             this.failed = true;
-            this.logger.error(t, "Drawing %s failed; it is turned off until resources are reloaded", this.name);
+            var message = String.format("Drawing %s failed; it is turned off until resources are reloaded", this.name);
+            this.logger.error(t, "%s", message);
+            FailSafes.turnedOff(this, message);
             try {
                 onFailure.run();
             } catch (Throwable cleanup) {

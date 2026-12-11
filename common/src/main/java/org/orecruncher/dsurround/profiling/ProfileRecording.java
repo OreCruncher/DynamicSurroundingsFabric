@@ -326,11 +326,30 @@ final class ProfileRecording {
      * happen, or once), whether that runs once more when the recording ends, for what was counted since its last
      * second, and the sampler started and stopped with the recording. Each event type is one row in {@link #sources},
      * which registers, enables, hooks, starts, flushes and stops it, so none can be left counting after a recording.
+     * <p>
+     * The write runs one at a time: JFR's periodic thread runs it once a second and the recording's own thread once
+     * more as it ends, and the two could meet. A sampler's take is several counters read one after another, so two
+     * takes at once split a second's counts between them (one had a kind's particles, the other their time or the
+     * ticks), and the event committed after the recording stopped was lost, leaving the recording's sums at odds.
      */
     record Source(Class<? extends Event> type, @Nullable Runnable write, boolean flush, Runnable start, Runnable stop) {
 
         private static final Runnable NOTHING = () -> {
         };
+
+        Source {
+            write = write == null ? null : serial(write);
+        }
+
+        // The same instance is added to and removed from JFR's periodic events, so it is made once, here
+        private static Runnable serial(Runnable write) {
+            var lock = new Object();
+            return () -> {
+                synchronized (lock) {
+                    write.run();
+                }
+            };
+        }
 
         // Written once, as the recording starts
         static Source once(Class<? extends Event> type) {

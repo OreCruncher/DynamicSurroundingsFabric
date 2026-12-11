@@ -623,6 +623,10 @@ is known of 26.4.
   A new one needs a `dsurround.conflict.<name>` entry in `en_us` (a test checks).
   Effects a shader pack keeps off are listed in `lib/compat/ShaderPackFeature`, which `/dsconflicts` reports while one
   is in use (those switched on in the config); a new one needs a `dsurround.shader_pack.<name>` entry (a test checks).
+  It also lists what the fail-safes did this session (`lib/logging/FailSafes`, from 1.12.2): what a `RenderFailSafe`
+  turned off (taken out again by its `reset`), and every error a `LogThrottle` lets through (so `Guard`s, rule
+  failures, handler and entity effect errors), in the log's words, the first 10 kept. A new fail-safe that turns a
+  feature off records it with `FailSafes.turnedOff`; one logging through a `LogThrottle` is recorded already.
 - Script definitions (`dsconfigs/scripts.json`, any namespace; `config/ScriptDefinitionLoader`, `lib/scripting/ScriptDefinitions`):
   `constants`, `biome` and `conditions` sections, names written bare and used as `def.NAME` / `def.name()`. Loaded at
   VERY_HIGH, before the biome library checks its rules; ours first, a later file's name replaces (logged, whatever its

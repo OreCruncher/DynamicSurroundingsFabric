@@ -52,6 +52,15 @@ public final class VolumeCategories {
     }
 
     /**
+     * The game source a sound plays in and, if it has one, its category, for diagnostics: "ambient/biomes"
+     */
+    public static String sourceName(SoundInstance sound) {
+        var category = of(sound);
+        var source = sound.getSource().getName();
+        return category == null ? source : source + "/" + category.getName();
+    }
+
+    /**
      * Whether a factory's sound is in a category turned off, so it needn't play at all: the biome sounds, which are
      * tagged, are skipped rather than played silent
      */

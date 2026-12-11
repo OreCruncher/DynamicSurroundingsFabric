@@ -16,6 +16,7 @@
   * Biome fog colors weren't shown: the fog in swamps, bogs, frozen oceans, deserts and badlands is tinted again, blended over the biomes around the player
 * **Sound**
   * Wasteland wind blew in the Nether, the void and sulfur caves, and on top of the desert wind in badlands; it now plays only in the Overworld's other wastelands, and as quietly as Windswept's
+  * Swinging a shield made no sound (its sound named one that doesn't exist)
   * Wolves howled in jungles (the sparse jungle keeps them), and ravens called on snowy beaches
   * Savannas lost their storm wind, Windswept Savanna its wind, and the music packs' night, village and season music; they now call with African animals (below) rather than North America's coyotes, hawks and eagles
   * Jungles lost their storm wind and the music packs' music, and the sparse jungle its wolves; deep oceans lost their storm wind and music, and Deep Frozen Ocean was silent (it has the arctic wind now). Crows, owls, hawks and eagles no longer call over deep oceans
@@ -26,11 +27,14 @@
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines
   * Under a Turkish locale, the music manager's commands and the overlay's sound type titles went wrong (names were cased in the player's language)
   * `/dsmm reset`, `pause` and `unpause` did their work but replied with an error
+  * The diagnostics overlay's sound lines name a sound's volume group (Biomes, Animals...) beside its game slider: `ambient/biomes`
 * **Profiling**
   * Recordings and the overlay could show wrong peaks for the render timers, read while the render thread was writing them
+  * A recording's last second could split its counts between two events, or lose one, when the end of the recording met the once-a-second write
 
 **Changes**
 * Beach waves, ground fog and dynamic clouds are no longer experimental
+* `/dsconflicts` also lists the effects an error turned off this session and the errors logged where a feature carried on, so "why isn't this working?" doesn't need the log
 * **Performance**
   * Ground fog no longer looks again at ground that blocks changing far below it can't move: water settling in caves under newly made terrain cost up to 2.5 ms every 5 ticks
   * Ground fog works out its shape again only where the ground changed or came into view: its tick costs about a third of what it did, standing or on the move

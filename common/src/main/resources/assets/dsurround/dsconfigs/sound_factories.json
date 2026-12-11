@@ -61,7 +61,7 @@
   },
   {
     "location": "dsurround:toolbar.shield.swing",
-    "soundEvent": "dsurround:item.shield.swing",
+    "soundEvent": "dsurround:item.tool.swing",
     "category": "PLAYER",
     "volume": 0.25,
     "pitch": {
