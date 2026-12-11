@@ -764,6 +764,12 @@ is known of 26.4.
     Fabric API's `FluidVariantAttributes`) and magma near the camera in any dimension (`HeatField`, kept up from
     `IBlockUpdates` and `IChunkLoad`, handed to the shader as a texture, `HeatGrid`). Off under water or lava, with a
     shader pack, and in the Low preset. `/dsweather haze 0-100|clear`; `scripts/bench/heat-haze.json`.
+    Each hot column also keeps whether its hot air is under the sky (`HotColumns`: any sky light over the surface, or
+    beside a fall's foot); with the camera out in the open (sky light 8 or more at the eyes,
+    `HeatHazeHandler.OPEN_SKY_LIGHT`) the pass is drawn for those only (`HeatField.hasSurfaces`), in a cave, a closed
+    building or the Nether for any. The field's band reaches 32 to 39 blocks under the eyes, so cave lava under the
+    ground drew the pass over the whole screen for nothing (found on 1.12.2's seasons bench, 2026-12-10; here the plains
+    at night: 0.25 ms of GPU at 1080, 1.3 at 4K). Lava deeper in a cave isn't hazed seen from its mouth.
 
 ## Environment gotchas
 - Git Bash mangles backslash escapes inside heredocs passed to Python (`'\\'`, `§`, `\s`): use the Edit/Write

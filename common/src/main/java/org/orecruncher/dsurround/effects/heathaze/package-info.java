@@ -16,7 +16,8 @@
  *     ({@link org.orecruncher.dsurround.effects.heathaze.LavaLevels}); magma, warm), looked at again only where
  *     blocks changed or a chunk arrived. It reads the level through an
  *     {@link org.orecruncher.dsurround.effects.heathaze.IHeatSource}: in the game, the player's level; in tests, a
- *     fake.</li>
+ *     fake. Each column also says whether its hot air is under the sky: with the camera out in the open, only those
+ *     have the pass drawn ({@code HeatField.hasSurfaces}), lava in a cave below being behind the ground.</li>
  *     <li>{@link org.orecruncher.dsurround.effects.heathaze.HeatHazeRenderer} draws both in one pass over the screen,
  *     last of the mod's effects ({@code IWorldRender.HEAT_HAZE}): the scene copied and read back a little way off by
  *     rising noise, more the further each pixel looks. The field goes to the shader as a small texture

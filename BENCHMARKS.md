@@ -1802,6 +1802,14 @@ On OpenGL, on 2026-12-08, that pool, a lavafall and lava from a ceiling each add
   ahead, and put out fire near the player as they arrive and as the warm-up starts (`SceneFinder.groundY`,
   `openView`). The first tries stood on the bedrock roof, in fire (the fire's overlay filled the screen), and facing a
   netherrack wall: check a roofed scene's screenshots.
+- Lava in a cave under the ground (2026-12-10, from the 1.12.2 line's seasons bench): the heat field's band reaches 32
+  to 39 blocks under the eyes, and any surface it held had the pass drawn over the whole screen. In the fireflies
+  scene (birch forest at night, `ff-20261210-114237`) 12 columns of cave lava at Y 35-37, none under the sky, drew it
+  for 0.093 ms of GPU. Surfaces not under the sky now count only while the camera isn't out in the open (sky light
+  under 8 at the eyes): the same scene draws none (`ff-20261210-193548`), and `heat-haze-20261210-191342` draws as
+  before (Heat Haze 0.13-0.14 ms in the desert and savanna, 0.25 over the lava pool, fall and ceiling source). The
+  plains spot of the burning and depth-copy scratch scenes (1760, -575) has a real lava pool on the surface: its haze
+  there is as it should be.
 
 ## Results, 2026-12-10: NeoForge chain (5.4.0)
 
