@@ -16,6 +16,7 @@ import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.effects.particles.ShoreFoam;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 import org.orecruncher.dsurround.tags.FluidTags;
 
@@ -87,7 +88,7 @@ public class ShoreWaveHandler extends AbstractClientHandler {
 
     @Override
     public void process(final Player player) {
-        if (!this.config.blockEffects.enableBeachWaves)
+        if (!this.config.blockEffects.enableBeachWaves || FeatureConflict.BEACH_WAVES.isBlocked())
             return;
         var particles = GameUtils.getGameSettings().particles().get();
         if (particles == ParticleStatus.MINIMAL || !(player.level() instanceof ClientLevel level))

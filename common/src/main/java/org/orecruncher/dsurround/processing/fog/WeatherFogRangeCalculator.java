@@ -13,6 +13,7 @@ import org.orecruncher.dsurround.runtime.weather.DustStorms;
 import org.orecruncher.dsurround.effects.precipitation.IColumnSource;
 import org.orecruncher.dsurround.processing.PrecipitationHandler;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 import org.orecruncher.dsurround.runtime.weather.Shelter;
@@ -65,7 +66,7 @@ public class WeatherFogRangeCalculator extends VanillaFogRangeCalculator {
 
     @Override
     public boolean enabled() {
-        return this.fogOptions.enableWeatherFog;
+        return this.fogOptions.enableWeatherFog && !FeatureConflict.WEATHER_FOG.isBlocked();
     }
 
     @Override

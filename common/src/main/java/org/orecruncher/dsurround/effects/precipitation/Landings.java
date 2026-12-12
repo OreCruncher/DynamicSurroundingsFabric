@@ -28,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.weather.StormSounds;
 import org.orecruncher.dsurround.runtime.weather.Wind;
 import org.orecruncher.dsurround.tags.BlockEffectTags;
@@ -86,6 +87,8 @@ public final class Landings {
     private final ITagLibrary tagLibrary;
     private final ISoundLibrary soundLibrary;
     private final Configuration.WeatherOptions options;
+    // No other mod draws rain on windows (asked once, on the client thread)
+    private final boolean streaksAllowed;
     private final BlockPos.MutableBlockPos landingPos = new BlockPos.MutableBlockPos();
     private final BlockPos.MutableBlockPos scanPos = new BlockPos.MutableBlockPos();
     // Ticks since the dust sound last played, as vanilla counts for its rain sound
@@ -95,6 +98,14 @@ public final class Landings {
         this.tagLibrary = tagLibrary;
         this.soundLibrary = soundLibrary;
         this.options = options;
+        this.streaksAllowed = !FeatureConflict.WINDOW_STREAKS.isBlocked();
+    }
+
+    /**
+     * Whether rain runs down windows: on in the settings, and no other mod drawing it there
+     */
+    private boolean streaksOn() {
+        return this.streaksAllowed && this.options.precipitation.enableWindowStreaks;
     }
 
     /**
@@ -207,7 +218,7 @@ public final class Landings {
                 level.addParticle(ParticleTypes.RAIN, at.x, at.y, at.z, 0D, 0D, 0D);
             return;
         }
-        if (!this.options.precipitation.enableWindowStreaks || !hit.getDirection().getAxis().isHorizontal())
+        if (!this.streaksOn() || !hit.getDirection().getAxis().isHorizontal())
             return;
         var state = level.getBlockState(hit.getBlockPos());
         if (!this.tagLibrary.is(BlockEffectTags.WINDOWS, state))
@@ -225,7 +236,7 @@ public final class Landings {
      */
     public void seedWindows(ClientLevel level, IColumnSource columns, double cameraX, double cameraY, double cameraZ, float rainLevel,
                             Wind wind, WindowStreaks streaks, RandomSource random) {
-        if (!this.options.precipitation.enableWindowStreaks || rainLevel <= 0F)
+        if (!this.streaksOn() || rainLevel <= 0F)
             return;
         float windShare = Mth.clamp(wind.speed() / Wind.speedOfPercent(100), 0F, 1F);
         float wanted = WINDOW_SEED_TRIES * Math.min(rainLevel, 1F) * Mth.lerp(windShare, WINDOW_SEED_CALM_SHARE, 1F);

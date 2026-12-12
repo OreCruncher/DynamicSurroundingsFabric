@@ -50,7 +50,7 @@ public class WaterfallEffectSystem extends AbstractEffectSystem implements IEffe
         lines.accept(this.sounds.hasSound(effect.getPosIndex()) ? "sound: playing" : "sound: none");
         if (effect instanceof WaterfallEffect waterfall) {
             lines.accept("splash limit " + waterfall.particleLimit);
-            if (WaterfallEffect.OPTIONS.enableMist)
+            if (WaterfallEffect.mistOn())
                 lines.accept("mist");
             if (WaterfallEffect.OPTIONS.enableFroth)
                 lines.accept("foam");

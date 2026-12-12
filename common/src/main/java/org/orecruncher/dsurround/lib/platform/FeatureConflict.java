@@ -30,10 +30,10 @@ public enum FeatureConflict {
      */
     PARTICLE_WEATHER("Particle rain, snow and dust storms", PARTICLE_RAIN, SIMPLE_WEATHER),
     /**
-     * Particle Rain makes its own ripples. Simple Weather's drops splash as vanilla's do, so the mod's ripples still
+     * Particle Rain and Living Horizons make their own ripples. Simple Weather's drops splash as vanilla's do, so the mod's ripples still
      * take their place on water.
      */
-    RAIN_RIPPLES("Water ripples", PARTICLE_RAIN),
+    RAIN_RIPPLES("Rain ripples on water", PARTICLE_RAIN, LIVING_HORIZONS),
     /**
      * The {@code discardNonClientSoundPlays} option is ignored while Raise Sound Limit Simplified is installed
      */
@@ -53,11 +53,51 @@ public enum FeatureConflict {
     /**
      * Distant Horizons draws its own clouds, and turns vanilla's off
      */
-    DYNAMIC_CLOUDS("Dynamic clouds", DISTANT_HORIZONS),
+    DYNAMIC_CLOUDS("Dynamic clouds", DISTANT_HORIZONS, CIRRUS, BETTER_CLOUDS),
+    /**
+     * Cirrus draws branching lightning of its own
+     */
+    LIGHTNING("Lightning", CIRRUS),
+    /**
+     * Cirrus and Living Horizons draw northern lights of their own
+     */
+    AURORA("Auroras", CIRRUS, LIVING_HORIZONS),
+    /**
+     * Weather Glass draws frost and snow on windows itself
+     */
+    WINDOW_FROST("Window frost", WEATHER_GLASS),
+    /**
+     * Weather Glass draws rain running down windows itself
+     */
+    WINDOW_STREAKS("Rain streaks on windows", WEATHER_GLASS),
+    /**
+     * Realistic Waves draws its own surf on a moving sea, Living Horizons its own foam rolling in on the shores
+     */
+    BEACH_WAVES("Beach waves", REALISTIC_WAVES, LIVING_HORIZONS),
+    /**
+     * Wakes draws wakes behind boats and swimmers, and their foam; the rings of something bobbing in place stay
+     */
+    WAKE_RINGS("Wake rings and foam behind boats and swimmers", WAKES),
+    /**
+     * Living Horizons rings the water around players, mobs, boats and dropped items itself, and boats' wakes
+     */
+    ENTITY_WATER_RINGS("Rings on the water from players, mobs and boats, and boats' wakes and foam", LIVING_HORIZONS),
+    /**
+     * Living Horizons throws up its own mist and droplets where a waterfall lands
+     */
+    WATERFALL_MIST("Waterfall mist", LIVING_HORIZONS),
+    /**
+     * Rustling Leaves drops leaves of its own
+     */
+    SEASONAL_FALLING_LEAVES("Falling leaves following the seasons", RUSTLING_LEAVES),
     /**
      * Particle Rain has fog of its own in wet biomes, as a pack with it has chosen
      */
     GROUND_FOG("Ground fog", PARTICLE_RAIN),
+    /**
+     * Living Horizons reworks the fog itself (biome air, haze, storms), which the dust storms' fog fought with
+     */
+    WEATHER_FOG("Weather fog", LIVING_HORIZONS),
     /**
      * Async Particles draws particle layers from copies of their pipelines, past the point that binds a soft one's depth
      * copy: the draw crashes on the unbound block. The layers drawn the vanilla way need nothing bound.

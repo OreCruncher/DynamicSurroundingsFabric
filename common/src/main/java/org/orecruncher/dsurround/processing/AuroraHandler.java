@@ -26,6 +26,7 @@ import org.orecruncher.dsurround.effects.aurora.RealisticAuroraMotion;
 import org.orecruncher.dsurround.effects.aurora.RealisticAuroraRenderer;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.ISkyRender;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.lib.time.DayCycle;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.compat.IrisCompat;
@@ -191,6 +192,8 @@ public class AuroraHandler extends AbstractClientHandler {
         var level = player.level();
         if (!options.enableAuroras) {
             this.status = "disabled";
+        } else if (FeatureConflict.AURORA.isBlocked()) {
+            this.status = "%s installed".formatted(FeatureConflict.AURORA.blockingMod().orElseThrow().installedId().orElseThrow());
         } else if (!isAvailable(options.style)) {
             this.status = "shader unavailable or failed";
         } else if (IrisCompat.isShaderPackInUse()) {

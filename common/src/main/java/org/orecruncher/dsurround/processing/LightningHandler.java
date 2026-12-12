@@ -20,6 +20,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.Constants;
@@ -122,7 +123,7 @@ public class LightningHandler extends AbstractClientHandler {
      */
     public boolean isActive() {
         // Drawn from the world effects hook: without it vanilla's stay, or there would be none at all
-        return this.config.scaryContent.lightningAllowed() && LightningRenderer.isUsable()
+        return this.config.scaryContent.lightningAllowed() && !FeatureConflict.LIGHTNING.isBlocked() && LightningRenderer.isUsable()
                 && OptionalHook.WORLD_EFFECTS.status() != OptionalHook.Status.MISSING;
     }
 
@@ -138,7 +139,12 @@ public class LightningHandler extends AbstractClientHandler {
         if (!this.isActive()) {
             this.clear();
             this.intensity = 0F;
-            this.status = this.config.scaryContent.lightningAllowed() ? "off (shader unavailable, failed, or a shader pack in use)" : "off";
+            if (!this.config.scaryContent.lightningAllowed())
+                this.status = "off";
+            else if (FeatureConflict.LIGHTNING.isBlocked())
+                this.status = "off (%s installed)".formatted(FeatureConflict.LIGHTNING.blockingMod().orElseThrow().installedId().orElseThrow());
+            else
+                this.status = "off (shader unavailable, failed, or a shader pack in use)";
             return;
         }
 

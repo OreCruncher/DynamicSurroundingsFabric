@@ -20,6 +20,7 @@ import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.events.HandlerPriority;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.logging.ModLog;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.lib.resources.ResourceUtilities;
 import org.orecruncher.dsurround.lib.seasons.SeasonManager;
 import org.orecruncher.dsurround.lib.seasons.compat.SimulatedSeasons;
@@ -99,7 +100,7 @@ public class SeasonalTintHandler extends AbstractClientHandler {
         boolean grass = simulated && this.options.simulated.seasonalGrassColors;
         // Fast leaves are drawn solid, where a thinned copy's gaps would show the color under them
         boolean thinning = this.options.seasonalLeafThinning && ThinnedLeaves.available() && GameUtils.getMC().options.cutoutLeaves().get();
-        boolean falling = this.options.seasonalFallingLeaves;
+        boolean falling = this.options.seasonalFallingLeaves && !FeatureConflict.SEASONAL_FALLING_LEAVES.isBlocked();
         if (!leaves && !grass && !thinning && !falling)
             return SeasonalTints.Look.OFF;
         return new SeasonalTints.Look(leaves, grass, thinning, place.get(), level, SimulatedSeasons.hasSeasons(level), falling);

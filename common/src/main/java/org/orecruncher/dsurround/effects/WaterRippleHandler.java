@@ -106,7 +106,7 @@ public class WaterRippleHandler {
      */
     public static Optional<Particle> createWakeRing(ClientLevel world, double x, double surfaceY, double z, float size,
                                                     double driftX, double driftZ, float startSize) {
-        if (!doRings())
+        if (!doRings() || FeatureConflict.WAKE_RINGS.isBlocked())
             return Optional.empty();
         return Optional.of(WaterRippleParticle.createWakeRing(CONFIG.waterRippleStyle, world, x, surfaceY, z, size,
                 FLOATING_RING_LIGHTEN, driftX, driftZ, startSize));

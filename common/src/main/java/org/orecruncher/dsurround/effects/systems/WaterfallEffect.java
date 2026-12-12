@@ -18,6 +18,7 @@ import org.orecruncher.dsurround.effects.blocks.AbstractParticleEmitterEffect;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.tags.FluidTags;
 
 import java.util.Collection;
@@ -30,6 +31,13 @@ import java.util.Collection;
 final class WaterfallEffect extends AbstractParticleEmitterEffect {
 
     static final Configuration.WaterfallOptions OPTIONS = ContainerManager.resolve(Configuration.WaterfallOptions.class);
+
+    /**
+     * Whether mist is thrown up where waterfalls land: on in the options, and no other mod making its own
+     */
+    static boolean mistOn() {
+        return OPTIONS.enableMist && !FeatureConflict.WATERFALL_MIST.isBlocked();
+    }
 
     // Beyond this distance, splashes are halved (and mist and foam). Beyond particleRangeSq() there are none.
     static final double PARTICLE_FULL_DISTANCE_SQ = 16 * 16;
@@ -178,7 +186,7 @@ final class WaterfallEffect extends AbstractParticleEmitterEffect {
         // The effect's own world, not whatever the client has loaded now (they differ briefly during a
         // dimension change). Effects only exist client side, so it is always a ClientLevel.
         if (this.world instanceof ClientLevel clientLevel) {
-            if (OPTIONS.enableMist)
+            if (mistOn())
                 WaterfallSpray.addMist(clientLevel, this.posX, this.waterSurfaceY, this.posZ, this.strength, status, far, OPTIONS.mistStyle, RANDOM, particles::add);
             if (OPTIONS.enableFroth)
                 WaterfallSpray.addFoam(clientLevel, this.position, this.strength, status, far, RANDOM, particles::add);
