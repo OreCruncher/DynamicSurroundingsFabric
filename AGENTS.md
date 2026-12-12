@@ -627,7 +627,9 @@ is known of 26.4.
   `/dsconflicts override <id> true`; presets set the whole list. `isBlocked()` follows the list at once, so ask it each
   time rather than keeping its answer. A conflict read once at start is `Overriding.RESTART` (the list as it was at
   start); one where both at once break something (two sound processors, a crashing draw, two calendars) is `NEVER`.
-  The setting's `@Comment` names every conflict that isn't `LIVE` (a test checks). Profiles leave the list out, as they
+  The setting's `@Comment` names every conflict that isn't `LIVE` (a test checks). `FeatureConflict.settings()` lists
+  the config paths a conflict turns off; the config screen (`ClothAPIFactory`, which tracks each property's path)
+  puts a red `[Off: <mod>]` after their names and a line in their tooltips (a test checks the paths are booleans). Profiles leave the list out, as they
   do text: their conflicts show what it did.
   Effects a shader pack keeps off are listed in `lib/compat/ShaderPackFeature`, which `/dsconflicts` reports while one
   is in use (those switched on in the config); a new one needs a `dsurround.shader_pack.<name>` entry (a test checks).

@@ -119,4 +119,29 @@ public class FeatureConflictTests {
             assertFalse(conflict.feature().isBlank(), conflict::name);
         }
     }
+
+    @Test
+    void everySettingAConflictMarksIsABooleanInTheConfiguration() throws ReflectiveOperationException {
+        for (var conflict : FeatureConflict.values())
+            for (var path : conflict.settings()) {
+                Class<?> type = org.orecruncher.dsurround.Configuration.class;
+                var parts = path.split("\\.");
+                for (int i = 0; i < parts.length; i++) {
+                    var field = type.getField(parts[i]);
+                    type = field.getType();
+                    if (i == parts.length - 1)
+                        assertEquals(boolean.class, type, conflict + ": " + path);
+                }
+            }
+    }
+
+    @Test
+    void theConfigScreensConflictTextIsInEnUs() throws Exception {
+        try (var stream = FeatureConflictTests.class.getResourceAsStream("/assets/dsurround/lang/en_us.json")) {
+            var lang = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            for (var key : List.of("dsurround.config.conflict.marker", "dsurround.config.tooltip.conflict",
+                    "dsurround.config.tooltip.conflict.never", "dsurround.config.tooltip.conflict.overridden"))
+                assertTrue(lang.has(key), key);
+        }
+    }
 }

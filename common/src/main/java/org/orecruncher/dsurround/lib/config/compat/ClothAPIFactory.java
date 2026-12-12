@@ -32,6 +32,8 @@ import org.orecruncher.dsurround.lib.config.IToggleChoices;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.gui.GuiHelpers;
 import org.orecruncher.dsurround.lib.gui.TooltipDelay;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
+import org.orecruncher.dsurround.lib.platform.KnownMod;
 import org.orecruncher.dsurround.lib.random.Randomizer;
 
 import java.net.URI;
@@ -124,9 +126,9 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
             root.addEntry(this.presetButtons(group, presets.stream().filter(p -> p.group().equals(group)).toList(), nameWidth, parent));
         for (var prop : this.configData.getSpecification()) {
             if (prop instanceof ConfigElement.PropertyGroup group) {
-                root.addEntry(this.generate(entryBuilder, group, this.configData, docsUrl(group)).build());
+                root.addEntry(this.generate(entryBuilder, group, this.configData, docsUrl(group), group.fieldName()).build());
             } else if (prop instanceof ConfigElement.PropertyValue<?> pv) {
-                var result = this.generate(entryBuilder, pv, this.configData);
+                var result = this.generate(entryBuilder, pv, this.configData, pv.fieldName());
                 if (result != null)
                     root.addEntry(result.build());
             }
@@ -139,8 +141,9 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
      *
      * @param docsUrl where the group's name links to: the documentation has a section for each top-level group only,
      *                so a group within one links to its top-level group's section
+     * @param path    the group's path in the configuration ({@code weatherOptions.sky})
      */
-    private SubCategoryBuilder generate(ConfigEntryBuilder builder, ConfigElement.PropertyGroup propertyGroup, Object instance, String docsUrl) {
+    private SubCategoryBuilder generate(ConfigEntryBuilder builder, ConfigElement.PropertyGroup propertyGroup, Object instance, String docsUrl, String path) {
         // The name ends with a link to the group's documentation. Cloth doesn't act on clicks in a group's name, so
         // MixinClothCategoryLabelWidget does.
         var name = text(propertyGroup.getLanguageKey(), nameStyle(propertyGroup, GROUP_STYLE))
@@ -153,9 +156,9 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
         var groupInstance = propertyGroup.getInstance(instance);
         for (var prop : propertyGroup.getChildren()) {
             if (prop instanceof ConfigElement.PropertyGroup group) {
-                categoryBuilder.add(this.generate(builder, group, groupInstance, docsUrl).build());
+                categoryBuilder.add(this.generate(builder, group, groupInstance, docsUrl, path + "." + group.fieldName()).build());
             } else if (prop instanceof ConfigElement.PropertyValue<?> pv) {
-                var result = this.generate(builder, pv, groupInstance);
+                var result = this.generate(builder, pv, groupInstance, path + "." + pv.fieldName());
                 if (result != null)
                     categoryBuilder.add(result.build());
             }
@@ -165,11 +168,28 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
     }
 
     @SuppressWarnings("unchecked")
-    private @Nullable FieldBuilder<?, ? extends AbstractConfigListEntry<?>, ?> generate(ConfigEntryBuilder builder, ConfigElement.PropertyValue<?> pv, Object instance) {
+    /**
+     * @param path the property's path in the configuration ({@code blockEffects.enableBeachWaves}), for the features
+     *             another mod turns off ({@link FeatureConflict#settings()})
+     */
+    private @Nullable FieldBuilder<?, ? extends AbstractConfigListEntry<?>, ?> generate(ConfigEntryBuilder builder, ConfigElement.PropertyValue<?> pv, Object instance, String path) {
         FieldBuilder<?, ? extends AbstractConfigListEntry<?>, ?> fieldBuilder = null;
 
         var name = text(pv.getLanguageKey(), nameStyle(pv, PROPERTY_STYLE));
         var tooltip = tooltip(pv);
+        // A setting another mod turns off says so, after its name and at the end of its tooltip
+        var conflicts = FeatureConflict.forSetting(path);
+        if (!conflicts.isEmpty()) {
+            var lines = new ArrayList<>(List.of(tooltip));
+            for (var conflict : conflicts) {
+                var modId = conflict.blockingMod().flatMap(KnownMod::installedId).orElseThrow();
+                if (conflict.isBlocked())
+                    name.append(" ").append(Component.translatable("dsurround.config.conflict.marker", modId).withStyle(RESTART_STYLE));
+                lines.add(EMPTY_LINE);
+                lines.addAll(wrap(conflictNote(conflict, modId), conflict.isBlocked() ? RESTART_STYLE : TOOLTIP_STYLE));
+            }
+            tooltip = lines.toArray(new Component[0]);
+        }
 
         switch (pv) {
             case ConfigElement.IntegerValue v -> {
@@ -279,7 +299,8 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
         if (choices.isEmpty())
             group.add(builder.startTextDescription(provider.noChoices().copy().withStyle(TOOLTIP_STYLE)).build());
         for (var choice : choices) {
-            var lines = wrap(choice.description().copy());
+            var lines = wrap(choice.name(), PROPERTY_STYLE);
+            lines.addAll(wrap(choice.description().copy()));
             if (choice.restart()) {
                 lines.add(EMPTY_LINE);
                 lines.add(CLIENT_RESTART_REQUIRED);
@@ -399,6 +420,18 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
     }
 
     /**
+     * What a setting's tooltip says of a feature another mod turns off: that it is off and how to have it use its
+     * setting, that it can't be, or that it uses its setting anyway
+     */
+    private static Component conflictNote(FeatureConflict conflict, String modId) {
+        if (!conflict.isBlocked())
+            return Component.translatable("dsurround.config.tooltip.conflict.overridden", modId);
+        return conflict.overriding() == FeatureConflict.Overriding.NEVER
+                ? Component.translatable("dsurround.config.tooltip.conflict.never", modId)
+                : Component.translatable("dsurround.config.tooltip.conflict", modId);
+    }
+
+    /**
      * A tooltip that only shows once the mouse has rested on its entry for a moment, and not while a slider is being
      * dragged (see {@link TooltipDelay}). Each entry gets its own: Cloth asks only the entry under the mouse.
      */
@@ -431,10 +464,14 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
     }
 
     /**
-     * An element's description for its tooltip, followed by a notice if it is experimental. The list can be added to.
+     * An element's name, as its label shows it, then its description for its tooltip, followed by a notice if it is
+     * experimental. The list can be added to.
      */
     private static List<Component> description(ConfigElement<?> element) {
-        var lines = wrap(element.getTooltip(TOOLTIP_STYLE));
+        var fallback = element instanceof ConfigElement.PropertyGroup ? GROUP_STYLE : PROPERTY_STYLE;
+        // Wrapping keeps only the style it is given, so the name's goes to it
+        var lines = wrap(text(element.getLanguageKey(), Style.EMPTY), nameStyle(element, fallback));
+        lines.addAll(wrap(element.getTooltip(TOOLTIP_STYLE)));
         if (element.isExperimental()) {
             lines.add(EMPTY_LINE);
             lines.addAll(wrap(EXPERIMENTAL, EXPERIMENTAL_STYLE));

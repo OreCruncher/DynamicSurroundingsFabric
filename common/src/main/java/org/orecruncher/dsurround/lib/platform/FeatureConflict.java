@@ -187,6 +187,46 @@ public enum FeatureConflict {
     }
 
     /**
+     * The settings it turns off, by their paths in the configuration: the config screen marks them while it does. None
+     * for a feature with no switch of its own (rain ripples and wake rings follow the ripple style).
+     */
+    public List<String> settings() {
+        return switch (this) {
+            case ENHANCED_SOUNDS -> List.of("enhancedSounds.enableEnhancedSounds");
+            case PARTICLE_WEATHER -> List.of("weatherOptions.precipitation.enableParticlePrecipitation",
+                    "weatherOptions.precipitation.enableDustStorms");
+            case OFF_THREAD_SOUND_DISCARD -> List.of("soundOptions.discardNonClientSoundPlays");
+            case FOOTSTEP_EFFECTS -> List.of("footstepAccents.enableWetSurfaceAccents", "entityEffects.enableBrushStepEffect");
+            case CLIENT_COMMANDS -> List.of("generalOptions.registerCommands");
+            case DYNAMIC_CLOUDS -> List.of("weatherOptions.sky.enableDynamicClouds");
+            case LIGHTNING -> List.of("scaryContent.enableLightning");
+            case AURORA -> List.of("auroraOptions.enableAuroras");
+            case WINDOW_FROST -> List.of("weatherOptions.enableWindowFrost");
+            case WINDOW_STREAKS -> List.of("weatherOptions.precipitation.enableWindowStreaks");
+            case BEACH_WAVES -> List.of("blockEffects.enableBeachWaves");
+            case ENTITY_WATER_RINGS -> List.of("entityEffects.enableSplashRings", "entityEffects.enableBobbingRings");
+            case WATERFALL_MIST -> List.of("waterfallOptions.enableMist");
+            case SEASONAL_FALLING_LEAVES -> List.of("seasonOptions.seasonalFallingLeaves");
+            case GROUND_FOG -> List.of("fogOptions.enableGroundFog");
+            case WEATHER_FOG -> List.of("fogOptions.enableWeatherFog");
+            case SIMULATED_SEASONS -> List.of("seasonOptions.simulated.enableSimulatedSeasons");
+            case RAIN_RIPPLES, WAKE_RINGS, BURNING_MOB_LIGHT, SOFT_PARTICLES -> List.of();
+        };
+    }
+
+    /**
+     * The conflicts naming a setting (see {@link #settings()}) whose mod is installed: those turning it off, or that
+     * the player has had use its own setting
+     */
+    public static List<FeatureConflict> forSetting(String path) {
+        var found = new java.util.ArrayList<FeatureConflict>();
+        for (var conflict : values())
+            if (conflict.settings().contains(path) && conflict.blockingMod().isPresent())
+                found.add(conflict);
+        return found;
+    }
+
+    /**
      * What is turned off, for the log and diagnostics
      */
     public String feature() {
