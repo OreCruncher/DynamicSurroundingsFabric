@@ -65,8 +65,6 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
         for (var mod : KnownMod.values())
             if (mod.showInDiagnostics())
                 mod.installedId().ifPresent(modId -> builder.add(Component.literal("MOD: " + modId).withStyle(SPECIAL_MOD_STYLE)));
-        for (var conflict : FeatureConflict.values())
-            conflict.describe().ifPresent(line -> builder.add(Component.literal(line).withStyle(SPECIAL_MOD_STYLE)));
         for (var hook : OptionalHook.values())
             hook.describe().ifPresent(line -> builder.add(Component.literal(line).withStyle(SPECIAL_MOD_STYLE)));
         return builder.build();
@@ -267,6 +265,9 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
         // Add any special mod indicators
         for (var mod : SPECIAL_MODS_INSTALLED.get())
             this.reusableEvent.add(CollectDiagnosticsEvent.Section.Header, mod);
+        // Asked each time, as the player can have a feature stop standing aside while playing
+        for (var conflict : FeatureConflict.values())
+            conflict.describe().ifPresent(line -> this.reusableEvent.add(CollectDiagnosticsEvent.Section.Header, Component.literal(line).withStyle(SPECIAL_MOD_STYLE)));
 
         this.reusableEvent.add(this.diagnostics);
         this.reusableEvent.add(this.rendering);

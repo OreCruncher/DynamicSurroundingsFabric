@@ -25,8 +25,10 @@ import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.lib.text.Localization;
 import org.orecruncher.dsurround.lib.config.ConfigElement;
 import org.orecruncher.dsurround.lib.config.ConfigPreset;
+import org.orecruncher.dsurround.lib.config.ConfigProcessor;
 import org.orecruncher.dsurround.lib.config.ConfigurationData;
 import org.orecruncher.dsurround.lib.config.IScreenFactory;
+import org.orecruncher.dsurround.lib.config.IToggleChoices;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.gui.GuiHelpers;
 import org.orecruncher.dsurround.lib.gui.TooltipDelay;
@@ -236,6 +238,16 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
                     .setTooltipSupplier(delayed(tooltip))
                     .setDefaultValue(v.defaultValue())
                     .setSaveConsumer(value -> v.setValue(instance, value));
+            case ConfigElement.StringListValue v -> {
+                var choices = v.toggleChoices();
+                if (choices.isPresent())
+                    return this.toggles(builder, v, instance, name, ConfigProcessor.createPrototype(choices.get()));
+                fieldBuilder = builder
+                        .startStrList(name, v.getValue(instance))
+                        .setTooltipSupplier(delayed(tooltip))
+                        .setDefaultValue(v.defaultValue())
+                        .setSaveConsumer(value -> v.setValue(instance, value));
+            }
             case ConfigElement.EnumValue v -> fieldBuilder = builder
                     .startEnumSelector(name, (Class<Enum<?>>) v.getEnumClass(), v.getValue(instance))
                     .setEnumNameProvider(ConfigElement.EnumValue::displayName)
@@ -253,6 +265,34 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
         }
 
         return fieldBuilder;
+    }
+
+    /**
+     * A list of names shown as a toggle for each choice on offer, in a group of their own named for the property: a
+     * choice is in the list while its toggle is on. Names not on offer stay in the list. Cloth saves every entry in
+     * turn, so each toggle puts its own name in or takes it out of the list as it then is.
+     */
+    private SubCategoryBuilder toggles(ConfigEntryBuilder builder, ConfigElement.StringListValue v, Object instance,
+                                       Component name, IToggleChoices provider) {
+        var group = builder.startSubCategory(name).setTooltipSupplier(delayed(description(v).toArray(new Component[0])));
+        var choices = provider.choices();
+        if (choices.isEmpty())
+            group.add(builder.startTextDescription(provider.noChoices().copy().withStyle(TOOLTIP_STYLE)).build());
+        for (var choice : choices) {
+            var lines = wrap(choice.description().copy());
+            if (choice.restart()) {
+                lines.add(EMPTY_LINE);
+                lines.add(CLIENT_RESTART_REQUIRED);
+            }
+            var toggle = builder
+                    .startBooleanToggle(choice.name().copy().withStyle(PROPERTY_STYLE), v.getValue(instance).contains(choice.id()))
+                    .setTooltipSupplier(delayed(lines.toArray(new Component[0])))
+                    .setDefaultValue(v.defaultValue().contains(choice.id()))
+                    .setSaveConsumer(on -> v.setValue(instance, ConfigElement.StringListValue.with(v.getValue(instance), choice.id(), on)));
+            toggle.requireRestart(choice.restart());
+            group.add(toggle.build());
+        }
+        return group;
     }
 
     /**

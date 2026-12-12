@@ -59,6 +59,60 @@ public class FeatureConflictTests {
     }
 
     @Test
+    void anOverrideNamesTheFeatureByItsId() {
+        assertTrue(FeatureConflict.BEACH_WAVES.isListed(List.of("beach_waves")));
+        assertFalse(FeatureConflict.BEACH_WAVES.isListed(List.of("rain_ripples")));
+        assertTrue(FeatureConflict.FOOTSTEP_EFFECTS.isListed(List.of("footstep_effects")));
+    }
+
+    @Test
+    void whatBothAtOnceWouldBreakCantBeOverridden() {
+        var never = List.of(FeatureConflict.ENHANCED_SOUNDS, FeatureConflict.CLIENT_COMMANDS,
+                FeatureConflict.SOFT_PARTICLES, FeatureConflict.SIMULATED_SEASONS);
+        for (var conflict : FeatureConflict.values()) {
+            assertEquals(never.contains(conflict), conflict.overriding() == FeatureConflict.Overriding.NEVER, conflict::name);
+            if (never.contains(conflict))
+                assertFalse(conflict.isListed(List.of(conflict.id())), conflict::name);
+        }
+    }
+
+    @Test
+    void theIdIsTheEndOfTheTranslationKeyAndFindsTheConflict() {
+        for (var conflict : FeatureConflict.values()) {
+            assertEquals(conflict.name().toLowerCase(java.util.Locale.ROOT), conflict.id());
+            assertEquals("dsurround.conflict." + conflict.id(), conflict.translationKey());
+            assertEquals(Optional.of(conflict), FeatureConflict.byId(conflict.id()));
+        }
+        assertEquals(Optional.empty(), FeatureConflict.byId("BEACH_WAVES"));
+        assertEquals(Optional.empty(), FeatureConflict.byId("nothing"));
+    }
+
+    @Test
+    void theOverrideTextsAreTranslated() throws Exception {
+        try (var stream = FeatureConflictTests.class.getResourceAsStream("/assets/dsurround/lang/en_us.json")) {
+            assertNotNull(stream);
+            var lang = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            for (var key : List.of("dsurround.conflict.override.tooltip", "dsurround.conflict.override.none",
+                    "dsurround.config.compatibilityOptions.useOursAnyway", "dsurround.config.value.none",
+                    "dsurround.command.dsconflicts.overridden", "dsurround.command.dsconflicts.restart",
+                    "dsurround.command.dsconflicts.use_ours", "dsurround.command.dsconflicts.stand_aside",
+                    "dsurround.command.dsconflicts.override.on", "dsurround.command.dsconflicts.override.off",
+                    "dsurround.command.dsconflicts.override.unknown"))
+                assertTrue(lang.has(key), key);
+        }
+    }
+
+    @Test
+    void theSettingsCommentNamesWhatFollowsARestartAndWhatCantBeOverridden() throws Exception {
+        // It is the file's only word on them
+        var comment = org.orecruncher.dsurround.Configuration.CompatibilityOptions.class.getField("useOursAnyway")
+                .getAnnotation(org.orecruncher.dsurround.lib.config.Comment.class).value();
+        for (var conflict : FeatureConflict.values())
+            if (conflict.overriding() != FeatureConflict.Overriding.LIVE)
+                assertTrue(comment.contains(conflict.id()), conflict::name);
+    }
+
+    @Test
     void everyFeatureHasAModAndADescription() {
         for (var conflict : FeatureConflict.values()) {
             assertFalse(conflict.mods().isEmpty(), conflict::name);

@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.profiling;
 import org.orecruncher.dsurround.lib.config.ConfigElement;
 import org.orecruncher.dsurround.lib.config.ConfigurationData;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
+import org.orecruncher.dsurround.lib.platform.KnownMod;
 import org.orecruncher.dsurround.mixinutils.OptionalHook;
 
 import java.util.ArrayList;
@@ -59,7 +60,8 @@ record ProfileFeature(String kind, String name, String state, boolean usual) {
      * As the game has them now: on the render thread, after the optional hooks were checked
      */
     static List<ProfileFeature> capture(ConfigurationData config) {
-        return of(config, OptionalHook::status, conflict -> conflict.blockingMod().flatMap(mod -> mod.installedId()));
+        // A feature the player has not stand aside isn't off for the mod (its own setting, below, says whether it is on)
+        return of(config, OptionalHook::status, conflict -> conflict.isBlocked() ? conflict.blockingMod().flatMap(KnownMod::installedId) : Optional.empty());
     }
 
     private static void settings(Collection<ConfigElement<?>> elements, Object instance, String path, List<ProfileFeature> features) {
@@ -67,7 +69,10 @@ record ProfileFeature(String kind, String name, String state, boolean usual) {
             var name = path + element.fieldName();
             if (element instanceof ConfigElement.PropertyGroup group) {
                 settings(group.getChildren(), group.getInstance(instance), name + ".", features);
-            } else if (element instanceof ConfigElement.PropertyValue<?> value && !(element instanceof ConfigElement.StringValue)) {
+            } else if (element instanceof ConfigElement.PropertyValue<?> value && !(element instanceof ConfigElement.StringValue)
+                    && !(element instanceof ConfigElement.StringListValue)) {
+                // Text and lists of names could hold anything a player typed (the conflicts say what a list of
+                // overrides did)
                 var current = value.getValue(instance);
                 features.add(new ProfileFeature(SETTING, name, String.valueOf(current), Objects.equals(current, value.defaultValue())));
             }

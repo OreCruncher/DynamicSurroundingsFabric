@@ -110,6 +110,8 @@ public final class Client {
         // on the event hook.  (ModMenu can trigger this when it looks for
         // the hook in our mod before we had a chance to initialize.)
         Config = ConfigurationData.getConfig(Configuration.class);
+        // The features the player has not stand aside for another mod that does them (their own settings decide)
+        FeatureConflict.setOverrides(() -> Config.compatibilityOptions.useOursAnyway);
         ModLog.setDebug(Config.diagnostics.enableDebugLogging);
         ModLog.setTraceMask(Config.diagnostics.traceMask);
 

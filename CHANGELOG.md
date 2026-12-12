@@ -41,6 +41,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * The diagnostics overlay's sound lines name a sound's volume group (Biomes, Animals...) beside its game slider: `ambient/biomes`
 * **Mod support**
   * Effects another installed mod draws itself stand aside for it, and `/dsconflicts` says so: window frost and rain streaks for Weather Glass, beach waves for Realistic Waves and Living Horizons, rain's ripples, rings on the water from players, mobs and boats, boats' wakes, waterfall mist, the weather's fog and auroras for Living Horizons, dynamic clouds for Cirrus and Better Clouds, lightning and auroras for Cirrus, wake rings and boats' foam for Wakes and Wakes Reforged, and seasonal falling leaves for Rustling Leaves
+  * A feature standing aside for another mod can be told not to, for when that mod's own is turned off; its own setting then decides whether it is on: Compatibility > Use Ours Anyway in the config screen, or the [Use its own setting] button in `/dsconflicts`. Modpacks can set it in a preset
 * **Resource packs**
   * A misspelled name in a config script now says what was meant: "Unable to locate variable 'diurnal.isDayy' (did you mean 'diurnal.isDay'?)", and an unknown function call names the function
 

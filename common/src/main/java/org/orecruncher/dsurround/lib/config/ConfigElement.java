@@ -14,8 +14,11 @@ import org.orecruncher.dsurround.lib.gui.ColorPalette;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -435,6 +438,61 @@ public abstract class ConfigElement<T> {
             return value instanceof ITranslatedEnum translated
                     ? Component.translatable(translated.translationKey())
                     : Component.literal(value.name());
+        }
+    }
+
+    /**
+     * A list of names: ids, written in lower case. A value is tidied as it is set or checked: names trimmed and put
+     * in lower case, blanks, nulls and repeats dropped, the order kept.
+     */
+    public static class StringListValue extends PropertyValue<List<String>> {
+
+        StringListValue(Object instance, String translationKey, Field field) {
+            super(instance, translationKey, field);
+        }
+
+        /**
+         * The choices to show a toggle for, if the property has {@link ToggleList}
+         */
+        public Optional<Class<? extends IToggleChoices>> toggleChoices() {
+            return this.getAnnotation(ToggleList.class).map(ToggleList::value);
+        }
+
+        @Override
+        protected List<String> clamp(List<String> value) {
+            var tidy = new ArrayList<String>(value.size());
+            for (var name : value) {
+                if (name == null || name.isBlank())
+                    continue;
+                var id = name.strip().toLowerCase(Locale.ROOT);
+                if (!tidy.contains(id))
+                    tidy.add(id);
+            }
+            // The list as it was, if it was tidy, so a value loaded from the file counts as unchanged
+            return tidy.equals(value) ? value : List.copyOf(tidy);
+        }
+
+        @Override
+        public Component getDefaultValueTooltip() {
+            return Component.translatable("dsurround.config.tooltip.defaultValue", this.displayValue(this.defaultValue())).withStyle(STYLE_DEFAULT);
+        }
+
+        @Override
+        public Component displayValue(List<String> value) {
+            return value.isEmpty()
+                    ? Component.translatable("dsurround.config.value.none")
+                    : Component.literal(String.join(", ", value));
+        }
+
+        /**
+         * The list with {@code id} in it or not, as {@code on} says, everything else as it was
+         */
+        public static List<String> with(List<String> value, String id, boolean on) {
+            var result = new ArrayList<>(value);
+            result.removeIf(name -> Objects.equals(name, id));
+            if (on)
+                result.add(id);
+            return List.copyOf(result);
         }
     }
 

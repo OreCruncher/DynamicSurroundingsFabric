@@ -40,6 +40,30 @@ public class ConflictsCommandHandlerTests {
     }
 
     @Test
+    void anOverrideIsAddedToTheListAndTakenOut() {
+        var config = new Configuration();
+        config.compatibilityOptions.useOursAnyway = List.of("someone_elses");
+        assertEquals("dsurround.command.dsconflicts.override.on", key(ConflictsCommandHandler.override(config, "beach_waves", true)));
+        assertEquals(List.of("someone_elses", "beach_waves"), config.compatibilityOptions.useOursAnyway);
+        // Again changes nothing
+        ConflictsCommandHandler.override(config, "beach_waves", true);
+        assertEquals(List.of("someone_elses", "beach_waves"), config.compatibilityOptions.useOursAnyway);
+        assertEquals("dsurround.command.dsconflicts.override.off", key(ConflictsCommandHandler.override(config, "beach_waves", false)));
+        assertEquals(List.of("someone_elses"), config.compatibilityOptions.useOursAnyway);
+    }
+
+    @Test
+    void whatCantBeOverriddenIsRefusedAndNotOffered() {
+        var config = new Configuration();
+        for (var id : List.of("enhanced_sounds", "nothing")) {
+            assertEquals("dsurround.command.dsconflicts.override.unknown", key(ConflictsCommandHandler.override(config, id, true)));
+            assertFalse(ConflictsCommandHandler.overridable().contains(id), id);
+        }
+        assertEquals(List.of(), config.compatibilityOptions.useOursAnyway);
+        assertTrue(ConflictsCommandHandler.overridable().contains("beach_waves"));
+    }
+
+    @Test
     void nothingIsSaidWithoutAShaderPack() {
         assertEquals(List.of(), ConflictsCommandHandler.shaderPackMessages(false, new Configuration()));
     }

@@ -5,10 +5,12 @@ package org.orecruncher.dsurround.lib.platform;
 
 import org.orecruncher.dsurround.lib.logging.IModLog;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import static org.orecruncher.dsurround.lib.platform.KnownMod.*;
 
@@ -18,13 +20,18 @@ import static org.orecruncher.dsurround.lib.platform.KnownMod.*;
  * <p>
  * These are decided in code rather than by skipping mixins in {@code DSurroundMixinPlugin}: a feature rarely maps to
  * a whole mixin, and code can say why it is off. The plugin is for when another mod's mixin conflicts with ours.
+ * <p>
+ * A player can have most of them not stand aside, their own settings deciding as without the mod, by its {@link #id()} in the configuration's list of overrides (one
+ * of the other mod's features turned off, say): see {@link #setOverrides}. Those only about looks change at once;
+ * those the mod reads once at start ({@link Overriding#RESTART}) need a restart; and those where both at once would
+ * break something ({@link Overriding#NEVER}) can't be overridden.
  */
 public enum FeatureConflict {
 
     /**
      * Sound Physics Remastered and Sound Physics Perfected do their own sound processing
      */
-    ENHANCED_SOUNDS("Enhanced sound processing", SOUND_PHYSICS_REMASTERED, SOUND_PHYSICS_PERFECTED),
+    ENHANCED_SOUNDS("Enhanced sound processing", Overriding.NEVER, SOUND_PHYSICS_REMASTERED, SOUND_PHYSICS_PERFECTED),
     /**
      * Mods that draw rain and snow as particles of their own
      */
@@ -37,15 +44,15 @@ public enum FeatureConflict {
     /**
      * The {@code discardNonClientSoundPlays} option is ignored while Raise Sound Limit Simplified is installed
      */
-    OFF_THREAD_SOUND_DISCARD("Discarding sounds played off the client thread", RAISE_SOUND_LIMIT_SIMPLIFIED),
+    OFF_THREAD_SOUND_DISCARD("Discarding sounds played off the client thread", Overriding.RESTART, RAISE_SOUND_LIMIT_SIMPLIFIED),
     /**
      * Presence Footsteps' own footstep sounds take their place
      */
-    FOOTSTEP_EFFECTS("Wet surface accents and brush step effect", PRESENCE_FOOTSTEPS),
+    FOOTSTEP_EFFECTS("Wet surface accents and brush step effect", Overriding.RESTART, PRESENCE_FOOTSTEPS),
     /**
      * Quilt runs Fabric mods, but not the client commands the mod registers
      */
-    CLIENT_COMMANDS("Client commands", QUILTED_LOADER),
+    CLIENT_COMMANDS("Client commands", Overriding.NEVER, QUILTED_LOADER),
     /**
      * LambDynamicLights already lights the world around burning entities
      */
@@ -102,20 +109,81 @@ public enum FeatureConflict {
      * Async Particles draws particle layers from copies of their pipelines, past the point that binds a soft one's depth
      * copy: the draw crashes on the unbound block. The layers drawn the vanilla way need nothing bound.
      */
-    SOFT_PARTICLES("Soft edges of mist and flames", ASYNC_PARTICLES),
+    SOFT_PARTICLES("Soft edges of mist and flames", Overriding.NEVER, ASYNC_PARTICLES),
     /**
      * A seasons mod provides the seasons
      */
-    SIMULATED_SEASONS("Simulated seasons", SERENE_SEASONS, ECLIPTIC_SEASONS);
+    SIMULATED_SEASONS("Simulated seasons", Overriding.NEVER, SERENE_SEASONS, ECLIPTIC_SEASONS);
+
+    /**
+     * Whether a player can have a feature not stand aside with its mod installed
+     */
+    public enum Overriding {
+        /**
+         * Yes, and the change is followed at once
+         */
+        LIVE,
+        /**
+         * Yes, from the next start: the mod reads it once
+         */
+        RESTART,
+        /**
+         * No: both at once would break something (two sound processors on the same sources, a draw that crashes, two
+         * calendars, commands the loader can't register)
+         */
+        NEVER
+    }
+
+    // The ids of the conflicts the player has overridden, as the configuration has them now; none until it is set
+    private static volatile Supplier<? extends Collection<String>> overrides = List::of;
+    // As they were when first set, at start: what a RESTART conflict follows
+    private static volatile Collection<String> startOverrides;
 
     private final String feature;
+    private final Overriding overriding;
     private final List<KnownMod> mods;
     // Asked once, when first wanted; null until then
     private Optional<KnownMod> blockingMod;
 
     FeatureConflict(String feature, KnownMod... mods) {
+        this(feature, Overriding.LIVE, mods);
+    }
+
+    FeatureConflict(String feature, Overriding overriding, KnownMod... mods) {
         this.feature = feature;
+        this.overriding = overriding;
         this.mods = List.of(mods);
+    }
+
+    /**
+     * Where the ids of the overridden conflicts come from: the configuration's list, read each time it is wanted, so
+     * a change to it is followed. Its ids when first set are those a RESTART conflict follows until the next start.
+     */
+    public static void setOverrides(Supplier<? extends Collection<String>> source) {
+        if (startOverrides == null)
+            startOverrides = List.copyOf(source.get());
+        overrides = source;
+    }
+
+    /**
+     * The conflict with this id, if there is one
+     */
+    public static Optional<FeatureConflict> byId(String id) {
+        for (var conflict : values())
+            if (conflict.id().equals(id))
+                return Optional.of(conflict);
+        return Optional.empty();
+    }
+
+    /**
+     * Its name in the configuration's list of overrides, and the end of its translation key: {@code beach_waves}
+     */
+    public String id() {
+        return this.name().toLowerCase(Locale.ROOT);
+    }
+
+    public Overriding overriding() {
+        return this.overriding;
     }
 
     /**
@@ -129,7 +197,7 @@ public enum FeatureConflict {
      * The translation key of what is turned off, for chat
      */
     public String translationKey() {
-        return "dsurround.conflict." + this.name().toLowerCase(Locale.ROOT);
+        return "dsurround.conflict." + this.id();
     }
 
     /**
@@ -157,17 +225,49 @@ public enum FeatureConflict {
     }
 
     /**
-     * Whether it is off because one of its mods is installed
+     * Whether it is off: one of its mods is installed, and the player hasn't had it not stand aside
      */
     public boolean isBlocked() {
-        return this.blockingMod().isPresent();
+        // The mod first: without it (nearly always) the overrides aren't looked at
+        return this.blockingMod().isPresent() && !this.isOverridden();
     }
 
     /**
-     * A line saying it is off and why, if it is
+     * Whether the player has had it not stand aside with its mod installed, as that takes effect: a RESTART conflict's as it
+     * was at start
+     */
+    public boolean isOverridden() {
+        return switch (this.overriding) {
+            case LIVE -> this.isListed(overrides.get());
+            case RESTART -> {
+                var atStart = startOverrides;
+                yield atStart != null && this.isListed(atStart);
+            }
+            case NEVER -> false;
+        };
+    }
+
+    /**
+     * Whether the player's list has it now, whether or not that has taken effect (a RESTART conflict's waits for the
+     * next start): what the config screen and {@code /dsconflicts} show as chosen
+     */
+    public boolean isOverrideListed() {
+        return this.isListed(overrides.get());
+    }
+
+    /**
+     * Whether {@code ids} overrides it: listed, and one that can be overridden
+     */
+    boolean isListed(Collection<String> ids) {
+        return this.overriding != Overriding.NEVER && ids.contains(this.id());
+    }
+
+    /**
+     * A line saying it is off and why, or that it doesn't stand aside, if one of its mods is installed
      */
     public Optional<String> describe() {
-        return this.blockingMod().map(mod -> "%s: off (%s installed)".formatted(this.feature, mod.installedId().orElseThrow()));
+        return this.blockingMod().map(mod -> (this.isOverridden() ? "%s: uses its own setting (%s installed)" : "%s: off (%s installed)")
+                .formatted(this.feature, mod.installedId().orElseThrow()));
     }
 
     /**

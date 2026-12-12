@@ -87,8 +87,6 @@ public final class Landings {
     private final ITagLibrary tagLibrary;
     private final ISoundLibrary soundLibrary;
     private final Configuration.WeatherOptions options;
-    // No other mod draws rain on windows (asked once, on the client thread)
-    private final boolean streaksAllowed;
     private final BlockPos.MutableBlockPos landingPos = new BlockPos.MutableBlockPos();
     private final BlockPos.MutableBlockPos scanPos = new BlockPos.MutableBlockPos();
     // Ticks since the dust sound last played, as vanilla counts for its rain sound
@@ -98,14 +96,13 @@ public final class Landings {
         this.tagLibrary = tagLibrary;
         this.soundLibrary = soundLibrary;
         this.options = options;
-        this.streaksAllowed = !FeatureConflict.WINDOW_STREAKS.isBlocked();
     }
 
     /**
      * Whether rain runs down windows: on in the settings, and no other mod drawing it there
      */
     private boolean streaksOn() {
-        return this.streaksAllowed && this.options.precipitation.enableWindowStreaks;
+        return this.options.precipitation.enableWindowStreaks && !FeatureConflict.WINDOW_STREAKS.isBlocked();
     }
 
     /**

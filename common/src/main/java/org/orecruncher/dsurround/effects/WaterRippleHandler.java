@@ -25,8 +25,6 @@ public class WaterRippleHandler {
     private static final Configuration.BlockEffects CONFIG = ContainerManager.resolve(Configuration.BlockEffects.class);
     private static final ITagLibrary TAG_LIBRARY = ContainerManager.resolve(ITagLibrary.class);
 
-    private static final boolean compatibleEnvironment = !FeatureConflict.RAIN_RIPPLES.isBlocked();
-
     // Fudge factor because the height algo is off.
     private static final double LIQUID_HEIGHT_ADJUST = (1D / 9D) + 0.1D;
     // How much lighter rings from something floating or wading are, 0 to 1: see createRing
@@ -35,7 +33,7 @@ public class WaterRippleHandler {
     private static final int SURFACE_SEARCH = 3;
 
     public static boolean doRipples() {
-        return compatibleEnvironment && doRings();
+        return doRings() && !FeatureConflict.RAIN_RIPPLES.isBlocked();
     }
 
     /**

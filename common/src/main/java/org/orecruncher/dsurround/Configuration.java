@@ -28,7 +28,11 @@ import org.orecruncher.dsurround.lib.config.Property;
 import org.orecruncher.dsurround.lib.config.RestartRequired;
 import org.orecruncher.dsurround.lib.config.Slider;
 import org.orecruncher.dsurround.lib.config.TextStyle;
+import org.orecruncher.dsurround.lib.config.ToggleList;
 import org.orecruncher.dsurround.lib.config.TranslationRoot;
+import org.orecruncher.dsurround.lib.platform.ConflictOverrideChoices;
+
+import java.util.List;
 
 @ConfigPlacement(folderName = Constants.MOD_ID, fileName = Constants.MOD_ID)
 @TranslationRoot(Constants.MOD_ID + ".config")
@@ -38,6 +42,10 @@ public class Configuration extends ConfigurationData {
     @Property
     @Comment("General configuration options for the mod")
     public final GeneralOptions generalOptions = new GeneralOptions();
+
+    @Property
+    @Comment("Features of the mod's that stand aside while another mod doing the same is installed")
+    public final CompatibilityOptions compatibilityOptions = new CompatibilityOptions();
 
     @Property
     @Comment("Configuration options for modifying Minecraft's Sound System behavior")
@@ -143,6 +151,19 @@ public class Configuration extends ConfigurationData {
         @MovedFrom("logging.registerCommands")
         @Comment("Enable/disable registration of client side commands")
         public boolean registerCommands = true;
+    }
+
+    public static class CompatibilityOptions {
+
+        @Property
+        @ToggleList(ConflictOverrideChoices.class)
+        @Comment("""
+                Features that don't stand aside for a mod doing the same, by the names /dsconflicts gives:
+                beach_waves, rain_ripples, waterfall_mist and so on; their own settings decide whether they are on.
+                Use when the other mod's own is turned off.
+                footstep_effects and off_thread_sound_discard follow a change after a restart; enhanced_sounds,
+                client_commands, soft_particles and simulated_seasons always stand aside.""")
+        public List<String> useOursAnyway = List.of();
     }
 
     public static class Diagnostics {
