@@ -109,18 +109,18 @@ public enum FeatureConflict {
     SEASONAL_FALLING_LEAVES("Falling leaves following the seasons", RUSTLING_LEAVES, IMMERSIVE_VFX),
     /**
      * Particle Rain has fog of its own in wet biomes, as a pack with it has chosen; ImmersiveVFX its own ground mist in
-     * most biomes, ours among them
+     * most biomes, ours among them; Living Horizons fog on low ground and water, in hollows at night and over swamps
      */
-    GROUND_FOG("Ground fog", PARTICLE_RAIN, IMMERSIVE_VFX),
+    GROUND_FOG("Ground fog", PARTICLE_RAIN, IMMERSIVE_VFX, LIVING_HORIZONS),
     /**
      * Living Horizons reworks the fog itself (biome air, haze, storms), which the dust storms' fog fought with
      */
     WEATHER_FOG("Weather fog", LIVING_HORIZONS),
     /**
-     * ImmersiveVFX sets the fog itself (atmospheric, dynamic, low fog over water), so none of the mod's fog effects:
-     * morning, biome or weather fog
+     * ImmersiveVFX sets the fog itself (atmospheric, dynamic, low fog over water), and Living Horizons gives each biome
+     * its own colored air and a distance haze, so none of the mod's fog effects: morning, biome or weather fog
      */
-    FOG_EFFECTS("Fog effects: morning, biome and weather fog", IMMERSIVE_VFX),
+    FOG_EFFECTS("Fog effects: morning, biome and weather fog", IMMERSIVE_VFX, LIVING_HORIZONS),
     /**
      * Async Particles draws particle layers from copies of their pipelines, past the point that binds a soft one's depth
      * copy: the draw crashes on the unbound block. The layers drawn the vanilla way need nothing bound.
