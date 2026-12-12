@@ -33,14 +33,18 @@ public enum FeatureConflict {
      */
     ENHANCED_SOUNDS("Enhanced sound processing", Overriding.NEVER, SOUND_PHYSICS_REMASTERED, SOUND_PHYSICS_PERFECTED),
     /**
-     * Mods that draw rain and snow as particles of their own
+     * Mods that draw rain and snow as particles of their own, or (ImmersiveVFX) a weather pass of their own
      */
-    PARTICLE_WEATHER("Particle rain, snow and dust storms", PARTICLE_RAIN, SIMPLE_WEATHER),
+    PARTICLE_WEATHER("Particle rain, snow and dust storms", PARTICLE_RAIN, SIMPLE_WEATHER, IMMERSIVE_VFX),
     /**
-     * Particle Rain and Living Horizons make their own ripples. Simple Weather's drops splash as vanilla's do, so the mod's ripples still
-     * take their place on water.
+     * Particle Rain, Living Horizons and ImmersiveVFX make their own ripples. Simple Weather's drops splash as vanilla's do, so the
+     * mod's ripples still take their place on water.
      */
-    RAIN_RIPPLES("Rain ripples on water", PARTICLE_RAIN, LIVING_HORIZONS),
+    RAIN_RIPPLES("Rain ripples on water", PARTICLE_RAIN, LIVING_HORIZONS, IMMERSIVE_VFX),
+    /**
+     * ImmersiveVFX wets the ground in rain itself, so rain soaking into soft ground leaves no damp spot of the mod's
+     */
+    DAMP_SPOTS("Damp spots where rain soaks into the ground", IMMERSIVE_VFX),
     /**
      * The {@code discardNonClientSoundPlays} option is ignored while Raise Sound Limit Simplified is installed
      */
@@ -58,17 +62,19 @@ public enum FeatureConflict {
      */
     BURNING_MOB_LIGHT("Light from burning mobs' flames", LAMB_DYNAMIC_LIGHTS),
     /**
-     * Distant Horizons draws its own clouds, and turns vanilla's off
+     * Distant Horizons draws its own clouds, and turns vanilla's off; Cirrus, Better Clouds and ImmersiveVFX draw clouds of
+     * their own
      */
-    DYNAMIC_CLOUDS("Dynamic clouds", DISTANT_HORIZONS, CIRRUS, BETTER_CLOUDS),
+    DYNAMIC_CLOUDS("Dynamic clouds", DISTANT_HORIZONS, CIRRUS, BETTER_CLOUDS, IMMERSIVE_VFX),
     /**
      * Cirrus draws branching lightning of its own
      */
     LIGHTNING("Lightning", CIRRUS),
     /**
-     * Cirrus and Living Horizons draw northern lights of their own
+     * Cirrus and Living Horizons draw northern lights of their own; ImmersiveVFX draws the sky itself, and ours didn't
+     * show under it
      */
-    AURORA("Auroras", CIRRUS, LIVING_HORIZONS),
+    AURORA("Auroras", CIRRUS, LIVING_HORIZONS, IMMERSIVE_VFX),
     /**
      * Weather Glass draws frost and snow on windows itself
      */
@@ -78,9 +84,9 @@ public enum FeatureConflict {
      */
     WINDOW_STREAKS("Rain streaks on windows", WEATHER_GLASS),
     /**
-     * Realistic Waves draws its own surf on a moving sea, Living Horizons its own foam rolling in on the shores
+     * Realistic Waves draws its own surf on a moving sea, Living Horizons and ImmersiveVFX their own foam on the shores
      */
-    BEACH_WAVES("Beach waves", REALISTIC_WAVES, LIVING_HORIZONS),
+    BEACH_WAVES("Beach waves", REALISTIC_WAVES, LIVING_HORIZONS, IMMERSIVE_VFX),
     /**
      * Wakes draws wakes behind boats and swimmers, and their foam; the rings of something bobbing in place stay
      */
@@ -92,19 +98,29 @@ public enum FeatureConflict {
     /**
      * Living Horizons throws up its own mist and droplets where a waterfall lands
      */
-    WATERFALL_MIST("Waterfall mist", LIVING_HORIZONS),
+    WATERFALL_MIST("Waterfall mist", LIVING_HORIZONS, IMMERSIVE_VFX),
     /**
-     * Rustling Leaves drops leaves of its own
+     * ImmersiveVFX foams where waterfalls land itself
      */
-    SEASONAL_FALLING_LEAVES("Falling leaves following the seasons", RUSTLING_LEAVES),
+    WATER_FROTH("Water froth: foam where waterfalls land and where water steps down a block", IMMERSIVE_VFX),
     /**
-     * Particle Rain has fog of its own in wet biomes, as a pack with it has chosen
+     * Rustling Leaves and ImmersiveVFX drop leaves of their own
      */
-    GROUND_FOG("Ground fog", PARTICLE_RAIN),
+    SEASONAL_FALLING_LEAVES("Falling leaves following the seasons", RUSTLING_LEAVES, IMMERSIVE_VFX),
+    /**
+     * Particle Rain has fog of its own in wet biomes, as a pack with it has chosen; ImmersiveVFX its own ground mist in
+     * most biomes, ours among them
+     */
+    GROUND_FOG("Ground fog", PARTICLE_RAIN, IMMERSIVE_VFX),
     /**
      * Living Horizons reworks the fog itself (biome air, haze, storms), which the dust storms' fog fought with
      */
     WEATHER_FOG("Weather fog", LIVING_HORIZONS),
+    /**
+     * ImmersiveVFX sets the fog itself (atmospheric, dynamic, low fog over water), so none of the mod's fog effects:
+     * morning, biome or weather fog
+     */
+    FOG_EFFECTS("Fog effects: morning, biome and weather fog", IMMERSIVE_VFX),
     /**
      * Async Particles draws particle layers from copies of their pipelines, past the point that binds a soft one's depth
      * copy: the draw crashes on the unbound block. The layers drawn the vanilla way need nothing bound.
@@ -206,11 +222,13 @@ public enum FeatureConflict {
             case BEACH_WAVES -> List.of("blockEffects.enableBeachWaves");
             case ENTITY_WATER_RINGS -> List.of("entityEffects.enableSplashRings", "entityEffects.enableBobbingRings");
             case WATERFALL_MIST -> List.of("waterfallOptions.enableMist");
+            case WATER_FROTH -> List.of("waterfallOptions.enableFroth");
             case SEASONAL_FALLING_LEAVES -> List.of("seasonOptions.seasonalFallingLeaves");
             case GROUND_FOG -> List.of("fogOptions.enableGroundFog");
             case WEATHER_FOG -> List.of("fogOptions.enableWeatherFog");
+            case FOG_EFFECTS -> List.of("fogOptions.enableFogEffects");
             case SIMULATED_SEASONS -> List.of("seasonOptions.simulated.enableSimulatedSeasons");
-            case RAIN_RIPPLES, WAKE_RINGS, BURNING_MOB_LIGHT, SOFT_PARTICLES -> List.of();
+            case RAIN_RIPPLES, DAMP_SPOTS, WAKE_RINGS, BURNING_MOB_LIGHT, SOFT_PARTICLES -> List.of();
         };
     }
 

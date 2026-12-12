@@ -39,6 +39,14 @@ final class WaterfallEffect extends AbstractParticleEmitterEffect {
         return OPTIONS.enableMist && !FeatureConflict.WATERFALL_MIST.isBlocked();
     }
 
+    /**
+     * Whether water froths where waterfalls land and where water steps down a block: on in the options, and no other
+     * mod making its own foam there
+     */
+    static boolean frothOn() {
+        return OPTIONS.enableFroth && !FeatureConflict.WATER_FROTH.isBlocked();
+    }
+
     // Beyond this distance, splashes are halved (and mist and foam). Beyond particleRangeSq() there are none.
     static final double PARTICLE_FULL_DISTANCE_SQ = 16 * 16;
     // Beyond vanilla's particle distance (only reached with a longer block effect range), splashes are quartered
@@ -188,7 +196,7 @@ final class WaterfallEffect extends AbstractParticleEmitterEffect {
         if (this.world instanceof ClientLevel clientLevel) {
             if (mistOn())
                 WaterfallSpray.addMist(clientLevel, this.posX, this.waterSurfaceY, this.posZ, this.strength, status, far, OPTIONS.mistStyle, RANDOM, particles::add);
-            if (OPTIONS.enableFroth)
+            if (frothOn())
                 WaterfallSpray.addFoam(clientLevel, this.position, this.strength, status, far, RANDOM, particles::add);
             if (OPTIONS.enableRings)
                 WaterfallSpray.addRings(clientLevel, this.position, this.strength, status, far, RANDOM, particles::add);

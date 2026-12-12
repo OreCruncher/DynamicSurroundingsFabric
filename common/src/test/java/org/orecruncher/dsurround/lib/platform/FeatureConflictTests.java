@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.*;
 public class FeatureConflictTests {
 
     @Test
-    void particleWeatherStandsAsideForEitherWeatherMod() {
-        assertEquals(List.of(KnownMod.PARTICLE_RAIN, KnownMod.SIMPLE_WEATHER), FeatureConflict.PARTICLE_WEATHER.mods());
+    void particleWeatherStandsAsideForAnyWeatherMod() {
+        assertEquals(List.of(KnownMod.PARTICLE_RAIN, KnownMod.SIMPLE_WEATHER, KnownMod.IMMERSIVE_VFX), FeatureConflict.PARTICLE_WEATHER.mods());
         assertEquals(Optional.of(KnownMod.SIMPLE_WEATHER),
                 FeatureConflict.PARTICLE_WEATHER.blockingMod(Set.of(KnownMod.SIMPLE_WEATHER)::contains));
     }

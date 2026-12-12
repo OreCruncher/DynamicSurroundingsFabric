@@ -123,7 +123,11 @@ public enum KnownMod {
     /**
      * Light, air and small moving details: among them auroras, foam rolling in on the shores, mist where waterfalls land, and ripples from raindrops, players, mobs and boats
      */
-    LIVING_HORIZONS(true, "livinghorizons");
+    LIVING_HORIZONS(true, "livinghorizons"),
+    /**
+     * Visual effects of its own: among them foam along the shores, weather, fog and auroras
+     */
+    IMMERSIVE_VFX(true, "immersivevfx");
 
     private final boolean showInDiagnostics;
     private final List<String> ids;

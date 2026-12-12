@@ -13,6 +13,7 @@ import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.logging.LogThrottle;
 import org.orecruncher.dsurround.lib.logging.ModLog;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
 import org.orecruncher.dsurround.runtime.oracle.IMinecraftClock;
 import org.orecruncher.dsurround.processing.PrecipitationHandler;
@@ -53,7 +54,7 @@ public class HolisticFogRangeCalculator implements IFogRangeCalculator {
 
     @Override
     public boolean enabled() {
-        return this.fogOptions.enableFogEffects;
+        return this.fogOptions.enableFogEffects && !FeatureConflict.FOG_EFFECTS.isBlocked();
     }
 
     @NotNull

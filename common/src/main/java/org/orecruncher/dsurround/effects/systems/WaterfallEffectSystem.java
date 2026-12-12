@@ -52,7 +52,7 @@ public class WaterfallEffectSystem extends AbstractEffectSystem implements IEffe
             lines.accept("splash limit " + waterfall.particleLimit);
             if (WaterfallEffect.mistOn())
                 lines.accept("mist");
-            if (WaterfallEffect.OPTIONS.enableFroth)
+            if (WaterfallEffect.frothOn())
                 lines.accept("foam");
         }
     }
