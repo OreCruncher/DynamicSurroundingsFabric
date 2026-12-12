@@ -9,6 +9,7 @@ import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import me.shedaniel.clothconfig2.impl.builders.FieldBuilder;
 import me.shedaniel.clothconfig2.gui.AbstractConfigScreen;
+import me.shedaniel.clothconfig2.gui.entries.BooleanListEntry;
 import me.shedaniel.clothconfig2.impl.builders.SubCategoryBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -53,6 +54,9 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
 
     // The values of each group of settings that may not all be 0 (NotAllZero), as the screen being built has them
     private final Map<String, Map<String, Integer>> zeroGroups = new HashMap<>();
+    // The screen's toggles of names in a list, by name (Use Ours Anyway's, by conflict id): a setting a conflict turns
+    // off follows its toggle as it is flipped, before saving
+    private final Map<String, BooleanListEntry> listToggles = new HashMap<>();
 
     private static final Identifier[] BACKGROUNDS = {
             Identifier.parse("minecraft:textures/block/cobblestone.png"),
@@ -114,6 +118,7 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
                 });
 
         this.zeroGroups.clear();
+        this.listToggles.clear();
         ConfigCategory root = builder.getOrCreateCategory(title);
         ConfigEntryBuilder entryBuilder = builder.entryBuilder();
         root.addEntry(docsLink(entryBuilder, "dsurround.config.docs.page", DOCS_URL));
@@ -176,19 +181,30 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
         FieldBuilder<?, ? extends AbstractConfigListEntry<?>, ?> fieldBuilder = null;
 
         var name = text(pv.getLanguageKey(), nameStyle(pv, PROPERTY_STYLE));
-        var tooltip = tooltip(pv);
-        // A setting another mod turns off says so, after its name and at the end of its tooltip
+        var described = tooltip(pv);
+        Supplier<Component[]> tooltip = () -> described;
+        // A setting another mod turns off says so, after its name and at the end of its tooltip, as its Use Ours
+        // Anyway toggle now stands (saved or not)
         var conflicts = FeatureConflict.forSetting(path);
+        Runnable markName = null;
         if (!conflicts.isEmpty()) {
-            var lines = new ArrayList<>(List.of(tooltip));
-            for (var conflict : conflicts) {
-                var modId = conflict.blockingMod().flatMap(KnownMod::installedId).orElseThrow();
-                if (conflict.isBlocked())
-                    name.append(" ").append(Component.translatable("dsurround.config.conflict.marker", modId).withStyle(RESTART_STYLE));
-                lines.add(EMPTY_LINE);
-                lines.addAll(wrap(conflictNote(conflict, modId), conflict.isBlocked() ? RESTART_STYLE : TOOLTIP_STYLE));
-            }
-            tooltip = lines.toArray(new Component[0]);
+            tooltip = () -> {
+                var lines = new ArrayList<>(List.of(described));
+                for (var conflict : conflicts) {
+                    var blocked = this.blockedOnScreen(conflict);
+                    lines.add(EMPTY_LINE);
+                    lines.addAll(wrap(conflictNote(conflict, modIdOf(conflict), blocked), blocked ? RESTART_STYLE : TOOLTIP_STYLE));
+                }
+                return lines.toArray(new Component[0]);
+            };
+            // Cloth draws a copy of the name each frame, so changing it shows at once
+            markName = () -> {
+                name.getSiblings().clear();
+                for (var conflict : conflicts)
+                    if (this.blockedOnScreen(conflict))
+                        name.append(" ").append(Component.translatable("dsurround.config.conflict.marker", modIdOf(conflict)).withStyle(RESTART_STYLE));
+            };
+            markName.run();
         }
 
         switch (pv) {
@@ -282,6 +298,15 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
         // restart (leave and rejoin) is explained in the tooltip instead.
         if (fieldBuilder != null) {
             fieldBuilder.requireRestart(pv.isClientRestartRequired());
+            // Cloth asks whether an entry is enabled each frame as it draws its name: the moment to bring the mark
+            // up to date with the toggle. It always is enabled.
+            if (markName != null) {
+                var mark = markName;
+                fieldBuilder.setRequirement(() -> {
+                    mark.run();
+                    return true;
+                });
+            }
         }
 
         return fieldBuilder;
@@ -311,7 +336,9 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
                     .setDefaultValue(v.defaultValue().contains(choice.id()))
                     .setSaveConsumer(on -> v.setValue(instance, ConfigElement.StringListValue.with(v.getValue(instance), choice.id(), on)));
             toggle.requireRestart(choice.restart());
-            group.add(toggle.build());
+            var entry = toggle.build();
+            this.listToggles.put(choice.id(), entry);
+            group.add(entry);
         }
         return group;
     }
@@ -423,8 +450,8 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
      * What a setting's tooltip says of a feature another mod turns off: that it is off and how to have it use its
      * setting, that it can't be, or that it uses its setting anyway
      */
-    private static Component conflictNote(FeatureConflict conflict, String modId) {
-        if (!conflict.isBlocked())
+    private static Component conflictNote(FeatureConflict conflict, String modId, boolean blocked) {
+        if (!blocked)
             return Component.translatable("dsurround.config.tooltip.conflict.overridden", modId);
         return conflict.overriding() == FeatureConflict.Overriding.NEVER
                 ? Component.translatable("dsurround.config.tooltip.conflict.never", modId)
@@ -436,9 +463,30 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
      * dragged (see {@link TooltipDelay}). Each entry gets its own: Cloth asks only the entry under the mouse.
      */
     private static Supplier<Optional<Component[]>> delayed(Component[] tooltip) {
+        return delayed(() -> tooltip);
+    }
+
+    /**
+     * As {@link #delayed(Component[])}, the lines made as the tooltip shows
+     */
+    private static Supplier<Optional<Component[]>> delayed(Supplier<Component[]> tooltip) {
         var delay = new TooltipDelay();
-        var shown = Optional.of(tooltip);
-        return () -> delay.ready() ? shown : Optional.empty();
+        return () -> delay.ready() ? Optional.of(tooltip.get()) : Optional.empty();
+    }
+
+    /**
+     * Whether a conflict turns its feature off as the screen now stands: its Use Ours Anyway toggle's value, saved or
+     * not, where it has one, else as it is
+     */
+    private boolean blockedOnScreen(FeatureConflict conflict) {
+        if (conflict.overriding() == FeatureConflict.Overriding.NEVER)
+            return conflict.isBlocked();
+        var toggle = this.listToggles.get(conflict.id());
+        return toggle == null ? conflict.isBlocked() : !toggle.getValue();
+    }
+
+    private static String modIdOf(FeatureConflict conflict) {
+        return conflict.blockingMod().flatMap(KnownMod::installedId).orElseThrow();
     }
 
     /**

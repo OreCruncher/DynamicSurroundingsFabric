@@ -629,7 +629,9 @@ is known of 26.4.
   start); one where both at once break something (two sound processors, a crashing draw, two calendars) is `NEVER`.
   The setting's `@Comment` names every conflict that isn't `LIVE` (a test checks). `FeatureConflict.settings()` lists
   the config paths a conflict turns off; the config screen (`ClothAPIFactory`, which tracks each property's path)
-  puts a red `[Off: <mod>]` after their names and a line in their tooltips (a test checks the paths are booleans). Profiles leave the list out, as they
+  puts a red `[Off: <mod>]` after their names and a line in their tooltips (a test checks the paths are booleans).
+  Both follow the Use Ours Anyway toggle as it is flipped, before saving: Cloth asks each entry's requirement as it
+  draws the name every frame, and the marked entries' always-true requirement brings the name's mark up to date. Profiles leave the list out, as they
   do text: their conflicts show what it did.
   Effects a shader pack keeps off are listed in `lib/compat/ShaderPackFeature`, which `/dsconflicts` reports while one
   is in use (those switched on in the config); a new one needs a `dsurround.shader_pack.<name>` entry (a test checks).
