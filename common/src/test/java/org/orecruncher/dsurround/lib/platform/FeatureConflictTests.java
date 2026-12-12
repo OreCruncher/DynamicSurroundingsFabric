@@ -140,7 +140,8 @@ public class FeatureConflictTests {
         try (var stream = FeatureConflictTests.class.getResourceAsStream("/assets/dsurround/lang/en_us.json")) {
             var lang = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             for (var key : List.of("dsurround.config.conflict.marker", "dsurround.config.tooltip.conflict",
-                    "dsurround.config.tooltip.conflict.never", "dsurround.config.tooltip.conflict.overridden"))
+                    "dsurround.config.tooltip.conflict.never", "dsurround.config.tooltip.conflict.overridden",
+                    "dsurround.config.tooltip.conflict.overridden.restart", "dsurround.config.tooltip.conflict.restart"))
                 assertTrue(lang.has(key), key);
         }
     }

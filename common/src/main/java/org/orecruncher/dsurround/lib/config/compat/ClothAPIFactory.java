@@ -451,6 +451,10 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
      * setting, that it can't be, or that it uses its setting anyway
      */
     private static Component conflictNote(FeatureConflict conflict, String modId, boolean blocked) {
+        // One read at start only changes with a restart: say so while the toggle differs from what is running
+        if (conflict.overriding() == FeatureConflict.Overriding.RESTART && blocked != conflict.isBlocked())
+            return Component.translatable(blocked ? "dsurround.config.tooltip.conflict.restart"
+                    : "dsurround.config.tooltip.conflict.overridden.restart", modId);
         if (!blocked)
             return Component.translatable("dsurround.config.tooltip.conflict.overridden", modId);
         return conflict.overriding() == FeatureConflict.Overriding.NEVER
