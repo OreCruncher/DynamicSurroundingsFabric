@@ -1,5 +1,26 @@
 > ### DynamicSurroundings-26.3-5.4.0
 
+Documentation can be found at [ReadTheDocs](https://dynamic-surroundings.readthedocs.io/en/latest/index.html) website.
+
+This release brings heat haze, seasons that thin and drop the leaves, and jackals and fish eagles calling across the savanna.
+
+**All Loaders**
+* JAVA 25+
+* Architectury 22.0.5+
+
+**Fabric**
+* Fabric Loader >= 0.20.1
+* Fabric API >= 0.165.2+26.3
+
+**NeoForge**
+* NeoForge 26.3.0.101+
+
+**AI Disclosure**
+* Ported heat haze from the 1.12.2 line, and brought over fixes found while reviewing that line's code
+* Built the simulated seasons, leaf thinning, seasonal falling leaves and windstorms, and made them work with Serene Seasons and Ecliptic Seasons
+* Measured the season changes, heat haze and ground fog with benchmark runs, and spread the chunk rebuilds of a season change over a few seconds to remove its stutter
+* Audited the biome sound rules for missing and doubled sounds, and cut the savanna's jackal and fish eagle calls from recordings chosen by ear
+
 **What's New**
 * Heat haze: the air wavers over lava and magma, all through the Nether, and over deserts, badlands and savannas while the sun is high in a clear sky. Heat haze and its strength are in the Fog options; `/dsweather haze 0-100` holds it anywhere for a look. Off in the Low performance preset and with a shader pack
 * Seasons: trees thin out and drop more leaves through autumn, stand bare in winter and leaf out again in spring (with Fancy leaves), and dry windstorms blow through on some autumn and early spring days. **This happens with any seasons mod: Serene Seasons, Ecliptic Seasons, or the new simulated seasons.** Each can be turned off in Season Options. See [Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/seasons.html)
@@ -7,41 +28,43 @@
 * More leaves fall in a strong wind, and oak, birch and the other tinted leaves drift with it as cherry petals do
 * Savannas have calls of their own: black-backed jackals at night and African fish eagles by day
 
+**Changes**
+* **Visuals**
+  * Beach waves, ground fog and dynamic clouds are no longer experimental
+* **Performance**
+  * Ground fog no longer looks again at ground that blocks changing far below it can't move: water settling in caves under newly made terrain cost up to 2.5 ms every 5 ticks
+  * Ground fog works out its shape again only where the upground changed or came into view: its tick costs about a third of what it did, standing or on the move
+  * Random block effects use the blocks the game's own display tick already looked at, rather than reading the same blocks a second time
+  * The scene's depth is copied only while mist, steam, flames or lights are about to use it, not every frame: up to 0.2 ms of GPU time a frame at 4K
+* **Commands and diagnostics**
+  * `/dsconflicts` also lists the effects an error turned off this session and the errors logged where a feature carried on, so "why isn't this working?" doesn't need the log
+  * The diagnostics overlay's sound lines name a sound's volume group (Biomes, Animals...) beside its game slider: `ambient/biomes`
+* **Resource packs**
+  * A misspelled name in a config script now says what was meant: "Unable to locate variable 'diurnal.isDayy' (did you mean 'diurnal.isDay'?)", and an unknown function call names the function
+
 **Fixes**
+* **Sound**
+  * Wasteland wind blew in the Nether, the void and sulfur caves, and on top of the desert wind in badlands; it now plays only in the Overworld's other wastelands, and as quietly as Windswept's
+  * Swinging a shield made no sound (its sound named one that doesn't exist)
+  * Wolves howled in jungles (the sparse jungle keeps them), and ravens called on snowy beaches
+  * Savannas lost their storm wind, Windswept Savanna its wind, and the music packs' night, village and season music; they now have jackals and fish eagles (see What's New) rather than North America's coyotes, hawks and eagles
+  * Jungles lost their storm wind and the music packs' music, and the sparse jungle its wolves; deep oceans lost their storm wind and music, and Deep Frozen Ocean was silent (it has the arctic wind now). Crows, owls, hawks and eagles no longer call over deep oceans
+  * The Extended resource pack's ocean music never played
+  * Windswept hills and Frozen Peaks played the mountain wind over their own, the Orchard two loops at once, and the Bog the cold woods' loop over its own; crows and owls called on Mushroom Fields; hawks and eagles over rivers didn't follow the time of day
+  * Storm wind didn't blow in a biome another mod hands the world, or in a modded dimension's biome that isn't tagged with its dimension
 * **Visuals**
   * Beach waves skipped or doubled up along the shore as a storm built or eased
   * A wisp, dust devil or other world actor that failed was ticked again every tick, and the actors after it stood still; it is now dropped
   * Water froth lay nearly level down a cascade rather than on the water as it is drawn, and sailed half a block out past the water's edge, hanging in the air as it faded; it now falls over a drop and stops at a bank
   * Village wells, and other shafts where still water sits over flowing water, made froth deep under the water, where it floated against the walls
   * Biome fog colors weren't shown: the fog in swamps, bogs, frozen oceans, deserts and badlands is tinted again, blended over the biomes around the player
-* **Sound**
-  * Wasteland wind blew in the Nether, the void and sulfur caves, and on top of the desert wind in badlands; it now plays only in the Overworld's other wastelands, and as quietly as Windswept's
-  * Swinging a shield made no sound (its sound named one that doesn't exist)
-  * Wolves howled in jungles (the sparse jungle keeps them), and ravens called on snowy beaches
-  * Savannas lost their storm wind, Windswept Savanna its wind, and the music packs' night, village and season music; they now call with African animals (below) rather than North America's coyotes, hawks and eagles
-  * Jungles lost their storm wind and the music packs' music, and the sparse jungle its wolves; deep oceans lost their storm wind and music, and Deep Frozen Ocean was silent (it has the arctic wind now). Crows, owls, hawks and eagles no longer call over deep oceans
-  * The Extended resource pack's ocean music never played
-  * Windswept hills played the mountain wind over their own, the Orchard two loops at once, and the Bog the cold woods' loop over its own; crows and owls called on Mushroom Fields; hawks and eagles over rivers didn't follow the time of day
-  * Storm wind didn't blow in a biome another mod hands the world, or in a modded dimension's biome that isn't tagged with its dimension
-* **Interface**
+* **Commands and diagnostics**
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines
   * Under a Turkish locale, the music manager's commands and the overlay's sound type titles went wrong (names were cased in the player's language)
   * `/dsmm reset`, `pause` and `unpause` did their work but replied with an error
-  * The diagnostics overlay's sound lines name a sound's volume group (Biomes, Animals...) beside its game slider: `ambient/biomes`
 * **Profiling**
   * Recordings and the overlay could show wrong peaks for the render timers, read while the render thread was writing them
   * A recording's last second could split its counts between two events, or lose one, when the end of the recording met the once-a-second write
-
-**Changes**
-* Beach waves, ground fog and dynamic clouds are no longer experimental
-* `/dsconflicts` also lists the effects an error turned off this session and the errors logged where a feature carried on, so "why isn't this working?" doesn't need the log
-* **Performance**
-  * Ground fog no longer looks again at ground that blocks changing far below it can't move: water settling in caves under newly made terrain cost up to 2.5 ms every 5 ticks
-  * Ground fog works out its shape again only where the ground changed or came into view: its tick costs about a third of what it did, standing or on the move
-  * Random block effects use the blocks the game's own display tick already looked at, rather than reading the same blocks a second time
-  * The scene's depth is copied only while mist, steam, flames or lights are about to use it, not every frame: up to 0.2 ms of GPU time a frame at 4K
-* **Resource packs**
-  * A misspelled name in a config script now says what was meant: "Unable to locate variable 'diurnal.isDayy' (did you mean 'diurnal.isDay'?)", and an unknown function call names the function
 
 > ### DynamicSurroundings-26.3-5.3.0
 

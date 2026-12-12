@@ -28,8 +28,8 @@
     ]
   },
   {
-    "biomeSelector": "MOUNTAIN && !WINDSWEPT",
-    "_comment": "Wind for Mountain: not Windswept, which has its own",
+    "biomeSelector": "MOUNTAIN && !(WINDSWEPT || def.isFrozen())",
+    "_comment": "Wind for Mountain: not Windswept, which has its own, nor frozen peaks, which have the arctic wind",
     "acoustics": [
       {
         "factory": "biome.wind.mountains"
