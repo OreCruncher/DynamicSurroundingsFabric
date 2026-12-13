@@ -37,10 +37,10 @@ public enum FeatureConflict {
      */
     PARTICLE_WEATHER("Particle rain, snow and dust storms", PARTICLE_RAIN, SIMPLE_WEATHER, IMMERSIVE_VFX),
     /**
-     * Particle Rain, Living Horizons and ImmersiveVFX make their own ripples. Simple Weather's drops splash as vanilla's do, so the
-     * mod's ripples still take their place on water.
+     * Particle Rain, Living Horizons, ImmersiveVFX and Wavify make their own ripples. Simple Weather's drops splash as
+     * vanilla's do, so the mod's ripples still take their place on water.
      */
-    RAIN_RIPPLES("Rain ripples on water", PARTICLE_RAIN, LIVING_HORIZONS, IMMERSIVE_VFX),
+    RAIN_RIPPLES("Rain ripples on water", PARTICLE_RAIN, LIVING_HORIZONS, IMMERSIVE_VFX, WAVIFY),
     /**
      * ImmersiveVFX wets the ground in rain itself, so rain soaking into soft ground leaves no damp spot of the mod's
      */
@@ -62,10 +62,10 @@ public enum FeatureConflict {
      */
     BURNING_MOB_LIGHT("Light from burning mobs' flames", LAMB_DYNAMIC_LIGHTS),
     /**
-     * Distant Horizons draws its own clouds, and turns vanilla's off; Cirrus, Better Clouds and ImmersiveVFX draw clouds of
-     * their own
+     * Distant Horizons draws its own clouds, and turns vanilla's off; Cirrus, Better Clouds, ImmersiveVFX and
+     * SuperFancyClouds draw clouds of their own
      */
-    DYNAMIC_CLOUDS("Dynamic clouds", DISTANT_HORIZONS, CIRRUS, BETTER_CLOUDS, IMMERSIVE_VFX),
+    DYNAMIC_CLOUDS("Dynamic clouds", DISTANT_HORIZONS, CIRRUS, BETTER_CLOUDS, IMMERSIVE_VFX, SUPER_FANCY_CLOUDS),
     /**
      * Cirrus draws branching lightning of its own
      */
@@ -84,29 +84,34 @@ public enum FeatureConflict {
      */
     WINDOW_STREAKS("Rain streaks on windows", WEATHER_GLASS),
     /**
-     * Realistic Waves draws its own surf on a moving sea, Living Horizons and ImmersiveVFX their own foam on the shores
+     * Realistic Waves draws its own surf on a moving sea, Living Horizons and ImmersiveVFX their own foam on the shores,
+     * Wavify its own waves rolling onto beaches
      */
-    BEACH_WAVES("Beach waves", REALISTIC_WAVES, LIVING_HORIZONS, IMMERSIVE_VFX),
+    BEACH_WAVES("Beach waves", REALISTIC_WAVES, LIVING_HORIZONS, IMMERSIVE_VFX, WAVIFY),
     /**
-     * Wakes draws wakes behind boats and swimmers, and their foam; the rings of something bobbing in place stay
+     * Wakes draws wakes behind boats and swimmers, and their foam; the rings of something bobbing in place stay. Wavify
+     * draws boats' wakes too.
      */
-    WAKE_RINGS("Wake rings and foam behind boats and swimmers", WAKES),
+    WAKE_RINGS("Wake rings and foam behind boats and swimmers", WAKES, WAVIFY),
     /**
-     * Living Horizons rings the water around players, mobs, boats and dropped items itself, and boats' wakes
+     * Living Horizons rings the water around players, mobs, boats and dropped items itself, and boats' wakes; Wavify
+     * ripples around mobs and boats' wakes
      */
-    ENTITY_WATER_RINGS("Rings on the water from players, mobs and boats, and boats' wakes and foam", LIVING_HORIZONS),
+    ENTITY_WATER_RINGS("Rings on the water from players, mobs and boats, and boats' wakes and foam", LIVING_HORIZONS, WAVIFY),
     /**
-     * Living Horizons throws up its own mist and droplets where a waterfall lands
+     * Living Horizons, ImmersiveVFX and Wavify throw up their own mist where a waterfall lands
      */
-    WATERFALL_MIST("Waterfall mist", LIVING_HORIZONS, IMMERSIVE_VFX),
+    WATERFALL_MIST("Waterfall mist", LIVING_HORIZONS, IMMERSIVE_VFX, WAVIFY),
     /**
      * ImmersiveVFX foams where waterfalls land itself
      */
     WATER_FROTH("Water froth: foam where waterfalls land and where water steps down a block", IMMERSIVE_VFX),
     /**
-     * Rustling Leaves and ImmersiveVFX drop leaves of their own
+     * Rustling Leaves, ImmersiveVFX, Falling Leaves and Falling Leaves Plus drop leaves of their own (Falling Leaves
+     * from the same chance the mod scales)
      */
-    SEASONAL_FALLING_LEAVES("Falling leaves following the seasons", RUSTLING_LEAVES, IMMERSIVE_VFX),
+    SEASONAL_FALLING_LEAVES("Falling leaves following the seasons", RUSTLING_LEAVES, IMMERSIVE_VFX, FALLING_LEAVES,
+            FALLING_LEAVES_PLUS),
     /**
      * Particle Rain has fog of its own in wet biomes, as a pack with it has chosen; ImmersiveVFX its own ground mist in
      * most biomes, ours among them; Living Horizons fog on low ground and water, in hollows at night and over swamps
@@ -118,9 +123,10 @@ public enum FeatureConflict {
     WEATHER_FOG("Weather fog", LIVING_HORIZONS),
     /**
      * ImmersiveVFX sets the fog itself (atmospheric, dynamic, low fog over water), and Living Horizons gives each biome
-     * its own colored air and a distance haze, so none of the mod's fog effects: morning, biome or weather fog
+     * its own colored air and a distance haze, and Fog its own rain, underground and biome fog, so none of the mod's fog
+     * effects: morning, biome or weather fog
      */
-    FOG_EFFECTS("Fog effects: morning, biome and weather fog", IMMERSIVE_VFX, LIVING_HORIZONS),
+    FOG_EFFECTS("Fog effects: morning, biome and weather fog", IMMERSIVE_VFX, LIVING_HORIZONS, FOG),
     /**
      * Async Particles draws particle layers from copies of their pipelines, past the point that binds a soft one's depth
      * copy: the draw crashes on the unbound block. The layers drawn the vanilla way need nothing bound.

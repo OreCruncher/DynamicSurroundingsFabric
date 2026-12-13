@@ -127,7 +127,27 @@ public enum KnownMod {
     /**
      * Visual effects of its own: among them foam along the shores, weather, fog and auroras
      */
-    IMMERSIVE_VFX(true, "immersivevfx");
+    IMMERSIVE_VFX(true, "immersivevfx"),
+    /**
+     * Its own falling leaves, in place of vanilla's (3.x through the seasons and the wind)
+     */
+    FALLING_LEAVES(true, "fallingleaves"),
+    /**
+     * Falling Leaves Plus: leaves of its own falling from each kind of tree, with twigs, acorns and cones
+     */
+    FALLING_LEAVES_PLUS(true, "fallingleavesplus"),
+    /**
+     * SuperFancyClouds: clouds of its own in place of vanilla's, changing with the weather
+     */
+    SUPER_FANCY_CLOUDS(true, "sfcr"),
+    /**
+     * Fog: reworks the fog itself (rain, underground, biome colors)
+     */
+    FOG(true, "fog"),
+    /**
+     * Waves on beaches and rivers, and among its effects boat wakes, ripples from mobs and rain, and waterfall mist
+     */
+    WAVIFY(true, "wavify");
 
     private final boolean showInDiagnostics;
     private final List<String> ids;
