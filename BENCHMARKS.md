@@ -2069,6 +2069,40 @@ the longest frame (see above before trusting it).
 | `wisps` | wisps-off | 675 | 1.107 | 0.467 | 4.63 | 34.5 |
 | `wisps` | wisps-6 | 774 | 0.925 | 0.433 | 3.21 | 63.1 |
 
+## Results, 2026-12-12: shared column ring (5.4.0)
+
+The ground fog, heat haze and precipitation columns moved onto one `lib/scanner/ColumnRing`. Precipitation no longer
+goes through every slot of its disc each tick, and ground fog no longer goes through every slot when any column is
+flagged. NeoForge, the machine above, on `bffa5ee8` with the change and without it, the same session, two repeats of
+`precipitation.json` and three of `ground-fog-field.json` each (after: `precipitation-20261212-212232`,
+`ground-fog-field-20261212-213841`; before: `precipitation-20261212-214532`, `ground-fog-field-20261212-220141`).
+
+| handler, ms a tick | rain low | rain medium | rain high | snow low | snow medium | snow high | fog still | fog flying |
+|--------------------|----------|-------------|-----------|----------|-------------|-----------|-----------|------------|
+| before             | 0.085    | 0.118       | 0.208     | 0.074    | 0.106       | 0.179     | 0.018     | 0.069      |
+| after              | 0.084    | 0.112       | 0.190     | 0.068    | 0.094       | 0.161     | 0.021     | 0.068      |
+
+Precipitation's handler was cheaper in all six scenes, by up to 0.018 ms at High, where the disc is largest (radius 20).
+Ground fog was unchanged within what separates launches: the still scene's 3 microseconds are what the entity effect
+handler, which the change doesn't touch, moved between the same two runs. The frame times differed between the sessions in both directions
+and say nothing about the change.
+
+What the columns' refresh is of the precipitation handler, standing still (the same session, `precipitation.json` with
+one repeat and a temporary timer around `PrecipitationColumns.refresh`, removed after; `precip-columns-20261212-222849`).
+Each tick it looks up a tenth of the disc's columns again (`REFRESH_TICKS`), about 0.3 microseconds a column, and
+asks what falls in about one in ten of them:
+
+| range | columns a tick | refresh, us a tick | handler, rain / snow, ms a tick | refresh's share, rain / snow |
+|-------|----------------|--------------------|---------------------------------|------------------------------|
+| 10    | 55             | 18                 | 0.091 / 0.079                   | 20% / 22%                    |
+| 14    | 75             | 21-23              | 0.114 / 0.104                   | 18% / 22%                    |
+| 20    | 171            | 44-49              | 0.189 / 0.166                   | 23% / 30%                    |
+
+Refreshing only the columns a block change, chunk or light change flags (as the ground fog and heat haze do), with a
+slow pass for the rest, would save most of that: 0.02 to 0.05 ms a tick. Not built as of 2026-12-12. It is small beside the
+cloud handler's 0.24, and the season turning and the camera's height (what falls and its light are taken there) would need
+their own triggers.
+
 ## Rerunning
 
 - Run every scenario from a clean tree, the machine otherwise idle, and note the commit. On 26.3 `sound.json` once

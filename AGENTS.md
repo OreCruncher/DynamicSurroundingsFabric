@@ -612,6 +612,13 @@ is known of 26.4.
   start, the ground its biome is read at, how one is made) and its class: a whirl extends `VortexActor` (life, break-up,
   sound) and gives what is under its foot and what it shows; its particles follow the funnel with a `FunnelOrbit`.
 - Target portrait (`gui/overlay/TargetPortraitOverlay`): framed by height and width (`headBlocks`), with horses set by hand. A mob's effects aren't sent to clients, only the particles of the visible ones, so `TargetEffects` matches those back by color or type.
+- Grids around the player go through `lib/scanner`: `ColumnRing` (columns in slots that wrap as the camera moves, a
+  square or a disc; the columns entering and leaving worked out row by row, flags for the columns told of a change,
+  rows refreshed in turn) under the ground fog, heat haze and precipitation columns; `SectionWindow` (16-cubed
+  sections in a box, dirty ones scanned nearest first) under the window frost and light level overlay; `BiomeCells`
+  (an average over biome cells, each counted by its blocks) under the biome fog and heat haze. A new one starts there
+  rather than with its own copy. What each reads per column stays its own: the ground differs on purpose (fog walks
+  under canopies, rain rises over unmarked solid blocks, shelter and frost take the heightmap as it is).
 - Random block effects: one `effects/systems/RandomBlockEffectSystem` (one effect per block), sampling where
   `RandomBlockSampler` says: vanilla's near (16) and far (32) triangular spreads, 667 each a tick, which also play the
   blocks' sounds; past 32, an effects-only tail out to `blockEffectRange`, kept only where the inner spreads fall short

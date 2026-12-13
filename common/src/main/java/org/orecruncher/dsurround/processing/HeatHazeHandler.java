@@ -38,6 +38,7 @@ import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.platform.FluidTemperature;
+import org.orecruncher.dsurround.lib.scanner.BiomeCells;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
 import org.orecruncher.dsurround.runtime.oracle.IDimensionOracle;
 import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
@@ -220,7 +221,7 @@ public class HeatHazeHandler extends AbstractClientHandler {
             this.biomesAt = column;
             this.biomesTick = this.ticks;
             int qy = QuartPos.fromBlock(pos.getY());
-            this.biomes = averageOverColumns(pos.getX(), pos.getZ(), BIOME_RANGE, (qx, qz) -> {
+            this.biomes = BiomeCells.averageOverColumns(pos.getX(), pos.getZ(), BIOME_RANGE, (qx, qz) -> {
                 var biome = level.getNoiseBiome(qx, qy, qz);
                 float haze = this.biomeLibrary.getBiomeInfo(biome.value()).getHeatHaze();
                 // Less in the wet season of a biome it rains in (HeatHazeConditions.season)
@@ -230,38 +231,6 @@ public class HeatHazeHandler extends AbstractClientHandler {
             });
         }
         return this.biomes;
-    }
-
-    /**
-     * A value of the biome cell (4 blocks each way) at quart position (qx, qz), at the player's height
-     */
-    @FunctionalInterface
-    interface CellValue {
-        float at(int qx, int qz);
-    }
-
-    /**
-     * The average over each column within {@code range} of (x, z) each way of its biome cell's value: each cell read
-     * once and counted by how many of the columns are in it, about a hundred reads rather than one a column
-     */
-    static float averageOverColumns(int x, int z, int range, CellValue cells) {
-        float sum = 0F;
-        int fromQx = QuartPos.fromBlock(x - range), toQx = QuartPos.fromBlock(x + range);
-        int fromQz = QuartPos.fromBlock(z - range), toQz = QuartPos.fromBlock(z + range);
-        for (int qz = fromQz; qz <= toQz; qz++) {
-            int wz = overlap(qz, z, range);
-            for (int qx = fromQx; qx <= toQx; qx++)
-                sum += cells.at(qx, qz) * (overlap(qx, x, range) * wz);
-        }
-        int side = 2 * range + 1;
-        return sum / (side * side);
-    }
-
-    // How many blocks of the cell q, along one axis, are within range of centre
-    private static int overlap(int q, int centre, int range) {
-        int from = Math.max(QuartPos.toBlock(q), centre - range);
-        int to = Math.min(QuartPos.toBlock(q) + 3, centre + range);
-        return to - from + 1;
     }
 
     /**
