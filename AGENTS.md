@@ -76,6 +76,12 @@ is known of 26.4.
   `item-mod-survey.py report` lists each mod's armor families, classes and the dump's "needs a look" lines (also in
   `build/item-mods/<version>/report.txt`). Fixes go in `assets/<mod id>/dsconfigs/tags/item/effects/`
   (`is_<family>_armor`, `is_<class>`), each `"required": false`. `/dsdump items <namespace>` dumps one mod's items.
+- Mods that may do what one of our features does, for `FeatureConflict`: `python scripts/overlap-mod-survey.py
+  [--version 26.3] [--min-downloads N] [--slug s ...] [--list] [--copy-to DIR]` searches Modrinth's client mods for the
+  version by each feature's words (past 50k downloads, less libraries, shaders and packs), fetches each (SHA-1 checked,
+  read only as a zip) into `build/overlap-mods/<version>/`, and scores each jar per feature by its en_us text, asset
+  and class names, and the game classes its mixins name (`overlap-report.txt` there; mods `KnownMod` names are marked
+  known). Read the likely ones' settings and files before adding a conflict; CurseForge-only mods aren't searched.
   The scripts reading Modrinth share `scripts/modrinth_api.py` (search past a download count, the hash-checked
   download cache in `build/modpack-cache`, a jar's mod ids): a new one imports it rather than its own copy.
 - Rewriting biome selectors (moving a fragment into `scripts.json`, say): `python scripts/biome-selector-diff.py
