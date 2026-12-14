@@ -836,7 +836,7 @@ public class Configuration extends ConfigurationData {
         @Property
         @MovedFrom("weatherOptions.groundFogQuality")
         @Comment("How finely the ground fog is drawn. Fast costs least; Fabulous costs several times Fancy")
-        public GroundFogQuality groundFogQuality = GroundFogQuality.FANCY;
+        public GroundFogQuality groundFogQuality = GroundFogQuality.FAST;
 
         @Property
         @Comment("The air wavering with heat over lava and magma, and where it is hot: the Nether, deserts in the sun")

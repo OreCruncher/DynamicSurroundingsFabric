@@ -17,7 +17,7 @@
 // a restart (the music manager).
 // The performance presets (Low, Medium, High) set quality and ranges, and the costliest details measured with the
 // bench (scripts/bench): waterfall mist and froth, dynamic clouds, the light from flames and fireflies, and heat haze
-// (a pass over the whole screen in the Nether or near lava). Those are also features, so a feature preset applied after Low turns them back on: accepted.
+// (a pass over the whole screen in the Nether or near lava). Ground fog is Fast as the mod comes: High makes it Fancy. Those are also features, so a feature preset applied after Low turns them back on: accepted.
 // A test checks every path names a property and every value fits it.
 [
   {
@@ -277,7 +277,9 @@
     "id": "medium",
     "group": "performance",
     "values": {
-      "fogOptions.groundFogQuality": "FANCY",
+      // Fast as the mod comes, as on the 1.12.2 line: at a GTX 980's speed, Fancy cost 0.90 ms of GPU a frame over
+      // no fog in a swamp at 1920x1080 and Fast 0.48 (bench, chain at 35% GPU clock, 2026-12-14)
+      "fogOptions.groundFogQuality": "FAST",
       "auroraOptions.realistic.quality": "FANCY",
       "auroraOptions.cinematic.quality": "FAST",
       "weatherOptions.precipitation.precipitationDensity": 100,
@@ -298,7 +300,7 @@
     "id": "high",
     "group": "performance",
     "values": {
-      // Fancy, as Medium: walking through a swamp's mist, Fabulous cost about three times as much (bench, 2560x1369,
+      // Fancy, not Fabulous: walking through a swamp's mist, Fabulous cost about three times as much (bench, 2560x1369,
       // standing in it: 2.6 ms of GPU a frame against 0.8), for a difference mostly at the mist's edges. Players who
       // want it choose it themselves.
       "fogOptions.groundFogQuality": "FANCY",

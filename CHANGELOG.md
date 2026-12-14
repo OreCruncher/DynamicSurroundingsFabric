@@ -31,6 +31,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
 **Changes**
 * **Visuals**
   * Beach waves, ground fog and dynamic clouds are no longer experimental
+  * Ground fog is drawn at Fast quality by default and in the Medium performance preset, as on 1.12.2: about half the cost of Fancy on a slower card. A quality already chosen is kept; the High preset still sets Fancy
 * **Sounds**
   * Wooden floors squeak half as often: one step in 20, from one in 10
 * **Performance**
