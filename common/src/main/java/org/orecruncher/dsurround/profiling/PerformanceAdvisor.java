@@ -27,7 +27,7 @@ import java.util.HashMap;
 /**
  * Watches how the game runs on this machine and says which of the mod's effects cost the most of each frame, and
  * what would lower it: /dsperf asks it at any time, and once a game launch, when the game has run slowly for a
- * couple of minutes with one effect taking a large share of each frame, it says so in chat (see
+ * minute with one effect taking a large share of each frame, it says so in chat (see
  * {@link PerformanceWindow} for the thresholds, {@link PerformanceAdvice} for what lowers each effect).
  * <p>
  * Once a second while in a world it takes the second's frames ({@link FrameTimes}) and each render timer's averages.

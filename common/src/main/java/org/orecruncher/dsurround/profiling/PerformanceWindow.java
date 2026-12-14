@@ -35,9 +35,11 @@ public final class PerformanceWindow {
      */
     static final int OVER_SECONDS = 30;
     /**
-     * Seconds over budget, one after another, before a hint
+     * Seconds over budget, one after another, before a hint: long enough to pass over what slows the game for a while
+     * and goes (chunks loading after a flight, a storm rolling in, an aurora overhead), as the hint comes once a
+     * launch. 120 seconds at first; with the minute's settling after joining, the first hint came some 3 minutes in
      */
-    static final int HINT_SECONDS = 120;
+    static final int HINT_SECONDS = 60;
     /**
      * A second is over budget when its median frame is longer than the budget by this much: with vsync on, frames sit
      * at the budget, some a little over it

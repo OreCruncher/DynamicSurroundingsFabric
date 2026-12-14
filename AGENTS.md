@@ -165,7 +165,7 @@ is known of 26.4.
   vanilla (idle, minimized), in the first minute after joining, while `/dsprofile` or a bench run goes, are left out;
   a settings change starts it afresh. `PerformanceWindow` (no game classes, tested with the GT 720 recordings' cases)
   holds the thresholds: budget the frame limit up to 60 fps, over for 30 s, an effect named at 2 ms and 10% of the
-  frame, a hint after 120 s over with one at 25%. `PerformanceAdvice` maps each top-level timer to steps (cheaper
+  frame, a hint after 60 s over with one at 25%. `PerformanceAdvice` maps each top-level timer to steps (cheaper
   first, off last; a test checks every timer has an entry and every step applies): a new render timer needs an
   entry. The GPU dust moves to the CPU first when it is most of the precipitation and the CPU has room (the 35% chain).
   Advice applies through `PresetConfirmScreen.ask` (the presets' confirmation); it never changes a setting by itself.
