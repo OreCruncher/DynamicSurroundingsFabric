@@ -31,6 +31,8 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
 **Changes**
 * **Visuals**
   * Beach waves, ground fog and dynamic clouds are no longer experimental
+* **Sounds**
+  * Wooden floors squeak half as often: one step in 20, from one in 10
 * **Performance**
   * Ground fog no longer looks again at ground that blocks changing far below it can't move: water settling in caves under newly made terrain cost up to 2.5 ms every 5 ticks
   * Ground fog works out its shape again only where the upground changed or came into view: its tick costs about a third of what it did, standing or on the move

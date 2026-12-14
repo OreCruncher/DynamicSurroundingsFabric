@@ -35,8 +35,8 @@ class FloorSqueakAccent implements IFootstepAccentProvider {
             return;
 
         if (this.tagLibrary.is(BlockEffectTags.FLOOR_SQUEAKS, state)) {
-            // 1 in 10 chance of a squeak
-            if (Randomizer.current().nextInt(10) == 0) {
+            // 1 in 20 chance of a squeak
+            if (Randomizer.current().nextInt(20) == 0) {
                 this.soundLibrary.getSoundFactory(FLOOR_SQUEAK)
                         .ifPresent(acoustics::add);
             }
