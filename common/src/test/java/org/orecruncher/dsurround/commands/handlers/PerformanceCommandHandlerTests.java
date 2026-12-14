@@ -41,7 +41,7 @@ public class PerformanceCommandHandlerTests {
 
     @Test
     void stillMeasuringSaysHowLong() {
-        var messages = PerformanceCommandHandler.report(new Configuration(), run(3, 20D, Map.of()), 30);
+        var messages = PerformanceCommandHandler.report(new Configuration(), run(3, 20D, Map.of()), 30, false, true);
         assertEquals(List.of("dsurround.command.dsperf.measuring"), messages.stream().map(PerformanceCommandHandlerTests::key).toList());
         var seconds = ((TranslatableContents) messages.getFirst().getContents()).getArgs()[0];
         assertEquals(30 + PerformanceWindow.LEAST_SECONDS - 3, seconds);
@@ -50,7 +50,7 @@ public class PerformanceCommandHandlerTests {
     @Test
     void withinBudgetListsTheEffects() {
         var messages = PerformanceCommandHandler.report(new Configuration(),
-                run(PerformanceWindow.SECONDS, 8D, Map.of("Heat Haze", new double[]{0.5D, 0.1D}, "Lightning", new double[]{0.01D, 0D})), 0);
+                run(PerformanceWindow.SECONDS, 8D, Map.of("Heat Haze", new double[]{0.5D, 0.1D}, "Lightning", new double[]{0.01D, 0D})), 0, false, true);
         var keys = messages.stream().map(PerformanceCommandHandlerTests::key).toList();
         // Lightning costs too little to list
         assertEquals(List.of("dsurround.command.dsperf.within", "dsurround.command.dsperf.effect"), keys);
@@ -60,11 +60,30 @@ public class PerformanceCommandHandlerTests {
 
     @Test
     void theGamesOwnFrameSaysSo() {
-        var messages = PerformanceCommandHandler.report(new Configuration(), run(PerformanceWindow.SECONDS, 46.5D,
-                Map.of("Scene Depth", new double[]{2.1D, 0.1D})), 0);
+        var assessment = run(PerformanceWindow.SECONDS, 46.5D, Map.of("Scene Depth", new double[]{2.1D, 0.1D}));
+        var messages = PerformanceCommandHandler.report(new Configuration(), assessment, 0, false, true);
         var keys = messages.stream().map(PerformanceCommandHandlerTests::key).toList();
         assertEquals("dsurround.command.dsperf.over", keys.getFirst());
-        assertEquals("dsurround.command.dsperf.game_bound", keys.getLast());
+        // Then a profile recording, to show where the time goes
+        assertEquals(List.of("dsurround.command.dsperf.game_bound", "dsurround.command.dsperf.profile"),
+                keys.subList(keys.size() - 2, keys.size()));
+
+        // Without the Flight Recorder, no recording is offered
+        var noProfile = PerformanceCommandHandler.report(new Configuration(), assessment, 0, false, false);
+        assertEquals("dsurround.command.dsperf.game_bound", key(noProfile.getLast()));
+    }
+
+    @Test
+    void withinBudgetOffersNoRecording() {
+        var messages = PerformanceCommandHandler.report(new Configuration(), run(PerformanceWindow.SECONDS, 8D, Map.of()), 0, false, true);
+        assertFalse(messages.stream().map(PerformanceCommandHandlerTests::key).toList().contains("dsurround.command.dsperf.profile"));
+    }
+
+    @Test
+    void framesNotTimedSaysWhy() {
+        // Another mod's change to the game's frame: nothing is ever measured, rather than measuring forever
+        var messages = PerformanceCommandHandler.report(new Configuration(), run(0, 20D, Map.of()), 0, true, true);
+        assertEquals(List.of("dsurround.command.dsperf.no_frames"), messages.stream().map(PerformanceCommandHandlerTests::key).toList());
     }
 
     private static PerformanceAdvisor.Change change(boolean off, double frameMs, double auroraMs) {
@@ -87,7 +106,7 @@ public class PerformanceCommandHandlerTests {
     void theFollowUpSetsAfterAgainstBefore() {
         // The cinematic aurora at Fancy, then Fast, at 35% clock: 14.2 then 4.3 ms frames
         var now = run(PerformanceAdvisor.FOLLOW_UP_SECONDS, 4.3D, Map.of("Aurora (cinematic)", new double[]{4.0D, 0.1D}));
-        var message = PerformanceCommandHandler.followUp(change(false, 14.2D, 13.9D), now);
+        var message = PerformanceCommandHandler.followUp(change(false, 14.2D, 13.9D), now, true);
         assertEquals("dsurround.command.dsperf.after.down", key(message));
         assertEquals("14.2", argument(message, 1));
         assertEquals("4.3", argument(message, 2));
@@ -100,12 +119,13 @@ public class PerformanceCommandHandlerTests {
     void anEffectThatHasntDrawnSinceIsntClaimed() {
         // Turned down, not off, and the aurora faded meanwhile: its saving can't be told
         var now = run(PerformanceAdvisor.FOLLOW_UP_SECONDS, 30D, Map.of());
-        var message = PerformanceCommandHandler.followUp(change(false, 40D, 13.9D), now);
+        var message = PerformanceCommandHandler.followUp(change(false, 40D, 13.9D), now, true);
+        // Still over budget: the advice again, and a profile recording
         assertEquals(List.of("dsurround.command.dsperf.after.over", "dsurround.command.dsperf.after.not_drawn",
-                "dsurround.command.dsperf.show"), siblingKeys(message));
+                "dsurround.command.dsperf.show", "dsurround.command.dsperf.profile.button"), siblingKeys(message));
 
         // Turned off: it costs nothing now, which is the point
-        var off = PerformanceCommandHandler.followUp(change(true, 40D, 13.9D), now);
+        var off = PerformanceCommandHandler.followUp(change(true, 40D, 13.9D), now, false);
         assertEquals("dsurround.command.dsperf.after.off", key(off));
         assertTrue(siblingKeys(off).contains("dsurround.command.dsperf.after.effect"));
     }

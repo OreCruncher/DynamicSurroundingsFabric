@@ -169,6 +169,11 @@ is known of 26.4.
   first, off last; a test checks every timer has an entry and every step applies): a new render timer needs an
   entry. The GPU dust moves to the CPU first when it is most of the precipitation and the CPU has room (the 35% chain).
   Advice applies through `PresetConfirmScreen.ask` (the presets' confirmation); it never changes a setting by itself.
+  Taking advice keeps the minute before (`PerformanceAdvisor.Change`); 30 s after, a chat line sets after against
+  before (any other settings change drops it). Over budget, `/dsperf` and the follow-up offer `/dsprofile` (where JFR
+  is available): the advisor times only our effects, a recording shows everything. The frame total includes other
+  mods' work, so "outside this mod" is all it can say of the rest; the particle layer timers wrap vanilla's loop and
+  take in what another mod hooks there. Without the `FRAME_TIMES` hook nothing is measured, and `/dsperf` says so.
 - Profiling: `/dsprofile [scene] [seconds]` records a JFR file, zipped, to `config/dsurround/profiles` with the mod's
   GPU/CPU render timers in it (`dsurround.RenderTimer` events, set against the whole frame's drawing and the frames'
   lengths in `dsurround.Frames`, once a second; a timer of something run on the tick (the clouds' field) is made with

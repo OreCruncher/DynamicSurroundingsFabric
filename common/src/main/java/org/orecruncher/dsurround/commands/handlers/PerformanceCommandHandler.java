@@ -11,9 +11,11 @@ import net.minecraft.network.chat.Style;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.lib.config.compat.PresetConfirmScreen;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
+import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.profiling.PerformanceAdvice;
 import org.orecruncher.dsurround.profiling.PerformanceAdvisor;
 import org.orecruncher.dsurround.profiling.PerformanceWindow;
+import org.orecruncher.dsurround.profiling.Profiler;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,19 +38,28 @@ public class PerformanceCommandHandler {
     static final double LISTED_MS = 0.05D;
 
     public static List<Component> report(Configuration config) {
-        return report(config, PerformanceAdvisor.assess(), PerformanceAdvisor.settlingSeconds());
+        return report(config, PerformanceAdvisor.assess(), PerformanceAdvisor.settlingSeconds(),
+                OptionalHook.FRAME_TIMES.status() == OptionalHook.Status.MISSING, Profiler.isAvailable());
     }
 
     /**
      * The report for an assessment
      *
-     * @param settling seconds before measuring starts in this world
+     * @param settling   seconds before measuring starts in this world
+     * @param noFrames   whether another mod's change to the game's frame left the frame timing hook unapplied: then
+     *                   nothing is ever measured
+     * @param canProfile whether a profile can be recorded here (see {@link Profiler#isAvailable})
      */
-    static List<Component> report(Configuration config, PerformanceWindow.Assessment assessment, int settling) {
+    static List<Component> report(Configuration config, PerformanceWindow.Assessment assessment, int settling,
+                                  boolean noFrames, boolean canProfile) {
         var messages = new ArrayList<Component>();
         var change = PerformanceAdvisor.lastChange();
         if (change != null && assessment.seconds() >= PerformanceAdvisor.FOLLOW_UP_SECONDS)
             messages.add(followUp(change, assessment));
+        if (!assessment.measured() && noFrames) {
+            messages.add(Component.translatable(KEY + "no_frames"));
+            return messages;
+        }
         if (!assessment.measured()) {
             int left = settling + PerformanceWindow.LEAST_SECONDS - assessment.seconds();
             messages.add(Component.translatable(KEY + "measuring", left));
@@ -71,7 +82,21 @@ public class PerformanceCommandHandler {
             messages.add(Component.translatable(KEY + "game_bound"));
         else if (assessment.over())
             lowPreset(config, assessment).ifPresent(messages::add);
+        if (assessment.over() && canProfile)
+            messages.add(profile());
         return messages;
+    }
+
+    /**
+     * Offers a profile recording: it shows where the time goes beyond the mod's own effects (other mods, the game,
+     * pauses), for the mod's authors
+     */
+    static Component profile() {
+        var command = "/dsprofile";
+        var button = Component.translatable(KEY + "profile.button").withStyle(BUTTON_STYLE
+                .withHoverEvent(new HoverEvent.ShowText(Component.translatable(KEY + "profile.hover")))
+                .withClickEvent(new ClickEvent.SuggestCommand(command)));
+        return Component.translatable(KEY + "profile").append(" ").append(button);
     }
 
     /**
@@ -139,6 +164,10 @@ public class PerformanceCommandHandler {
      * for the advice while still over budget.
      */
     public static Component followUp(PerformanceAdvisor.Change change, PerformanceWindow.Assessment now) {
+        return followUp(change, now, Profiler.isAvailable());
+    }
+
+    static Component followUp(PerformanceAdvisor.Change change, PerformanceWindow.Assessment now, boolean canProfile) {
         var before = change.before();
         var name = Component.literal(change.effect()).withStyle(NAME_STYLE);
         var message = Component.translatable(KEY + (change.off() ? "after.off" : "after.down"), name,
@@ -153,8 +182,13 @@ public class PerformanceCommandHandler {
         } else {
             message.append(" ").append(Component.translatable(KEY + "after.not_drawn", name));
         }
-        if (now.over())
+        if (now.over()) {
             message.append(" ").append(PerformanceAdvisor.button(KEY + "show", "/dsperf"));
+            if (canProfile)
+                message.append(" ").append(Component.translatable(KEY + "profile.button").withStyle(BUTTON_STYLE
+                        .withHoverEvent(new HoverEvent.ShowText(Component.translatable(KEY + "profile.hover")))
+                        .withClickEvent(new ClickEvent.SuggestCommand("/dsprofile"))));
+        }
         return message;
     }
 
