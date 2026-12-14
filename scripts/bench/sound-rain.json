@@ -22,7 +22,7 @@
   "record": 45,
   "repeats": 2,
   "settingSets": {
-    "quiet": {"soundOptions.ambientVolumeScaling": 0}
+    "quiet": {"soundOptions.categoryVolumes.biomes": 0, "soundOptions.categoryVolumes.animals": 0, "soundOptions.categoryVolumes.blockAmbience": 0}
   },
   "scenes": {
     "rain-sound-open": {
