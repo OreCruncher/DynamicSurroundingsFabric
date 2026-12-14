@@ -46,6 +46,9 @@ public class PerformanceCommandHandler {
      */
     static List<Component> report(Configuration config, PerformanceWindow.Assessment assessment, int settling) {
         var messages = new ArrayList<Component>();
+        var change = PerformanceAdvisor.lastChange();
+        if (change != null && assessment.seconds() >= PerformanceAdvisor.FOLLOW_UP_SECONDS)
+            messages.add(followUp(change, assessment));
         if (!assessment.measured()) {
             int left = settling + PerformanceWindow.LEAST_SECONDS - assessment.seconds();
             messages.add(Component.translatable(KEY + "measuring", left));
@@ -130,6 +133,32 @@ public class PerformanceCommandHandler {
     }
 
     /**
+     * How things went since taking the advice for an effect, set against what was measured just before: "After
+     * turning down Aurora (cinematic): frames 14.2 -> 4.1 ms (70 -> 244 FPS), now within budget. Aurora (cinematic):
+     * 13.9 -> 4.0 ms." The effect's own line only if it drew since (an aurora fades, the player moves on); a button
+     * for the advice while still over budget.
+     */
+    public static Component followUp(PerformanceAdvisor.Change change, PerformanceWindow.Assessment now) {
+        var before = change.before();
+        var name = Component.literal(change.effect()).withStyle(NAME_STYLE);
+        var message = Component.translatable(KEY + (change.off() ? "after.off" : "after.down"), name,
+                ms(before.frameMs()), ms(now.frameMs()), before.fps(), now.fps());
+        message.append(Component.translatable(KEY + (now.over() ? "after.over" : "after.within")));
+        var was = before.parts().get(change.effect());
+        var is = now.parts().get(change.effect());
+        if (change.off() || is != null && is.cost() > 0D) {
+            double after = is == null ? 0D : is.cost();
+            message.append(" ").append(Component.translatable(KEY + "after.effect", name,
+                    ms(was == null ? 0D : was.cost()), ms(after)));
+        } else {
+            message.append(" ").append(Component.translatable(KEY + "after.not_drawn", name));
+        }
+        if (now.over())
+            message.append(" ").append(PerformanceAdvisor.button(KEY + "show", "/dsperf"));
+        return message;
+    }
+
+    /**
      * Asks whether to take the advice for an effect, listing the changes; the confirmation applies and saves
      *
      * @param id the effect's id, as {@link PerformanceAdvice#id} gives it
@@ -138,10 +167,13 @@ public class PerformanceCommandHandler {
         var effect = PerformanceAdvice.byId(id);
         if (effect.isEmpty())
             return List.of(Component.translatable(KEY + "apply.unknown", id));
-        var suggestion = PerformanceAdvice.suggest(effect.get(), PerformanceAdvisor.assess(), config);
+        var before = PerformanceAdvisor.assess();
+        var suggestion = PerformanceAdvice.suggest(effect.get(), before, config);
         if (suggestion.isEmpty())
             return List.of(Component.translatable(KEY + "apply.nothing", effect.get()));
-        PresetConfirmScreen.ask(config, suggestion.get().preset());
+        // Measured afresh once applied, and set against what was measured now
+        PresetConfirmScreen.ask(config, suggestion.get().preset(),
+                () -> PerformanceAdvisor.changed(new PerformanceAdvisor.Change(effect.get(), suggestion.get().step().off(), before)));
         return List.of();
     }
 

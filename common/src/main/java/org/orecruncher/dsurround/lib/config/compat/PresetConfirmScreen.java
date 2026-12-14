@@ -102,8 +102,10 @@ public class PresetConfirmScreen extends Screen {
      * Asks whether to apply a preset from outside the config screen (the performance advisor's advice), listing what
      * it would change; applied and saved if the player says yes, then back to the game. Waits for the chat screen
      * the command came from to close.
+     *
+     * @param applied run once the preset is applied and saved
      */
-    public static void ask(ConfigurationData configData, ConfigPreset preset) {
+    public static void ask(ConfigurationData configData, ConfigPreset preset, Runnable applied) {
         GameUtils.getMC().schedule(() -> {
             var root = configData.getTranslationRoot();
             var title = Component.literal(Localization.load(root + ".presets.confirm").formatted(preset.displayName(configData)));
@@ -113,6 +115,7 @@ public class PresetConfirmScreen extends Screen {
                 if (apply) {
                     try {
                         configData.applyPreset(preset);
+                        applied.run();
                     } catch (Throwable t) {
                         Library.LOGGER.error(t, "Unable to save configuration");
                     }

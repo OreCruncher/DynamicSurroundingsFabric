@@ -9,6 +9,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
 import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.profiling.PerformanceAdvisor;
 import org.orecruncher.dsurround.profiling.PerformanceWindow;
 
 import java.util.List;
@@ -64,6 +65,49 @@ public class PerformanceCommandHandlerTests {
         var keys = messages.stream().map(PerformanceCommandHandlerTests::key).toList();
         assertEquals("dsurround.command.dsperf.over", keys.getFirst());
         assertEquals("dsurround.command.dsperf.game_bound", keys.getLast());
+    }
+
+    private static PerformanceAdvisor.Change change(boolean off, double frameMs, double auroraMs) {
+        return new PerformanceAdvisor.Change("Aurora (cinematic)", off,
+                run(PerformanceWindow.SECONDS, frameMs, Map.of("Aurora (cinematic)", new double[]{auroraMs, 0.2D})));
+    }
+
+    private static Object argument(Component message, int index) {
+        return ((TranslatableContents) message.getContents()).getArgs()[index];
+    }
+
+    private static List<String> siblingKeys(Component message) {
+        return message.getSiblings().stream()
+                .filter(c -> c.getContents() instanceof TranslatableContents)
+                .map(PerformanceCommandHandlerTests::key)
+                .toList();
+    }
+
+    @Test
+    void theFollowUpSetsAfterAgainstBefore() {
+        // The cinematic aurora at Fancy, then Fast, at 35% clock: 14.2 then 4.3 ms frames
+        var now = run(PerformanceAdvisor.FOLLOW_UP_SECONDS, 4.3D, Map.of("Aurora (cinematic)", new double[]{4.0D, 0.1D}));
+        var message = PerformanceCommandHandler.followUp(change(false, 14.2D, 13.9D), now);
+        assertEquals("dsurround.command.dsperf.after.down", key(message));
+        assertEquals("14.2", argument(message, 1));
+        assertEquals("4.3", argument(message, 2));
+        assertEquals(70, argument(message, 3));
+        assertEquals(233, argument(message, 4));
+        assertEquals(List.of("dsurround.command.dsperf.after.within", "dsurround.command.dsperf.after.effect"), siblingKeys(message));
+    }
+
+    @Test
+    void anEffectThatHasntDrawnSinceIsntClaimed() {
+        // Turned down, not off, and the aurora faded meanwhile: its saving can't be told
+        var now = run(PerformanceAdvisor.FOLLOW_UP_SECONDS, 30D, Map.of());
+        var message = PerformanceCommandHandler.followUp(change(false, 40D, 13.9D), now);
+        assertEquals(List.of("dsurround.command.dsperf.after.over", "dsurround.command.dsperf.after.not_drawn",
+                "dsurround.command.dsperf.show"), siblingKeys(message));
+
+        // Turned off: it costs nothing now, which is the point
+        var off = PerformanceCommandHandler.followUp(change(true, 40D, 13.9D), now);
+        assertEquals("dsurround.command.dsperf.after.off", key(off));
+        assertTrue(siblingKeys(off).contains("dsurround.command.dsperf.after.effect"));
     }
 
     @Test

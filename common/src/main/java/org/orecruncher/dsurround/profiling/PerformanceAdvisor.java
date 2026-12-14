@@ -9,7 +9,9 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
+import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Client;
+import org.orecruncher.dsurround.commands.handlers.PerformanceCommandHandler;
 import org.orecruncher.dsurround.effects.RenderTimers;
 import org.orecruncher.dsurround.eventing.IClientConnect;
 import org.orecruncher.dsurround.eventing.IClientDisconnect;
@@ -38,6 +40,10 @@ public final class PerformanceAdvisor {
 
     // Seconds after joining a world before anything is measured
     static final int SETTLE_SECONDS = 60;
+    /**
+     * Seconds measured after taking advice before saying how it went
+     */
+    public static final int FOLLOW_UP_SECONDS = 30;
     private static final int TICKS_PER_SECOND = 20;
     private static final Style BUTTON_STYLE = Style.EMPTY.withColor(ColorPalette.MC_AQUA);
 
@@ -48,6 +54,16 @@ public final class PerformanceAdvisor {
     // At most one hint a game launch
     private static boolean hinted;
     private static boolean failed;
+    // The advice last taken, until the settings change again or the player leaves the world
+    private static @Nullable Change lastChange;
+    // Whether how it went is still to be said
+    private static boolean followUpDue;
+
+    /**
+     * Advice taken: the effect it was for, whether it turned the effect off, and what was measured just before
+     */
+    public record Change(String effect, boolean off, PerformanceWindow.Assessment before) {
+    }
 
     private PerformanceAdvisor() {
     }
@@ -59,12 +75,19 @@ public final class PerformanceAdvisor {
             FrameTimes.watch(false);
             reset();
         });
-        // What was measured was with the old settings
-        IConfigChangedEvent.EVENT.register(config -> WINDOW.clear());
+        // What was measured was with the old settings, and any change since advice was taken makes the comparison
+        // unfair. Raised as the settings are saved, so advice being applied (see changed) is noted after it
+        IConfigChangedEvent.EVENT.register(config -> {
+            WINDOW.clear();
+            lastChange = null;
+            followUpDue = false;
+        });
     }
 
     private static void reset() {
         WINDOW.clear();
+        lastChange = null;
+        followUpDue = false;
         ticks = 0;
         secondsInWorld = 0;
     }
@@ -74,6 +97,23 @@ public final class PerformanceAdvisor {
      */
     public static PerformanceWindow.Assessment assess() {
         return WINDOW.assess();
+    }
+
+    /**
+     * Advice was taken and applied: what follows is measured afresh, and said against what came before once
+     * {@link #FOLLOW_UP_SECONDS} are in
+     */
+    public static void changed(Change change) {
+        WINDOW.clear();
+        lastChange = change;
+        followUpDue = true;
+    }
+
+    /**
+     * The advice last taken, while what came after is still being compared with it; null if none
+     */
+    public static @Nullable Change lastChange() {
+        return lastChange;
     }
 
     /**
@@ -106,6 +146,11 @@ public final class PerformanceAdvisor {
             }
             double budget = PerformanceWindow.budget(GameUtils.getGameSettings().framerateLimit().get());
             WINDOW.add(new PerformanceWindow.Sample(second.p50(), budget, second.cpu(), FrameTimes.isGpuTimed(), effects));
+
+            if (followUpDue && lastChange != null && WINDOW.assess().seconds() >= FOLLOW_UP_SECONDS) {
+                followUpDue = false;
+                mc.player.sendSystemMessage(PerformanceCommandHandler.followUp(lastChange, WINDOW.assess()));
+            }
 
             if (!hinted && Client.Config.generalOptions.performanceHints) {
                 var assessment = WINDOW.assess();
@@ -147,7 +192,7 @@ public final class PerformanceAdvisor {
                 .append(" ").append(button("dsurround.command.dsperf.stop_hints", "/dsperf hints false"));
     }
 
-    static Component button(String key, String command) {
+    public static Component button(String key, String command) {
         return Component.translatable(key).withStyle(BUTTON_STYLE
                 .withHoverEvent(new HoverEvent.ShowText(Component.literal(command)))
                 .withClickEvent(new ClickEvent.SuggestCommand(command)));
