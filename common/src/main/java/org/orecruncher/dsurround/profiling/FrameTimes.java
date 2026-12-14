@@ -9,11 +9,12 @@ import org.orecruncher.dsurround.effects.RenderTimer;
 import java.util.Arrays;
 
 /**
- * The game's frames, for the recording /dsprofile is making (see {@link FramesEvent}): how long each frame took, from
- * the start of one frame's drawing to the next's, and how long drawing the frame took, on the GPU and the CPU, by a
- * {@link RenderTimer} around the game's whole drawing of it (the world and the screen over it). The mod's effects'
- * timers are measured the same way, so each is a share of the frame's. While nothing records, it does nothing. Uses
- * nothing from {@code jdk.jfr}, so the hook in the game's frame can call it in a Java without that module.
+ * The game's frames, for the recording /dsprofile is making (see {@link FramesEvent}) and for the performance advisor
+ * (see {@link PerformanceAdvisor}): how long each frame took, from the start of one frame's drawing to the next's, and
+ * how long drawing the frame took, on the GPU and the CPU, by a {@link RenderTimer} around the game's whole drawing of
+ * it (the world and the screen over it). The mod's effects' timers are measured the same way, so each is a share of
+ * the frame's. While nothing records and the advisor isn't watching, it does nothing. Uses nothing from
+ * {@code jdk.jfr}, so the hook in the game's frame can call it in a Java without that module.
  */
 public final class FrameTimes {
 
@@ -23,15 +24,15 @@ public final class FrameTimes {
     static final RenderTimer RENDER_TIMER = new RenderTimer("Frame");
 
     private static volatile boolean recording;
+    private static volatile boolean watching;
     // Render thread only: when the last frame's drawing began, by System.nanoTime; 0 for none yet
     private static long lastBegin;
     // Render thread only: whether the timer was begun this frame, so it is ended even if recording stopped meanwhile
     private static boolean timing;
 
-    // Frame lengths in ms since the last take, guarded by LOCK
-    private static final Object LOCK = new Object();
-    private static float[] lengths = new float[512];
-    private static int count;
+    // Frame lengths in ms since each one's last take: the recording's and the advisor's, each taken in its own time
+    private static final Lengths RECORDED = new Lengths();
+    private static final Lengths WATCHED = new Lengths();
 
     private FrameTimes() {
     }
@@ -40,11 +41,20 @@ public final class FrameTimes {
      * A frame's drawing begins, on the render thread
      */
     public static void begin() {
-        if (!recording)
+        boolean recordingNow = recording;
+        boolean watchingNow = watching;
+        if (!recordingNow && !watchingNow) {
+            lastBegin = 0;
             return;
+        }
         long now = System.nanoTime();
-        if (lastBegin != 0)
-            add((now - lastBegin) / 1_000_000F);
+        if (lastBegin != 0) {
+            float ms = (now - lastBegin) / 1_000_000F;
+            if (recordingNow)
+                RECORDED.add(ms);
+            if (watchingNow)
+                WATCHED.add(ms);
+        }
         lastBegin = now;
         RENDER_TIMER.begin();
         timing = true;
@@ -61,20 +71,14 @@ public final class FrameTimes {
     }
 
     /**
-     * A frame's length, ms
+     * A frame's length, ms, for the recording
      */
     static void add(float ms) {
-        synchronized (LOCK) {
-            if (count == lengths.length)
-                lengths = Arrays.copyOf(lengths, count * 2);
-            lengths[count++] = ms;
-        }
+        RECORDED.add(ms);
     }
 
     static void start() {
-        synchronized (LOCK) {
-            count = 0;
-        }
+        RECORDED.clear();
         // Read on the render thread only once recording is seen, so the first frame after starts afresh
         lastBegin = 0;
         recording = true;
@@ -85,26 +89,71 @@ public final class FrameTimes {
     }
 
     /**
+     * Starts or stops timing frames for the performance advisor; its frames are kept apart from a recording's
+     */
+    static void watch(boolean on) {
+        if (on && !watching)
+            WATCHED.clear();
+        watching = on;
+    }
+
+    /**
      * The frames since the last take, and the drawing's averages now; null if there were none
      */
     static @Nullable Second take() {
-        float[] taken;
-        synchronized (LOCK) {
-            if (count == 0)
-                return null;
-            taken = Arrays.copyOf(lengths, count);
-            count = 0;
-        }
-        Arrays.sort(taken);
-        double total = 0;
-        for (var length : taken)
-            total += length;
-        return new Second(taken.length, total / taken.length, percentile(taken, 0.5), percentile(taken, 0.95),
-                taken[taken.length - 1], RENDER_TIMER.getMSecs(), RENDER_TIMER.getCpuMSecs());
+        return RECORDED.take();
+    }
+
+    /**
+     * The frames since the performance advisor's last take, and the drawing's averages now; null if there were none
+     */
+    static @Nullable Second takeWatched() {
+        return WATCHED.take();
+    }
+
+    /**
+     * Whether the GPU's time drawing a frame is measured
+     */
+    static boolean isGpuTimed() {
+        return RENDER_TIMER.isGpuTimed();
     }
 
     private static float percentile(float[] sorted, double share) {
         return sorted[Math.min(sorted.length - 1, (int) (share * sorted.length))];
+    }
+
+    /**
+     * Frame lengths in ms since the last take
+     */
+    private static final class Lengths {
+        private float[] lengths = new float[512];
+        private int count;
+
+        synchronized void add(float ms) {
+            if (this.count == this.lengths.length)
+                this.lengths = Arrays.copyOf(this.lengths, this.count * 2);
+            this.lengths[this.count++] = ms;
+        }
+
+        synchronized void clear() {
+            this.count = 0;
+        }
+
+        @Nullable Second take() {
+            float[] taken;
+            synchronized (this) {
+                if (this.count == 0)
+                    return null;
+                taken = Arrays.copyOf(this.lengths, this.count);
+                this.count = 0;
+            }
+            Arrays.sort(taken);
+            double total = 0;
+            for (var length : taken)
+                total += length;
+            return new Second(taken.length, total / taken.length, percentile(taken, 0.5), percentile(taken, 0.95),
+                    taken[taken.length - 1], RENDER_TIMER.getMSecs(), RENDER_TIMER.getCpuMSecs());
+        }
     }
 
     /**

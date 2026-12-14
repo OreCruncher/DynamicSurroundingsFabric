@@ -192,6 +192,14 @@ public final class RenderTimer implements ITimer {
     }
 
     /**
+     * Whether the GPU's time is measured: false until the first measurement, and where timestamp queries aren't
+     * supported, when only the CPU's is
+     */
+    public boolean isGpuTimed() {
+        return Boolean.TRUE.equals(this.supported);
+    }
+
+    /**
      * Whether it times something run once a client tick rather than once a frame
      */
     public boolean isPerTick() {

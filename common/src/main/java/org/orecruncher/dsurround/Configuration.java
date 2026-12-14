@@ -151,6 +151,10 @@ public class Configuration extends ConfigurationData {
         @MovedFrom("logging.registerCommands")
         @Comment("Enable/disable registration of client side commands")
         public boolean registerCommands = true;
+
+        @Property
+        @Comment("A chat hint, at most once a game, when one of the mod's effects takes a large share of each frame while the game runs slowly. /dsperf shows the advice at any time")
+        public boolean performanceHints = true;
     }
 
     public static class CompatibilityOptions {

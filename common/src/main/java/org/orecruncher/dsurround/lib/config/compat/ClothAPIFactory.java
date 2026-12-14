@@ -376,7 +376,7 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
         if (current instanceof AbstractConfigScreen screen && screen.isEdited())
             message.append("\n\n").append(Component.literal(Localization.load(root + ".presets.confirm.unsaved")).withStyle(RESTART_STYLE));
 
-        GameUtils.setScreen(new PresetConfirmScreen(title, message, changes.isEmpty() ? null : changeList(changes), apply -> {
+        GameUtils.setScreen(new PresetConfirmScreen(title, message, changes.isEmpty() ? null : PresetConfirmScreen.changeList(changes), apply -> {
             if (!apply) {
                 GameUtils.setScreen(current);
                 return;
@@ -388,38 +388,6 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
             }
             GameUtils.setScreen(this.create(parent));
         }));
-    }
-
-    /**
-     * A preset's changes, a line each ("Name: old -> new"), under the name of the group they are in. Groups are in
-     * the order the preset first lists one of their settings.
-     */
-    @SuppressWarnings("unchecked")
-    private static Component changeList(List<ConfigPreset.Change> changes) {
-        var groups = new LinkedHashMap<Optional<ConfigElement.PropertyGroup>, List<ConfigPreset.Change>>();
-        for (var change : changes)
-            groups.computeIfAbsent(Optional.ofNullable(change.group()), g -> new ArrayList<>()).add(change);
-
-        // A value with a color of its own (Yes and No) keeps it; the rest take the tooltip's
-        var text = Component.empty().withStyle(TOOLTIP_STYLE);
-        var lines = new ArrayList<Component>();
-        for (var entry : groups.entrySet()) {
-            if (!lines.isEmpty())
-                lines.add(Component.empty());
-            entry.getKey().ifPresent(group -> lines.add(text(group.getLanguageKey(), GROUP_STYLE)));
-            for (var change : entry.getValue()) {
-                var property = (ConfigElement.PropertyValue<Object>) change.property();
-                lines.add(Component.literal("  ")
-                        .append(text(property.getLanguageKey(), PROPERTY_STYLE))
-                        .append(": ")
-                        .append(property.displayValue(change.from()))
-                        .append(" → ")
-                        .append(property.displayValue(change.to())));
-            }
-        }
-        for (int i = 0; i < lines.size(); i++)
-            text.append(i == 0 ? Component.empty() : Component.literal("\n")).append(lines.get(i));
-        return text;
     }
 
     /**

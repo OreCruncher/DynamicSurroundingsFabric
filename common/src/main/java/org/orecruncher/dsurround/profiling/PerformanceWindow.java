@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
+
+package org.orecruncher.dsurround.profiling;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The last minute of play, a second at a time, as the performance advisor sees it (see {@link PerformanceAdvisor}):
+ * how long frames took, the budget they had, and what each of the mod's effects cost, by its render timer. Works out
+ * from them whether the game is over its budget, which effects are worth naming, and whether to hint. Holds no game
+ * classes, so tests feed it readings.
+ * <p>
+ * The measures are the player's machine's, not a guess from the graphics card's name: the same card went from 65 to
+ * 39 ms a frame by settings alone, and resolution and render distance outweigh the card's model.
+ */
+public final class PerformanceWindow {
+
+    /**
+     * Seconds kept
+     */
+    public static final int SECONDS = 60;
+    /**
+     * The fewest seconds measured before anything is said about them
+     */
+    public static final int LEAST_SECONDS = 10;
+    /**
+     * Seconds over budget, one after another, before the window counts as over it
+     */
+    static final int OVER_SECONDS = 30;
+    /**
+     * Seconds over budget, one after another, before a hint
+     */
+    static final int HINT_SECONDS = 120;
+    /**
+     * A second is over budget when its median frame is longer than the budget by this much: with vsync on, frames sit
+     * at the budget, some a little over it
+     */
+    static final double OVER_MARGIN = 1.1D;
+    /**
+     * An effect is worth naming when it costs at least this, ms a frame...
+     */
+    static final double NAMED_MS = 2D;
+    /**
+     * ...and at least this share of a frame
+     */
+    static final double NAMED_SHARE = 0.10D;
+    /**
+     * The share of a frame the costliest effect takes before a hint
+     */
+    static final double HINT_SHARE = 0.25D;
+    /**
+     * The fastest frame rate the budget asks for: past it, more frames buy little
+     */
+    static final int TARGET_FPS = 60;
+
+    private final ArrayDeque<Sample> samples = new ArrayDeque<>();
+    private int overStreak;
+
+    /**
+     * One second's readings
+     *
+     * @param frameMs  the second's median frame, ms
+     * @param budgetMs the frame the budget allows that second, ms (see {@link #budget})
+     * @param frameCpu drawing a frame on the CPU, ms
+     * @param gpuTimed whether the GPU's times were measured
+     * @param effects  each render timer that measured something that second, by name: its GPU and CPU ms a frame
+     */
+    public record Sample(double frameMs, double budgetMs, double frameCpu, boolean gpuTimed,
+                         Map<String, double[]> effects) {
+    }
+
+    /**
+     * What an effect cost over the window, ms a frame, averaged over every second of it (0 for one it didn't draw in)
+     *
+     * @param name  as its render timer names it
+     * @param gpu   on the GPU
+     * @param cpu   on the CPU
+     * @param share of a frame: the larger of the two against the window's frame
+     */
+    public record EffectCost(String name, double gpu, double cpu, double share) {
+        /**
+         * The larger of the GPU's and the CPU's: the GPU works on a frame while the CPU builds the next, so the frame
+         * waits on whichever is longer
+         */
+        public double cost() {
+            return Math.max(this.gpu, this.cpu);
+        }
+    }
+
+    /**
+     * What the window says
+     *
+     * @param seconds     how many seconds were measured
+     * @param frameMs     the median of the seconds' median frames, ms
+     * @param budgetMs    the frame the budget allows, ms, as of the last second
+     * @param frameCpu    drawing a frame on the CPU, ms, the window's mean
+     * @param overSeconds seconds over budget, one after another, up to the last
+     * @param gpuTimed    whether the GPU's times were measured (otherwise the CPU's alone)
+     * @param effects     the mod's effects (the top-level render timers), the costliest first; parts and effects that
+     *                    cost nothing are left out
+     * @param parts       every timer's cost, parts included, by name
+     */
+    public record Assessment(int seconds, double frameMs, double budgetMs, double frameCpu, int overSeconds,
+                             boolean gpuTimed, List<EffectCost> effects, Map<String, EffectCost> parts) {
+
+        /**
+         * Whether enough has been measured to say anything
+         */
+        public boolean measured() {
+            return this.seconds >= LEAST_SECONDS;
+        }
+
+        /**
+         * Whether frames have been over the budget long enough to count
+         */
+        public boolean over() {
+            return this.measured() && this.overSeconds >= OVER_SECONDS;
+        }
+
+        /**
+         * The effects worth naming: they cost enough, in milliseconds and as a share of a frame
+         */
+        public List<EffectCost> named() {
+            return this.effects.stream().filter(e -> e.cost() >= NAMED_MS && e.share() >= NAMED_SHARE).toList();
+        }
+
+        /**
+         * Whether the frame is the game's own: over budget, and none of our effects worth naming
+         */
+        public boolean gameBound() {
+            return this.over() && this.named().isEmpty();
+        }
+
+        /**
+         * Whether to hint: over budget for a while, with one effect taking a large share of the frame
+         */
+        public boolean hintable() {
+            return this.measured() && this.overSeconds >= HINT_SECONDS && !this.named().isEmpty()
+                    && this.named().getFirst().share() >= HINT_SHARE;
+        }
+
+        /**
+         * Frames a second, from the window's frame
+         */
+        public int fps() {
+            return this.frameMs > 0D ? (int) Math.round(1000D / this.frameMs) : 0;
+        }
+    }
+
+    /**
+     * The frame the budget allows, ms: the frame rate limit's, up to {@link #TARGET_FPS}
+     *
+     * @param frameRateLimit the game's frame rate limit; anything over the target (the game's 260 is unlimited) is the
+     *                       target
+     */
+    public static double budget(int frameRateLimit) {
+        int fps = frameRateLimit <= 0 ? TARGET_FPS : Math.min(frameRateLimit, TARGET_FPS);
+        return 1000D / fps;
+    }
+
+    /**
+     * Adds a second, dropping the oldest past {@link #SECONDS}
+     */
+    public void add(Sample sample) {
+        this.samples.addLast(sample);
+        while (this.samples.size() > SECONDS)
+            this.samples.removeFirst();
+        if (sample.frameMs() > sample.budgetMs() * OVER_MARGIN)
+            this.overStreak++;
+        else
+            this.overStreak = 0;
+    }
+
+    /**
+     * Forgets everything: the settings changed, or the player left the world
+     */
+    public void clear() {
+        this.samples.clear();
+        this.overStreak = 0;
+    }
+
+    public Assessment assess() {
+        int n = this.samples.size();
+        if (n == 0)
+            return new Assessment(0, 0D, 0D, 0D, 0, false, List.of(), Map.of());
+
+        var frames = new double[n];
+        double cpu = 0D;
+        boolean gpuTimed = true;
+        var sums = new HashMap<String, double[]>();
+        int i = 0;
+        for (var sample : this.samples) {
+            frames[i++] = sample.frameMs();
+            cpu += sample.frameCpu();
+            gpuTimed &= sample.gpuTimed();
+            for (var effect : sample.effects().entrySet()) {
+                var sum = sums.computeIfAbsent(effect.getKey(), k -> new double[2]);
+                sum[0] += effect.getValue()[0];
+                sum[1] += effect.getValue()[1];
+            }
+        }
+        Arrays.sort(frames);
+        double frameMs = frames[n / 2];
+
+        var parts = new HashMap<String, EffectCost>();
+        var effects = new ArrayList<EffectCost>();
+        for (var entry : sums.entrySet()) {
+            double gpu = gpuTimed ? entry.getValue()[0] / n : 0D;
+            double effectCpu = entry.getValue()[1] / n;
+            double share = frameMs > 0D ? Math.max(gpu, effectCpu) / frameMs : 0D;
+            var cost = new EffectCost(entry.getKey(), gpu, effectCpu, share);
+            parts.put(entry.getKey(), cost);
+            if (!entry.getKey().startsWith("- ") && cost.cost() > 0D)
+                effects.add(cost);
+        }
+        effects.sort(Comparator.comparingDouble(EffectCost::cost).reversed());
+        return new Assessment(n, frameMs, this.samples.getLast().budgetMs(), cpu / n, this.overStreak, gpuTimed,
+                List.copyOf(effects), Map.copyOf(parts));
+    }
+}

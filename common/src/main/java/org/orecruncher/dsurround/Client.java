@@ -61,6 +61,7 @@ import org.orecruncher.dsurround.lib.version.VersionResult;
 import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.processing.Handlers;
 import org.orecruncher.dsurround.profiling.BenchHook;
+import org.orecruncher.dsurround.profiling.PerformanceAdvisor;
 import org.orecruncher.dsurround.profiling.ProfileFiles;
 import org.orecruncher.dsurround.runtime.ConditionEvaluator;
 import org.orecruncher.dsurround.runtime.IConditionEvaluator;
@@ -155,6 +156,9 @@ public final class Client {
 
         // Scenario runs and /dsbench, in development runs only
         BenchHook.start();
+
+        // Which effects cost the most of each frame on this machine: /dsperf, and a hint when the game runs slowly
+        PerformanceAdvisor.initialize();
 
         // Register the resource listener
         ReloadListenerRegistry.register(PackType.CLIENT_RESOURCES, new ReloadListener(), Constants.asId("reload_listener"));

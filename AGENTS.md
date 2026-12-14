@@ -159,6 +159,16 @@ is known of 26.4.
   `Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='javaw.exe'" | Where-Object { $_.CommandLine -match '\\neoforge\\\.gradle\\architectury' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
   The user may have their own client running: check what is running (and when it started) before killing, and stop
   only the one you launched.
+- Performance advisor (`profiling/PerformanceAdvisor`, 2026-12-14): `/dsperf` and one chat hint a launch
+  (`generalOptions.performanceHints`). Once a second in a world it takes `FrameTimes`' frames (its own buffer, apart
+  from a recording's) and each `RenderTimers.ALL` timer not stale; seconds paused, with a screen open, throttled by
+  vanilla (idle, minimized), in the first minute after joining, while `/dsprofile` or a bench run goes, are left out;
+  a settings change starts it afresh. `PerformanceWindow` (no game classes, tested with the GT 720 recordings' cases)
+  holds the thresholds: budget the frame limit up to 60 fps, over for 30 s, an effect named at 2 ms and 10% of the
+  frame, a hint after 120 s over with one at 25%. `PerformanceAdvice` maps each top-level timer to steps (cheaper
+  first, off last; a test checks every timer has an entry and every step applies): a new render timer needs an
+  entry. The GPU dust moves to the CPU first when it is most of the precipitation and the CPU has room (the 35% chain).
+  Advice applies through `PresetConfirmScreen.ask` (the presets' confirmation); it never changes a setting by itself.
 - Profiling: `/dsprofile [scene] [seconds]` records a JFR file, zipped, to `config/dsurround/profiles` with the mod's
   GPU/CPU render timers in it (`dsurround.RenderTimer` events, set against the whole frame's drawing and the frames'
   lengths in `dsurround.Frames`, once a second; a timer of something run on the tick (the clouds' field) is made with

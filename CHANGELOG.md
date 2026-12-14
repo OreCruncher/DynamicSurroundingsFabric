@@ -27,6 +27,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
 * Simulated seasons, for worlds without a seasons mod: a year shared by every player in a world, with autumn colors, winter snow and a length you set for each season. Off by default; the World preset turns them on, and `/dsseason` shows or holds the season
 * More leaves fall in a strong wind, and oak, birch and the other tinted leaves drift with it as cherry petals do
 * Savannas have calls of their own: black-backed jackals at night and African fish eagles by day
+* Performance advice measured on your own machine: `/dsperf` shows how the game ran over the last minute, which of the mod's effects cost the most of each frame, and a button for each that asks before turning it down. When the game runs slowly for a couple of minutes with one effect taking a large share of each frame, a chat hint says so, at most once a game (General Options, Performance Hints). Nothing is changed by itself, and nothing is sent anywhere
 
 **Changes**
 * **Visuals**
