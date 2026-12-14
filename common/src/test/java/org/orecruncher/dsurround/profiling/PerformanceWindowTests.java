@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.profiling;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,6 +49,14 @@ public class PerformanceWindowTests {
         assertEquals(18D / 64.6D, assessment.named().getFirst().share(), 1e-9);
         assertEquals(1, assessment.named().size(), "the clouds cost too little to name");
         assertTrue(assessment.hintable());
+    }
+
+    @Test
+    void eachHeavyEffectIsHintedOnItsOwn() {
+        var assessment = run(PerformanceWindow.HINT_SECONDS, 64.6D, Map.of("Heat Haze", new double[]{18D, 0.3D},
+                "Aurora (cinematic)", new double[]{24D, 0.3D}, "Ground Fog", new double[]{8D, 0.2D}));
+        // Ground fog is named, at 12% of the frame, but not hinted of
+        assertEquals(List.of("Aurora (cinematic)", "Heat Haze"), assessment.hinted().stream().map(PerformanceWindow.EffectCost::name).toList());
     }
 
     @Test
@@ -145,6 +154,17 @@ public class PerformanceWindowTests {
         assertEquals(1, assessment.effects().size());
         assertEquals("Precipitation", assessment.effects().getFirst().name());
         assertEquals(2.5D, assessment.parts().get("- Dust on the GPU").gpu(), 1e-9);
+    }
+
+    @Test
+    void tickHandlersAreAveragedAndSorted() {
+        var window = new PerformanceWindow();
+        for (int i = 0; i < PerformanceWindow.SECONDS; i++)
+            window.add(new PerformanceWindow.Sample(20D, BUDGET, 6D, true, Map.of(),
+                    Map.of("Shore Waves", i % 2 == 0 ? 0.088D : 0D, "Footprints", 0.01D, "Morning", 0D)));
+        var ticks = window.assess().ticks();
+        assertEquals(List.of("Shore Waves", "Footprints"), ticks.stream().map(PerformanceWindow.TickCost::name).toList());
+        assertEquals(0.044D, ticks.getFirst().ms(), 1e-9);
     }
 
     @Test

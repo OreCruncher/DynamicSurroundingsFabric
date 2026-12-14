@@ -28,7 +28,8 @@ public final class OverlayManager {
                 ContainerManager.resolve(ClockOverlay.class),
                 ContainerManager.resolve(TargetPortraitOverlay.class),
                 ContainerManager.resolve(LightLevelOverlay.class),
-                ContainerManager.resolve(ProfileOverlay.class)
+                ContainerManager.resolve(ProfileOverlay.class),
+                ContainerManager.resolve(PerformanceOverlay.class)
         );
 
         IClientTickEnd.EVENT.register(this::tick);

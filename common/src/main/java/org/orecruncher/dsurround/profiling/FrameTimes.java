@@ -114,8 +114,22 @@ public final class FrameTimes {
     /**
      * Whether the GPU's time drawing a frame is measured
      */
-    static boolean isGpuTimed() {
+    public static boolean isGpuTimed() {
         return RENDER_TIMER.isGpuTimed();
+    }
+
+    /**
+     * Drawing a frame on the GPU, ms, the running average; measured while recording or watched
+     */
+    public static double gpuMs() {
+        return RENDER_TIMER.getMSecs();
+    }
+
+    /**
+     * Drawing a frame on the CPU, ms, the running average: the game's drawing, not its ticks
+     */
+    public static double cpuMs() {
+        return RENDER_TIMER.getCpuMSecs();
     }
 
     private static float percentile(float[] sorted, double share) {

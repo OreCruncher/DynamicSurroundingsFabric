@@ -159,7 +159,7 @@ is known of 26.4.
   `Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='javaw.exe'" | Where-Object { $_.CommandLine -match '\\neoforge\\\.gradle\\architectury' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
   The user may have their own client running: check what is running (and when it started) before killing, and stop
   only the one you launched.
-- Performance advisor (`profiling/PerformanceAdvisor`, 2026-12-14): `/dsperf` and one chat hint a launch
+- Performance advisor (`profiling/PerformanceAdvisor`, 2026-12-14): `/dsperf` and a chat hint once a launch for each effect over 25% (each on its own)
   (`generalOptions.performanceHints`). Once a second in a world it takes `FrameTimes`' frames (its own buffer, apart
   from a recording's) and each `RenderTimers.ALL` timer not stale; seconds paused, with a screen open, throttled by
   vanilla (idle, minimized), in the first minute after joining, while `/dsprofile` or a bench run goes, are left out;
@@ -174,6 +174,12 @@ is known of 26.4.
   is available): the advisor times only our effects, a recording shows everything. The frame total includes other
   mods' work, so "outside this mod" is all it can say of the rest; the particle layer timers wrap vanilla's loop and
   take in what another mod hooks there. Without the `FRAME_TIMES` hook nothing is measured, and `/dsperf` says so.
+  `/dsperf overlay on|off` (`gui/overlay/PerformanceOverlay`, session only; rows in `PerformanceGauge`, tested): the
+  frame, GPU and CPU (blue labels, a line under them), the mod's total, each top-level timer, and each tick handler's
+  `TimerEMA` (`Handlers.forEachTickTime`; where beach foam, rings and footprints show, drawn in vanilla's particle
+  layers); a timer gone stale stays 5 s grayed with its last value, out of the total. The hint, an over-budget report
+  and the follow-up link the docs page (`PerformanceAdvisor.HELP_URL`, DynamicSurroundingsDocs
+  `troubleshooting/performance.rst`; `/dsperf help` too): a change to the chat or the overlay goes on that page.
 - Profiling: `/dsprofile [scene] [seconds]` records a JFR file, zipped, to `config/dsurround/profiles` with the mod's
   GPU/CPU render timers in it (`dsurround.RenderTimer` events, set against the whole frame's drawing and the frames'
   lengths in `dsurround.Frames`, once a second; a timer of something run on the tick (the clouds' field) is made with

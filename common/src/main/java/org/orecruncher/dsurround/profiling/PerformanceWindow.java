@@ -73,9 +73,22 @@ public final class PerformanceWindow {
      * @param frameCpu drawing a frame on the CPU, ms
      * @param gpuTimed whether the GPU's times were measured
      * @param effects  each render timer that measured something that second, by name: its GPU and CPU ms a frame
+     * @param ticks    each client tick handler's time, by name, ms a tick
      */
     public record Sample(double frameMs, double budgetMs, double frameCpu, boolean gpuTimed,
-                         Map<String, double[]> effects) {
+                         Map<String, double[]> effects, Map<String, Double> ticks) {
+        public Sample(double frameMs, double budgetMs, double frameCpu, boolean gpuTimed, Map<String, double[]> effects) {
+            this(frameMs, budgetMs, frameCpu, gpuTimed, effects, Map.of());
+        }
+    }
+
+    /**
+     * What a client tick handler took over the window, ms a tick, averaged over every second of it: CPU time, on the
+     * client thread, once a tick (20 a second), in the frame it runs in
+     *
+     * @param name as the handler names itself
+     */
+    public record TickCost(String name, double ms) {
     }
 
     /**
@@ -108,9 +121,11 @@ public final class PerformanceWindow {
      * @param effects     the mod's effects (the top-level render timers), the costliest first; parts and effects that
      *                    cost nothing are left out
      * @param parts       every timer's cost, parts included, by name
+     * @param ticks       the client tick handlers, the costliest first; those that took nothing left out
      */
     public record Assessment(int seconds, double frameMs, double budgetMs, double frameCpu, int overSeconds,
-                             boolean gpuTimed, List<EffectCost> effects, Map<String, EffectCost> parts) {
+                             boolean gpuTimed, List<EffectCost> effects, Map<String, EffectCost> parts,
+                             List<TickCost> ticks) {
 
         /**
          * Whether enough has been measured to say anything
@@ -141,11 +156,20 @@ public final class PerformanceWindow {
         }
 
         /**
-         * Whether to hint: over budget for a while, with one effect taking a large share of the frame
+         * The effects to hint of: over budget for a while, each taking a large share of the frame, the costliest first.
+         * Each is hinted on its own: one effect's cost says nothing of another's.
+         */
+        public List<EffectCost> hinted() {
+            if (!this.measured() || this.overSeconds < HINT_SECONDS)
+                return List.of();
+            return this.named().stream().filter(e -> e.share() >= HINT_SHARE).toList();
+        }
+
+        /**
+         * Whether there is anything to hint of
          */
         public boolean hintable() {
-            return this.measured() && this.overSeconds >= HINT_SECONDS && !this.named().isEmpty()
-                    && this.named().getFirst().share() >= HINT_SHARE;
+            return !this.hinted().isEmpty();
         }
 
         /**
@@ -191,12 +215,13 @@ public final class PerformanceWindow {
     public Assessment assess() {
         int n = this.samples.size();
         if (n == 0)
-            return new Assessment(0, 0D, 0D, 0D, 0, false, List.of(), Map.of());
+            return new Assessment(0, 0D, 0D, 0D, 0, false, List.of(), Map.of(), List.of());
 
         var frames = new double[n];
         double cpu = 0D;
         boolean gpuTimed = true;
         var sums = new HashMap<String, double[]>();
+        var tickSums = new HashMap<String, Double>();
         int i = 0;
         for (var sample : this.samples) {
             frames[i++] = sample.frameMs();
@@ -207,6 +232,8 @@ public final class PerformanceWindow {
                 sum[0] += effect.getValue()[0];
                 sum[1] += effect.getValue()[1];
             }
+            for (var tick : sample.ticks().entrySet())
+                tickSums.merge(tick.getKey(), tick.getValue(), Double::sum);
         }
         Arrays.sort(frames);
         double frameMs = frames[n / 2];
@@ -223,7 +250,12 @@ public final class PerformanceWindow {
                 effects.add(cost);
         }
         effects.sort(Comparator.comparingDouble(EffectCost::cost).reversed());
+        var ticks = new ArrayList<TickCost>();
+        for (var entry : tickSums.entrySet())
+            if (entry.getValue() > 0D)
+                ticks.add(new TickCost(entry.getKey(), entry.getValue() / n));
+        ticks.sort(Comparator.comparingDouble(TickCost::ms).reversed());
         return new Assessment(n, frameMs, this.samples.getLast().budgetMs(), cpu / n, this.overStreak, gpuTimed,
-                List.copyOf(effects), Map.copyOf(parts));
+                List.copyOf(effects), Map.copyOf(parts), List.copyOf(ticks));
     }
 }

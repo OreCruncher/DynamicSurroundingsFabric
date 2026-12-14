@@ -9,11 +9,13 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.gui.overlay.PerformanceOverlay;
 import org.orecruncher.dsurround.lib.config.compat.PresetConfirmScreen;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.profiling.PerformanceAdvice;
 import org.orecruncher.dsurround.profiling.PerformanceAdvisor;
+import org.orecruncher.dsurround.profiling.PerformanceGauge;
 import org.orecruncher.dsurround.profiling.PerformanceWindow;
 import org.orecruncher.dsurround.profiling.Profiler;
 
@@ -36,6 +38,8 @@ public class PerformanceCommandHandler {
     // The most effects listed, and the least an effect costs to be listed, ms a frame
     static final int LISTED = 6;
     static final double LISTED_MS = 0.05D;
+    // The least a tick handler takes to be listed, ms a tick
+    static final double TICK_LISTED_MS = 0.02D;
 
     public static List<Component> report(Configuration config) {
         return report(config, PerformanceAdvisor.assess(), PerformanceAdvisor.settlingSeconds(),
@@ -78,12 +82,24 @@ public class PerformanceCommandHandler {
         for (var effect : listed)
             messages.add(line(config, assessment, effect));
 
+        // The work each effect does once a tick, on the CPU: where those drawn in the game's own particle layers
+        // (beach foam, rings, footprints) show. No buttons: the advice is for what slows frames
+        var ticks = assessment.ticks().stream().filter(t -> t.ms() >= TICK_LISTED_MS).limit(LISTED).toList();
+        if (!ticks.isEmpty()) {
+            messages.add(Component.translatable(KEY + "ticks"));
+            for (var tick : ticks)
+                messages.add(Component.translatable(KEY + "tick", Component.literal(PerformanceGauge.displayName(tick.name()))
+                        .withStyle(NAME_STYLE), String.format(Locale.ROOT, "%.2f", tick.ms())));
+        }
+
         if (assessment.gameBound())
             messages.add(Component.translatable(KEY + "game_bound"));
         else if (assessment.over())
             lowPreset(config, assessment).ifPresent(messages::add);
         if (assessment.over() && canProfile)
             messages.add(profile());
+        if (assessment.over())
+            messages.add(PerformanceAdvisor.help());
         return messages;
     }
 
@@ -188,6 +204,7 @@ public class PerformanceCommandHandler {
                 message.append(" ").append(Component.translatable(KEY + "profile.button").withStyle(BUTTON_STYLE
                         .withHoverEvent(new HoverEvent.ShowText(Component.translatable(KEY + "profile.hover")))
                         .withClickEvent(new ClickEvent.SuggestCommand("/dsprofile"))));
+            message.append(" ").append(PerformanceAdvisor.helpLink());
         }
         return message;
     }
@@ -209,6 +226,14 @@ public class PerformanceCommandHandler {
         PresetConfirmScreen.ask(config, suggestion.get().preset(),
                 () -> PerformanceAdvisor.changed(new PerformanceAdvisor.Change(effect.get(), suggestion.get().step().off(), before)));
         return List.of();
+    }
+
+    /**
+     * Shows or hides the performance overlay, for this session
+     */
+    public static Component overlay(boolean on) {
+        PerformanceOverlay.show(on);
+        return Component.translatable(KEY + (on ? "overlay.on" : "overlay.off"));
     }
 
     /**

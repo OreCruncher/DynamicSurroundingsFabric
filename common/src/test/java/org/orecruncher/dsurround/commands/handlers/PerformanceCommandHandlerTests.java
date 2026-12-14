@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.commands.handlers;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.Bootstrap;
@@ -59,24 +60,50 @@ public class PerformanceCommandHandlerTests {
     }
 
     @Test
+    void tickHandlersAreListedWithoutButtons() {
+        var window = new PerformanceWindow();
+        for (int i = 0; i < PerformanceWindow.SECONDS; i++)
+            window.add(new PerformanceWindow.Sample(8D, PerformanceWindow.budget(260), 6D, true, Map.of(),
+                    Map.of("Shore Waves", 0.044D, "Ground Fog Handler", 0.3D, "Morning", 0.001D)));
+        var messages = PerformanceCommandHandler.report(new Configuration(), window.assess(), 0, false, true);
+        var keys = messages.stream().map(PerformanceCommandHandlerTests::key).toList();
+        assertEquals(List.of("dsurround.command.dsperf.within", "dsurround.command.dsperf.nothing_drawn",
+                "dsurround.command.dsperf.ticks", "dsurround.command.dsperf.tick", "dsurround.command.dsperf.tick"), keys);
+        var first = (Component) ((TranslatableContents) messages.get(3).getContents()).getArgs()[0];
+        assertEquals("Ground Fog", first.getString());
+    }
+
+    @Test
     void theGamesOwnFrameSaysSo() {
         var assessment = run(PerformanceWindow.SECONDS, 46.5D, Map.of("Scene Depth", new double[]{2.1D, 0.1D}));
         var messages = PerformanceCommandHandler.report(new Configuration(), assessment, 0, false, true);
         var keys = messages.stream().map(PerformanceCommandHandlerTests::key).toList();
         assertEquals("dsurround.command.dsperf.over", keys.getFirst());
-        // Then a profile recording, to show where the time goes
-        assertEquals(List.of("dsurround.command.dsperf.game_bound", "dsurround.command.dsperf.profile"),
-                keys.subList(keys.size() - 2, keys.size()));
+        // Then a profile recording, to show where the time goes, and the page on tuning
+        assertEquals(List.of("dsurround.command.dsperf.game_bound", "dsurround.command.dsperf.profile", "dsurround.command.dsperf.help"),
+                keys.subList(keys.size() - 3, keys.size()));
 
         // Without the Flight Recorder, no recording is offered
         var noProfile = PerformanceCommandHandler.report(new Configuration(), assessment, 0, false, false);
-        assertEquals("dsurround.command.dsperf.game_bound", key(noProfile.getLast()));
+        assertEquals("dsurround.command.dsperf.game_bound", key(noProfile.get(noProfile.size() - 2)));
     }
 
     @Test
     void withinBudgetOffersNoRecording() {
         var messages = PerformanceCommandHandler.report(new Configuration(), run(PerformanceWindow.SECONDS, 8D, Map.of()), 0, false, true);
-        assertFalse(messages.stream().map(PerformanceCommandHandlerTests::key).toList().contains("dsurround.command.dsperf.profile"));
+        var keys = messages.stream().map(PerformanceCommandHandlerTests::key).toList();
+        assertFalse(keys.contains("dsurround.command.dsperf.profile"));
+        assertFalse(keys.contains("dsurround.command.dsperf.help"));
+    }
+
+    @Test
+    void helpOpensTheDocumentationsPage() {
+        var help = PerformanceAdvisor.help();
+        assertEquals("dsurround.command.dsperf.help", key(help));
+        var link = (Component) ((TranslatableContents) help.getContents()).getArgs()[0];
+        var click = assertInstanceOf(ClickEvent.OpenUrl.class, link.getStyle().getClickEvent());
+        assertEquals(PerformanceAdvisor.HELP_URL, click.uri().toString());
+        assertTrue(PerformanceAdvisor.HELP_URL.endsWith("/troubleshooting/performance.html"));
     }
 
     @Test
@@ -122,7 +149,8 @@ public class PerformanceCommandHandlerTests {
         var message = PerformanceCommandHandler.followUp(change(false, 40D, 13.9D), now, true);
         // Still over budget: the advice again, and a profile recording
         assertEquals(List.of("dsurround.command.dsperf.after.over", "dsurround.command.dsperf.after.not_drawn",
-                "dsurround.command.dsperf.show", "dsurround.command.dsperf.profile.button"), siblingKeys(message));
+                "dsurround.command.dsperf.show", "dsurround.command.dsperf.profile.button",
+                "dsurround.command.dsperf.help.button"), siblingKeys(message));
 
         // Turned off: it costs nothing now, which is the point
         var off = PerformanceCommandHandler.followUp(change(true, 40D, 13.9D), now, false);

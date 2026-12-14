@@ -12,16 +12,20 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.commands.handlers.PerformanceCommandHandler;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
+import org.orecruncher.dsurround.profiling.PerformanceAdvisor;
 
 /**
  * /dsperf: what the mod's effects cost on this machine over the last minute, and what would lower them (see
- * {@link PerformanceCommandHandler}); /dsperf apply effect, /dsperf hints true|false.
+ * {@link PerformanceCommandHandler}); /dsperf apply effect, /dsperf overlay on|off, /dsperf hints true|false, and
+ * /dsperf help, a link to the documentation's page on it.
  */
 class PerformanceCommand extends AbstractClientCommand {
 
     private static final String COMMAND = "dsperf";
     private static final String APPLY = "apply";
     private static final String HINTS = "hints";
+    private static final String OVERLAY = "overlay";
+    private static final String HELP = "help";
     private static final String EFFECT_PARAMETER = "effect";
     private static final String ON_PARAMETER = "on";
 
@@ -34,6 +38,10 @@ class PerformanceCommand extends AbstractClientCommand {
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(PerformanceCommandHandler.ids(), builder))
                                 .executes(ctx -> this.executeAll(ctx, () -> PerformanceCommandHandler.apply(config(),
                                         StringArgumentType.getString(ctx, EFFECT_PARAMETER))))))
+                .then(this.subCommand(HELP, PerformanceAdvisor::help))
+                .then(ClientCommandRegistrationEvent.literal(OVERLAY)
+                        .then(this.subCommand("on", () -> PerformanceCommandHandler.overlay(true)))
+                        .then(this.subCommand("off", () -> PerformanceCommandHandler.overlay(false))))
                 .then(ClientCommandRegistrationEvent.literal(HINTS)
                         .then(ClientCommandRegistrationEvent.argument(ON_PARAMETER, BoolArgumentType.bool())
                                 .executes(ctx -> this.execute(ctx, () -> PerformanceCommandHandler.hints(config(),

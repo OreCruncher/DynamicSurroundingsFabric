@@ -19,15 +19,20 @@ import org.orecruncher.dsurround.eventing.IClientTickEnd;
 import org.orecruncher.dsurround.eventing.IConfigChangedEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.logging.FailSafes;
+import org.orecruncher.dsurround.processing.Handlers;
 
+import java.net.URI;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Watches how the game runs on this machine and says which of the mod's effects cost the most of each frame, and
- * what would lower it: /dsperf asks it at any time, and once a game launch, when the game has run slowly for a
- * minute with one effect taking a large share of each frame, it says so in chat (see
+ * what would lower it: /dsperf asks it at any time, and when the game has run slowly for a minute with an effect
+ * taking a large share of each frame, it says so in chat, once a launch for each effect (see
  * {@link PerformanceWindow} for the thresholds, {@link PerformanceAdvice} for what lowers each effect).
  * <p>
  * Once a second while in a world it takes the second's frames ({@link FrameTimes}) and each render timer's averages.
@@ -52,7 +57,9 @@ public final class PerformanceAdvisor {
     // Seconds in this world so far
     private static int secondsInWorld;
     // At most one hint a game launch
-    private static boolean hinted;
+    // The effects hinted of this launch: each once, whenever it comes up (an aurora at night, heat haze in a desert
+    // half an hour later)
+    private static final Set<String> hinted = new HashSet<>();
     private static boolean failed;
     // The advice last taken, until the settings change again or the player leaves the world
     private static @Nullable Change lastChange;
@@ -144,20 +151,21 @@ public final class PerformanceAdvisor {
                 double gpu = timer.getMSecs();
                 effects.put(timer.name(), new double[]{Double.isFinite(gpu) ? gpu : 0D, timer.getCpuMSecs()});
             }
+            var ticks = new HashMap<String, Double>();
+            ContainerManager.resolve(Handlers.class).forEachTickTime(ticks::put);
             double budget = PerformanceWindow.budget(GameUtils.getGameSettings().framerateLimit().get());
-            WINDOW.add(new PerformanceWindow.Sample(second.p50(), budget, second.cpu(), FrameTimes.isGpuTimed(), effects));
+            WINDOW.add(new PerformanceWindow.Sample(second.p50(), budget, second.cpu(), FrameTimes.isGpuTimed(), effects, ticks));
 
             if (followUpDue && lastChange != null && WINDOW.assess().seconds() >= FOLLOW_UP_SECONDS) {
                 followUpDue = false;
                 mc.player.sendSystemMessage(PerformanceCommandHandler.followUp(lastChange, WINDOW.assess()));
             }
 
-            if (!hinted && Client.Config.generalOptions.performanceHints) {
+            if (Client.Config.generalOptions.performanceHints) {
                 var assessment = WINDOW.assess();
-                if (assessment.hintable()) {
-                    hinted = true;
-                    mc.player.sendSystemMessage(hint(assessment));
-                }
+                for (var effect : assessment.hinted())
+                    if (hinted.add(effect.name()))
+                        mc.player.sendSystemMessage(hint(assessment, effect));
             }
         } catch (VirtualMachineError e) {
             throw e;
@@ -182,14 +190,35 @@ public final class PerformanceAdvisor {
     }
 
     /**
-     * "Heat Haze is taking 18 ms of each 65 ms frame. [Show advice] [Don't tell me again]"
+     * "Heat Haze is taking 18 ms of each 65 ms frame. [Show advice] [Don't tell me again] [Performance tuning]"
      */
-    static Component hint(PerformanceWindow.Assessment assessment) {
-        var effect = assessment.named().getFirst();
+    static Component hint(PerformanceWindow.Assessment assessment, PerformanceWindow.EffectCost effect) {
         var message = Component.translatable("dsurround.command.dsperf.hint", effect.name(),
                 String.format("%.1f", effect.cost()), String.format("%.1f", assessment.frameMs()));
         return message.append(" ").append(button("dsurround.command.dsperf.show", "/dsperf"))
-                .append(" ").append(button("dsurround.command.dsperf.stop_hints", "/dsperf hints false"));
+                .append(" ").append(button("dsurround.command.dsperf.stop_hints", "/dsperf hints false"))
+                .append(" ").append(helpLink());
+    }
+
+    /**
+     * The documentation's page on performance: the hint, /dsperf, the overlay, and tuning by hand
+     */
+    public static final String HELP_URL = "https://dynamic-surroundings.readthedocs.io/en/latest/troubleshooting/performance.html";
+
+    /**
+     * "[Help]", opening {@link #HELP_URL}
+     */
+    public static Component helpLink() {
+        return Component.translatable("dsurround.command.dsperf.help.button").withStyle(BUTTON_STYLE
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(HELP_URL)))
+                .withClickEvent(new ClickEvent.OpenUrl(URI.create(HELP_URL))));
+    }
+
+    /**
+     * "To get help with tuning, look at this page: [Help]"
+     */
+    public static Component help() {
+        return Component.translatable("dsurround.command.dsperf.help", helpLink());
     }
 
     public static Component button(String key, String command) {

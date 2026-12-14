@@ -153,7 +153,7 @@ public class Configuration extends ConfigurationData {
         public boolean registerCommands = true;
 
         @Property
-        @Comment("A chat hint, at most once a game, when one of the mod's effects takes a large share of each frame while the game runs slowly. /dsperf shows the advice at any time")
+        @Comment("A chat hint when one of the mod's effects takes a large share of each frame while the game runs slowly, at most once for each effect each time the game starts. /dsperf shows the advice at any time")
         public boolean performanceHints = true;
     }
 

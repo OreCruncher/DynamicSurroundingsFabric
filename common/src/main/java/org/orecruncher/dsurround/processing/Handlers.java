@@ -45,6 +45,16 @@ public class Handlers {
         init();
     }
 
+    /**
+     * Each handler's time a client tick, ms, its running average, by name, in the order they tick: for the
+     * performance overlay and advisor. Every effect's handler shows here, including those whose drawing can't be
+     * timed apart from vanilla's (beach foam, rings and wakes, footprints, drawn in the game's particle layers).
+     */
+    public void forEachTickTime(BiConsumer<String, Double> consumer) {
+        for (var handler : this.effectHandlers)
+            consumer.accept(handler.getHandlerName(), handler.getTimer().getMSecs());
+    }
+
     protected static Player getPlayer() {
         return GameUtils.getPlayer().orElseThrow();
     }
