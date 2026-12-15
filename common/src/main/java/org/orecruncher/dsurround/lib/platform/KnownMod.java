@@ -147,7 +147,11 @@ public enum KnownMod {
     /**
      * Waves on beaches and rivers, and among its effects boat wakes, ripples from mobs and rain, and waterfall mist
      */
-    WAVIFY(true, "wavify");
+    WAVIFY(true, "wavify"),
+    /**
+     * Subtle Effects: small details of its own, among them falling leaves that land on the ground and on water
+     */
+    SUBTLE_EFFECTS(true, "subtle_effects");
 
     private final boolean showInDiagnostics;
     private final List<String> ids;

@@ -12,6 +12,8 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import org.orecruncher.dsurround.Client;
 import org.orecruncher.dsurround.effects.particles.FireflyParticle;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
+import org.orecruncher.dsurround.mixinutils.ISettles;
 import org.orecruncher.dsurround.mixinutils.IWindBlown;
 import org.orecruncher.dsurround.mixinutils.MixinHelpers;
 import org.orecruncher.dsurround.profiling.ParticleSamples;
@@ -67,6 +69,26 @@ public abstract class MixinParticleEngine {
                 ((IWindBlown) particle).dsurround$blowInWind(exposure);
         } catch (Throwable t) {
             MixinHelpers.WIND_BLOWN_GUARD.failed(t);
+        }
+    }
+
+    /**
+     * Marks the falling leaves that settle where they land, as they are made (see MixinFallingParticle). Only the
+     * game's falling particles can; client thread only, as for the wind blown.
+     */
+    @Inject(method = "makeParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("RETURN"), require = 0)
+    private void dsurround$markSettles(ParticleOptions options, double x, double y, double z, double dx, double dy, double dz, CallbackInfoReturnable<Particle> cir) {
+        if (!(cir.getReturnValue() instanceof ISettles leaf) || !MixinHelpers.particleTweaksConfig.leavesSettle || !Minecraft.getInstance().isSameThread()
+                || FeatureConflict.LEAVES_SETTLE.isBlocked())
+            return;
+        try {
+            if (!MixinHelpers.TAG_LIBRARY.is(ParticleTags.SETTLES, options.getType()))
+                return;
+            // Indoors the wind can't pick it up again, but it still lies where it fell
+            var exposure = Shelter.exposure(this.level, BlockPos.containing(x, y, z));
+            leaf.dsurround$settle(Math.max(exposure, Float.MIN_VALUE));
+        } catch (Throwable t) {
+            MixinHelpers.LEAVES_SETTLE_GUARD.failed(t);
         }
     }
 

@@ -58,6 +58,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
   - [The 35% baseline, label by label](#the-35-baseline-label-by-label)
 - [Measured, 2026-12-14: reverb tail length against Sound Physics](#measured-2026-12-14-reverb-tail-length-against-sound-physics)
 - [Results, 2026-12-15: dust as motes against puffs (`dust-motes.json`)](#results-2026-12-15-dust-as-motes-against-puffs-dust-motesjson)
+- [Results, 2026-12-15: wind blown debris (`wind-debris.json`)](#results-2026-12-15-wind-blown-debris-wind-debrisjson)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -2410,6 +2411,27 @@ The CPU then drew 4 grains a mote (`DustMotes.CPU_GRAINS`), the GPU still 16; th
 - A quarter of the grains took a tenth of the CPU (2.33 ms to 0.22): the render thread had been waiting past the quads
   thread's 2 ms (`DropMeshes.WAIT_NANOS`) and writing them itself. The CPU fallback is now 0.2 ms dearer than the
   puffs' and its frame no slower than the GPU's.
+
+## Results, 2026-12-15: wind blown debris (`wind-debris.json`)
+
+NeoForge, OpenGL, 1920x1080, RX 7600, two repeats a label (`neoforge/run-bench/bench-results/wind-debris-20261215-123858`).
+A full storm's wind held with `/dsweather`, blowing toward the camera's view, on a clear day. The flowers scene was then
+a flower forest with the camera standing inside a tree (the scene is a meadow since), so its frames saw little of the
+debris; the counts and particle times (from the recordings' `dsurround.Particles`) are still the whole of it.
+
+| Label | fps | GPU ms | CPU ms | Wind Debris handler, ms a tick | pieces alive | their tick, ms a tick | their drawing, ms a frame |
+|---|---|---|---|---|---|---|---|
+| flowers-on | 944 | 0.728 | 0.325 | 0.029 | 420-426 | 0.54-0.56 | 0.052-0.054 |
+| flowers-half | 984 | 0.694 | 0.309 | 0.014 | 256 | 0.34 | 0.033 |
+| flowers-off | 977 | 0.695 | 0.323 | 0.013 | 0 | | |
+| cherry-on | 892 | 0.769 | 0.403 | 0.030 | 446 | 0.58 | 0.034 |
+| cherry-off | 940 | 0.738 | 0.357 | 0.004 | 0 | | |
+
+- About 1.3 us a piece a tick (its own collisions) and 0.17 us a piece drawn. At the most, half a millisecond a tick,
+  20 ticks a second: about 0.2 ms of a 60 fps frame's time. Cheap enough to leave on in Medium.
+- More pieces than the 300 the setting names: up to half as many more fading while the oldest make room. To look at
+  in the optimization pass, with `moveThrough`'s allocation (180 MB over the 30 s recording: a `Vec3` and the
+  collision lists a piece a tick).
 
 ## Rerunning
 

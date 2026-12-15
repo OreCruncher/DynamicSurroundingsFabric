@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:dead_bush",
+    "minecraft:bush",
+    "minecraft:firefly_bush"
+  ]
+}

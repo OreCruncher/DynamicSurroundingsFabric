@@ -537,6 +537,10 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Smoke, ash, leaves and spores, from the game and other mods, drift with the wind out in the open")
         public boolean windBlowsParticles = true;
+
+        @Property
+        @Comment("Falling leaves (cherry, pale oak, poplar and tinted leaves) settle where they land and fade, rather than vanishing, float on water, and are picked up again by a strong wind")
+        public boolean leavesSettle = true;
     }
 
     public static class TargetPortraitOptions {
@@ -615,6 +619,15 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Frost forms on the outside of glass windows when it is cold")
         public boolean enableWindowFrost = true;
+
+        @Property
+        @Comment("A strong wind picks up bits of the plants around: petals, leaf litter, blades of grass and twigs of dead bushes, tumbling them along the ground and carrying them through the air. They settle when the wind drops, and float on water")
+        public boolean enableWindDebris = true;
+
+        @Property
+        @Slider(min = 25, max = 100)
+        @Comment("How much debris the wind picks up, and the most about at once, as a percent of the most")
+        public int windDebrisDensity = 100;
 
         @Property
         @Comment("Storms: how strong they get, how they surge, and how they sound")
@@ -769,7 +782,7 @@ public class Configuration extends ConfigurationData {
         public boolean seasonalFallingLeaves = true;
 
         @Property
-        @Comment("Dry windstorms blow through on some autumn and early spring days, as strong as a storm's wind with no rain, with simulated seasons, Serene Seasons or Ecliptic Seasons")
+        @Comment("Dry windstorms blow through on some autumn and early spring days, as strong as a storm's wind with no rain; with no seasons, on a few days of any time of year")
         public boolean enableWindstorms = true;
 
         @Property

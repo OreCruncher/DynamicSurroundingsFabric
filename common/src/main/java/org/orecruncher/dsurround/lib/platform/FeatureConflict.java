@@ -113,6 +113,11 @@ public enum FeatureConflict {
     SEASONAL_FALLING_LEAVES("Falling leaves following the seasons", RUSTLING_LEAVES, IMMERSIVE_VFX, FALLING_LEAVES,
             FALLING_LEAVES_PLUS),
     /**
+     * Subtle Effects lands the game's falling leaves on the ground and on water itself, and Falling Leaves (3.x) keeps
+     * them on the ground: both change the same particle, which would leave a leaf twice
+     */
+    LEAVES_SETTLE("Falling leaves settling and floating", SUBTLE_EFFECTS, FALLING_LEAVES),
+    /**
      * Particle Rain has fog of its own in wet biomes, as a pack with it has chosen; ImmersiveVFX its own ground mist in
      * most biomes, ours among them; Living Horizons fog on low ground and water, in hollows at night and over swamps
      */
@@ -230,6 +235,7 @@ public enum FeatureConflict {
             case WATERFALL_MIST -> List.of("waterfallOptions.enableMist");
             case WATER_FROTH -> List.of("waterfallOptions.enableFroth");
             case SEASONAL_FALLING_LEAVES -> List.of("seasonOptions.seasonalFallingLeaves");
+            case LEAVES_SETTLE -> List.of("particleTweaks.leavesSettle");
             case GROUND_FOG -> List.of("fogOptions.enableGroundFog");
             case WEATHER_FOG -> List.of("fogOptions.enableWeatherFog");
             case FOG_EFFECTS -> List.of("fogOptions.enableFogEffects");

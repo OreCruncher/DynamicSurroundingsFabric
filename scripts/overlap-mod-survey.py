@@ -83,6 +83,10 @@ FEATURES = {
         queries=['falling leaves', 'leaves', 'wind'],
         words=r'falling lea|leaf (?:particle|drop)|leaves fall|wind(?!ow)|gust|breeze|sway',
         targets=r'FallingLeavesBlock|LeafLitter|TintedParticleLeavesBlock'),
+    'wind debris / settling leaves': dict(
+        queries=['debris', 'tumbleweed', 'wind particles', 'leaf litter', 'falling leaves'],
+        words=r'debris|tumbleweed|blowing (?:grass|leaves|petals)|wind.?blown|leaf (?:pile|litter)|leaves (?:settle|pile|land)|petal',
+        targets=r'FallingParticle|FallingLeavesParticle|FallingLeavesBlock'),
     'fireflies / ambient particles': dict(
         queries=['fireflies', 'ambient particles', 'particles'],
         words=r'firefl|ambient particle|dust mote|pollen',

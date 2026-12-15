@@ -7,8 +7,9 @@ import org.orecruncher.dsurround.lib.random.Mixers;
 
 /**
  * Dry windstorms that blow through in autumn and early spring (in like a lion, out like a lamb): on some days, for a few hours, the wind rises to a storm's with
- * no rain, building and dying away at either end. When, how long and how strong come from the day alone, so every
- * player in a world has the same windstorm at the same time. A storm can start late one day and blow on past midnight.
+ * no rain, building and dying away at either end. With no seasons, a few days of any time of year have one. When, how
+ * long and how strong come from the day alone, so every player in a world has the same windstorm at the same time. A
+ * storm can start late one day and blow on past midnight.
  */
 public final class Windstorms {
 
@@ -20,6 +21,8 @@ public final class Windstorms {
      */
     static final float AUTUMN_CHANCE = 0.3F;
     static final float[] SPRING_CHANCE = {0.35F, 0.15F, 0.03F};
+    // And with no seasons, of any day: the default simulated year's share is about 12%
+    static final float NO_SEASONS_CHANCE = 0.08F;
     // How long one blows, in ticks (about 3 to 8 hours of the game's day)
     static final int MIN_TICKS = 4000;
     static final int TICKS_RANGE = 6000;
@@ -34,11 +37,14 @@ public final class Windstorms {
 
     /**
      * The share of days a windstorm blows on in a season: autumn's all through, spring's mostly early and next to
-     * none late; none in summer or winter
+     * none late; none in summer or winter. With no seasons, a small share of every day.
      *
-     * @param part 0 early, 1 mid, 2 late
+     * @param hasSeasons whether a seasons mod, or simulated seasons, gives the season
+     * @param part       0 early, 1 mid, 2 late
      */
-    public static float chance(boolean spring, boolean autumn, int part) {
+    public static float chance(boolean hasSeasons, boolean spring, boolean autumn, int part) {
+        if (!hasSeasons)
+            return NO_SEASONS_CHANCE;
         if (autumn)
             return AUTUMN_CHANCE;
         if (spring)

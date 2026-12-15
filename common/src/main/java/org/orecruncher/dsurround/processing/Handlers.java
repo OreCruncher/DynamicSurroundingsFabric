@@ -77,6 +77,7 @@ public class Handlers {
         this.register(BoatRingHandler.class);
         this.register(ShoreWaveHandler.class);
         this.register(WorldActorHandler.class);
+        this.register(WindDebrisHandler.class);
         this.register(FogHandler.class);
         this.register(AuroraHandler.class);
         this.register(RainbowHandler.class);
@@ -204,6 +205,7 @@ public class Handlers {
             .registerSingleton(BoatRingHandler.class)
             .registerSingleton(ShoreWaveHandler.class)
             .registerSingleton(WorldActorHandler.class)
+            .registerSingleton(WindDebrisHandler.class)
             .registerSingleton(HolisticFogRangeCalculator.class)
             .registerSingleton(FogHandler.class)
             .registerSingleton(AuroraHandler.class)

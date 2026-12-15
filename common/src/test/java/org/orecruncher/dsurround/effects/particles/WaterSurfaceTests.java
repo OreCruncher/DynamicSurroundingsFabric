@@ -11,10 +11,10 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Tests for how foam lies on the water: the surface as the game draws it, from its corners, and the rotation that
- * lays it on a sloping surface.
+ * Tests for how foam and debris lie on the water: the surface as the game draws it, from its corners, and the rotation
+ * that lays them on a sloping surface.
  */
-public class WaterFoamTests {
+public class WaterSurfaceTests {
 
     // Heights as the game's fluid renderer counts them: a source's own (8/9), a block of air, a solid one
     private static final float SOURCE = 8F / 9F;
@@ -25,28 +25,28 @@ public class WaterFoamTests {
 
     @Test
     void aCornerIsFullWhereFluidIsAboveABlockBesideIt() {
-        assertEquals(1F, WaterFoam.corner(0.5F, 1F, SOLID, Float.NaN));
-        assertEquals(1F, WaterFoam.corner(0.5F, 0.3F, 0.3F, 1F), "or across, where a side has some");
+        assertEquals(1F, WaterSurface.corner(0.5F, 1F, SOLID, Float.NaN));
+        assertEquals(1F, WaterSurface.corner(0.5F, 0.3F, 0.3F, 1F), "or across, where a side has some");
     }
 
     @Test
     void sourcesAndDeepWaterCountTenTimesOver() {
         // A source between two shallow sides: the corner stays near the source's height
-        float corner = WaterFoam.corner(SOURCE, 0.2F, 0.2F, 0.2F);
+        float corner = WaterSurface.corner(SOURCE, 0.2F, 0.2F, 0.2F);
         assertEquals((SOURCE * 10F + 0.2F * 3F) / 13F, corner, 1.0E-6F);
     }
 
     @Test
     void solidBlocksAreLeftOutAndOpenOnesPullTheCornerDown() {
-        assertEquals(0.5F, WaterFoam.corner(0.5F, SOLID, SOLID, Float.NaN), 1.0E-6F, "banks both sides: its own height");
-        assertEquals(0.25F, WaterFoam.corner(0.5F, OPEN, SOLID, Float.NaN), 1.0E-6F, "an edge: down toward the bottom");
+        assertEquals(0.5F, WaterSurface.corner(0.5F, SOLID, SOLID, Float.NaN), 1.0E-6F, "banks both sides: its own height");
+        assertEquals(0.25F, WaterSurface.corner(0.5F, OPEN, SOLID, Float.NaN), 1.0E-6F, "an edge: down toward the bottom");
     }
 
     @Test
     void theBlockAcrossCountsOnlyWhereASideHasFluid() {
         // Neither side has any: the block across isn't read, so a full one there changes nothing
-        assertEquals(0.5F, WaterFoam.corner(0.5F, SOLID, OPEN, 1F) * 2F, 1.0E-6F);
-        assertEquals((0.5F + 0.5F + 0.5F) / 3F, WaterFoam.corner(0.5F, 0.5F, SOLID, 0.5F), 1.0E-6F);
+        assertEquals(0.5F, WaterSurface.corner(0.5F, SOLID, OPEN, 1F) * 2F, 1.0E-6F);
+        assertEquals((0.5F + 0.5F + 0.5F) / 3F, WaterSurface.corner(0.5F, 0.5F, SOLID, 0.5F), 1.0E-6F);
     }
 
     @Test
@@ -56,8 +56,8 @@ public class WaterFoamTests {
         // where the water drops to the next step. Drawn, the north edge is full and the south edge halfway down;
         // the old way read stone beside the block and its own height, and came out level
         float flowing = 7F / 9F;
-        float north = WaterFoam.corner(flowing, 1F, SOLID, SOLID);
-        float south = WaterFoam.corner(flowing, OPEN, SOLID, Float.NaN);
+        float north = WaterSurface.corner(flowing, 1F, SOLID, SOLID);
+        float south = WaterSurface.corner(flowing, OPEN, SOLID, Float.NaN);
         assertEquals(1F, north);
         assertEquals(flowing / 2F, south, 1.0E-6F);
     }
@@ -66,7 +66,7 @@ public class WaterFoamTests {
 
     @Test
     void aPatchLiesOnTheQuadBetweenTheCorners() {
-        var surface = new WaterFoam.Surface(0D, 0D, 64.8D, 64.6D, 64.4D, 64.2D, 0L);
+        var surface = new WaterSurface.Surface(0D, 0D, 64.8D, 64.6D, 64.4D, 64.2D, 0L);
         assertEquals(64.8D, surface.heightAt(0D, 0D), 1.0E-9);
         assertEquals(64.2D, surface.heightAt(1D, 1D), 1.0E-9);
         assertEquals(64.5D, surface.heightAt(0.5D, 0.5D), 1.0E-9);
@@ -77,7 +77,7 @@ public class WaterFoamTests {
     @Test
     void aTwistedQuadsSlopeChangesAcrossIt() {
         // Only the south-east corner low: the slope east is level along the north edge, steep along the south
-        var surface = new WaterFoam.Surface(0D, 0D, 64.8D, 64.8D, 64.8D, 64.0D, 0L);
+        var surface = new WaterSurface.Surface(0D, 0D, 64.8D, 64.8D, 64.8D, 64.0D, 0L);
         assertEquals(0D, surface.slopeXAt(0D), 1.0E-9);
         assertEquals(-0.8D, surface.slopeXAt(1D), 1.0E-9);
     }
@@ -88,7 +88,7 @@ public class WaterFoamTests {
      * The way the quad faces once rotated: its face is +Z before rotating.
      */
     private static Vector3f facing(float slopeX, float slopeZ, float spin) {
-        return WaterFoam.orientation(slopeX, slopeZ, spin).transform(new Vector3f(0F, 0F, 1F));
+        return WaterSurface.orientation(slopeX, slopeZ, spin).transform(new Vector3f(0F, 0F, 1F));
     }
 
     private static void assertDirection(Vector3f expected, Vector3f actual) {
@@ -117,10 +117,10 @@ public class WaterFoamTests {
     @Test
     void aRotationSetAgainIsTheSameAsANewOne() {
         // Each patch keeps its rotation and sets it again every frame: what it held before mustn't carry over
-        var kept = WaterFoam.orientation(0.7F, -0.4F, 2F);
+        var kept = WaterSurface.orientation(0.7F, -0.4F, 2F);
         for (float[] s : new float[][]{{0F, 0F, 0F}, {-0.5F, 0.3F, 1F}, {1.2F, 0F, -2.5F}}) {
-            var fresh = WaterFoam.orientation(s[0], s[1], s[2]);
-            var reused = WaterFoam.orientation(s[0], s[1], s[2], kept);
+            var fresh = WaterSurface.orientation(s[0], s[1], s[2]);
+            var reused = WaterSurface.orientation(s[0], s[1], s[2], kept);
             assertSame(kept, reused);
             assertDirection(fresh.transform(new Vector3f(0F, 0F, 1F)), reused.transform(new Vector3f(0F, 0F, 1F)));
             assertDirection(fresh.transform(new Vector3f(1F, 0F, 0F)), reused.transform(new Vector3f(1F, 0F, 0F)));
@@ -154,11 +154,11 @@ public class WaterFoamTests {
         };
         double worst = 0;
         for (var t : ticks) {
-            var from = WaterFoam.orientation(t[0], t[1], t[4]);
-            var to = WaterFoam.orientation(t[2], t[3], t[5]);
+            var from = WaterSurface.orientation(t[0], t[1], t[4]);
+            var to = WaterSurface.orientation(t[2], t[3], t[5]);
             for (float partial = 0F; partial <= 1F; partial += 0.125F) {
-                var blended = WaterFoam.blend(from, to, partial, new Quaternionf());
-                var exact = WaterFoam.orientation(Mth.lerp(partial, t[0], t[2]), Mth.lerp(partial, t[1], t[3]),
+                var blended = WaterSurface.blend(from, to, partial, new Quaternionf());
+                var exact = WaterSurface.orientation(Mth.lerp(partial, t[0], t[2]), Mth.lerp(partial, t[1], t[3]),
                         Mth.lerp(partial, t[4], t[5]));
                 worst = Math.max(worst, degreesApart(blended, exact));
             }
@@ -170,19 +170,19 @@ public class WaterFoamTests {
 
     @Test
     void aBlendStartsAndEndsOnItsTicks() {
-        var from = WaterFoam.orientation(0.2F, -0.4F, 1F);
-        var to = WaterFoam.orientation(0.3F, -0.35F, 1.03F);
-        assertEquals(0D, degreesApart(from, WaterFoam.blend(from, to, 0F, new Quaternionf())), 1.0E-3);
-        assertEquals(0D, degreesApart(to, WaterFoam.blend(from, to, 1F, new Quaternionf())), 1.0E-3);
+        var from = WaterSurface.orientation(0.2F, -0.4F, 1F);
+        var to = WaterSurface.orientation(0.3F, -0.35F, 1.03F);
+        assertEquals(0D, degreesApart(from, WaterSurface.blend(from, to, 0F, new Quaternionf())), 1.0E-3);
+        assertEquals(0D, degreesApart(to, WaterSurface.blend(from, to, 1F, new Quaternionf())), 1.0E-3);
     }
 
     @Test
     void aBlendTakesTheShortWayRound() {
         // q and -q are the same rotation: a blend between them stays put rather than swinging the long way round
-        var q = WaterFoam.orientation(0.4F, 0.1F, 2F);
+        var q = WaterSurface.orientation(0.4F, 0.1F, 2F);
         var negated = new Quaternionf(-q.x, -q.y, -q.z, -q.w);
         for (float partial = 0F; partial <= 1F; partial += 0.25F)
-            assertEquals(0D, degreesApart(q, WaterFoam.blend(q, negated, partial, new Quaternionf())), 1.0E-3);
+            assertEquals(0D, degreesApart(q, WaterSurface.blend(q, negated, partial, new Quaternionf())), 1.0E-3);
     }
 
     @Test
@@ -190,7 +190,7 @@ public class WaterFoamTests {
         // The quad's edges stay in the surface: its +X edge is perpendicular to the normal, however it is spun
         var normal = new Vector3f(0.5F, 1F, 0F).normalize();
         for (float spin : new float[]{0F, 1F, 2.5F}) {
-            var edge = WaterFoam.orientation(-0.5F, 0F, spin).transform(new Vector3f(1F, 0F, 0F));
+            var edge = WaterSurface.orientation(-0.5F, 0F, spin).transform(new Vector3f(1F, 0F, 0F));
             assertEquals(0F, edge.dot(normal), 1.0E-5, "edge " + edge + " at spin " + spin);
         }
     }
@@ -198,17 +198,17 @@ public class WaterFoamTests {
     @Test
     void aSurfaceIsSharedForAWhileThenWorkedOutAgain() {
         long then = 1000L;
-        assertFalse(WaterFoam.isStale(then, then));
-        assertFalse(WaterFoam.isStale(then, then + WaterFoam.SURFACE_TICKS - 1));
-        assertTrue(WaterFoam.isStale(then, then + WaterFoam.SURFACE_TICKS));
+        assertFalse(WaterSurface.isStale(then, then));
+        assertFalse(WaterSurface.isStale(then, then + WaterSurface.SURFACE_TICKS - 1));
+        assertTrue(WaterSurface.isStale(then, then + WaterSurface.SURFACE_TICKS));
         // The clock went back: nothing from before can be trusted
-        assertTrue(WaterFoam.isStale(then, then - 1));
+        assertTrue(WaterSurface.isStale(then, then - 1));
     }
 
     @Test
     void waterChangesAreFollowedWithinHalfASecond() {
-        assertTrue(WaterFoam.SURFACE_TICKS <= 10);
-        // And a patch's light is read at least every half second too
-        assertTrue(WaterFoam.LIGHT_TICKS <= 10);
+        assertTrue(WaterSurface.SURFACE_TICKS <= 10);
+        // And a foam patch's light is read at least every half second too
+        assertTrue(WaterFoam.LIGHT_TICKS <= 10, "foam's light");
     }
 }

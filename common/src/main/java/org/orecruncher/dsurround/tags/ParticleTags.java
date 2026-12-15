@@ -21,6 +21,12 @@ public class ParticleTags {
      */
     public static final TagKey<ParticleType<?>> WIND_BLOWN = of("wind_blown");
 
+    /**
+     * Falling leaves that settle where they land, float on water, and are picked up by the wind again, as wind blown
+     * debris: only the game's falling particles (FallingParticle) can be
+     */
+    public static final TagKey<ParticleType<?>> SETTLES = of("settles");
+
     private static TagKey<ParticleType<?>> of(String id) {
         var tagKey = TagKey.create(Registries.PARTICLE_TYPE, Constants.asId("effects/" + id));
         TAGS.add(tagKey);

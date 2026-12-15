@@ -24,7 +24,7 @@ import java.util.Locale;
 /**
  * The one wind of the scene. Particle rain, snow and dust are carried by it, and other effects lean with it through
  * {@link SceneWind}. It blows with the storm, a light breeze between storms, harder in a dust storm, and as hard as
- * a storm in an autumn or early spring windstorm ({@link Windstorms}); it ticks
+ * a storm in a windstorm ({@link Windstorms}: autumn and early spring, or now and then with no seasons); it ticks
  * whether or not particle rain is on, so the other effects have it either way.
  */
 public final class WindService {
@@ -130,9 +130,9 @@ public final class WindService {
                 && DustStorms.isDusty(this.seasons.getPrecipitationAt(at), level.getBiome(at).value(), this.biomeLibrary);
         this.wind.setReach(this.options.precipitation.precipitationRange);
         var clock = level.getDefaultClockTime();
-        var windstorm = this.seasonOptions.enableWindstorms && this.seasons.hasSeasons()
-                ? Windstorms.strength(clock, Windstorms.chance(this.seasons.isSpring(), this.seasons.isAutumn(),
-                        this.seasons.isEarly() ? 0 : this.seasons.isMiddle() ? 1 : 2)) : 0F;
+        var windstorm = this.seasonOptions.enableWindstorms
+                ? Windstorms.strength(clock, Windstorms.chance(this.seasons.hasSeasons(), this.seasons.isSpring(),
+                        this.seasons.isAutumn(), this.seasons.isEarly() ? 0 : this.seasons.isMiddle() ? 1 : 2)) : 0F;
         this.wind.tick(rainLevel, level.isThundering(), dusty, windstorm, clock / SharedConstants.TICKS_PER_GAME_DAY, RANDOM);
         SceneWind.update(this.wind, pos.x, pos.z);
     }

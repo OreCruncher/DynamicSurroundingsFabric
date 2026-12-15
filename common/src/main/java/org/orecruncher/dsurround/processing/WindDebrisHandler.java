@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2023-2026 OreCruncher - https://github.com/OreCruncher/DynamicSurroundingsFabric
+
+package org.orecruncher.dsurround.processing;
+
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.Heightmap;
+import org.jetbrains.annotations.Nullable;
+import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.effects.WaterRippleHandler;
+import org.orecruncher.dsurround.effects.debris.DebrisKind;
+import org.orecruncher.dsurround.effects.debris.DebrisMotion;
+import org.orecruncher.dsurround.effects.particles.DebrisLook;
+import org.orecruncher.dsurround.effects.particles.WindDebris;
+import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
+import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.logging.IModLog;
+import org.orecruncher.dsurround.runtime.weather.GroundWetness;
+import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
+import org.orecruncher.dsurround.runtime.weather.SceneWind;
+import org.orecruncher.dsurround.runtime.weather.Shelter;
+import org.orecruncher.dsurround.tags.BlockEffectTags;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Lifts debris from the plants around the player once the wind is strong enough for each kind ({@link DebrisKind}):
+ * a few dozen columns a tick, in a disc shifted upwind of the player so what is lifted blows past them, each looked at
+ * for a plant on its top (the {@code wind_debris_*} block tags) and lifting a piece now and then, as often as the wind
+ * there picks its kind up, less on wet ground and in shelter. Snow over the ground leaves nothing to lift: a snow layer
+ * is the top.
+ * <p>
+ * Keeps the pieces it made, to hold their number down: past {@link #MAX_PIECES} (less by the density setting), the oldest lying or floating ones
+ * fade first. And makes the rings of those that came down on water, which their ticks can't (see
+ * {@link WindDebris#drainRipples}).
+ */
+public class WindDebrisHandler extends AbstractClientHandler {
+
+    // The disc looked at: its radius, and how far upwind of the player its middle is, in blocks
+    static final float RADIUS = 24F;
+    static final float UPWIND = 10F;
+    // Columns looked at a tick, with all particles; half with fewer
+    static final int SAMPLES = 32;
+    // The chance a column's plant gives a piece when the wind there picks its kind up at the full rate
+    static final float LIFT_CHANCE = 0.25F;
+    // The most pieces about at once, and how far from the player one is let go
+    static final int MAX_PIECES = 300;
+    private static final double KEEP_RANGE = 64D;
+    // How much of the texture a scrap shows, and the share of it from the top a petal comes from
+    private static final float PETAL_SPAN = 0.3F;
+    private static final float PETAL_ROWS = 0.5F;
+    private static final float SCRAP_SPAN = 0.45F;
+    // How fast a piece leaves its plant, up, as a share of its kind's hop; and of the wind, along
+    private static final float LEAVE_HOP = 0.6F;
+    private static final float LEAVE_CARRY = 0.5F;
+    // How big a ring a piece makes coming down on water, as a raindrop's is 1
+    private static final float RIPPLE_SIZE = 0.8F;
+
+    private final IWeatherSimulation weather;
+    private final ITagLibrary tags;
+    private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+    // Oldest first
+    private final List<WindDebris> pieces = new ArrayList<>();
+
+    public WindDebrisHandler(IWeatherSimulation weather, ITagLibrary tags, Configuration config, IModLog logger) {
+        super("Wind Debris", config, logger);
+        this.weather = weather;
+        this.tags = tags;
+    }
+
+    @Override
+    public void process(final Player player) {
+        if (!(player.level() instanceof ClientLevel level))
+            return;
+        WindDebris.drainRipples(ripple -> WaterRippleHandler.createRing(level, ripple[0], ripple[1], ripple[2],
+                RIPPLE_SIZE, WaterRippleHandler.FLOATING_RING_LIGHTEN).ifPresent(GameUtils.getParticleManager()::add));
+        WindDebris.drainHandoffs(leaf -> this.settle(level, leaf));
+        this.keepDown(player);
+
+        if (!this.config.weatherOptions.enableWindDebris)
+            return;
+        var particles = GameUtils.getGameSettings().particles().get();
+        if (particles == ParticleStatus.MINIMAL)
+            return;
+
+        double px = player.getX(), pz = player.getZ();
+        float windX = SceneWind.x(px, pz), windZ = SceneWind.z(px, pz);
+        float speed = Mth.sqrt(windX * windX + windZ * windZ);
+        // A gust passing elsewhere in the disc can be stronger than at the player, but not by enough to matter
+        if (speed <= 0F || SceneWind.strength(px, pz) < DebrisKind.lowestStart() * 0.8F)
+            return;
+
+        float density = this.density();
+        int most = Math.round(MAX_PIECES * density);
+        double cx = px - windX / speed * UPWIND, cz = pz - windZ / speed * UPWIND;
+        float falling = this.weather.precipitationLevel(level.getRainLevel(1F));
+        int samples = particles == ParticleStatus.ALL ? SAMPLES : SAMPLES / 2;
+        // Past the most, the oldest are faded to make room (keepDown); well past it, while they go, no more
+        for (int i = 0; i < samples && this.pieces.size() < most * 3 / 2; i++) {
+            double r = RADIUS * Math.sqrt(RANDOM.nextFloat());
+            double a = RANDOM.nextFloat() * Mth.TWO_PI;
+            this.trySpot(level, Mth.floor(cx + r * Math.cos(a)), Mth.floor(cz + r * Math.sin(a)), falling, density);
+        }
+    }
+
+    private void trySpot(ClientLevel level, int x, int z, float falling, float density) {
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        this.pos.set(x, top, z);
+        if (!level.hasChunkAt(this.pos))
+            return;
+        var state = level.getBlockState(this.pos);
+        var kind = this.kindOf(state);
+        if (kind == null)
+            return;
+
+        float strength = SceneWind.strength(x + 0.5D, z + 0.5D);
+        if (strength < kind.start())
+            return;
+        float exposure = Shelter.exposure(level, this.pos);
+        if (exposure <= 0F)
+            return;
+        float wetness = falling > 0F ? falling * GroundWetness.openToRain(level, this.pos) : 0F;
+        if (RANDOM.nextFloat() >= LIFT_CHANCE * density * kind.liftShare(strength, wetness) * exposure)
+            return;
+
+        // A tall flower's bloom is on its upper half
+        var from = this.pos.immutable();
+        if (kind == DebrisKind.PETALS && state.hasProperty(DoublePlantBlock.HALF) && state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER) {
+            var above = level.getBlockState(from.above());
+            if (above.is(state.getBlock())) {
+                state = above;
+                from = from.above();
+            }
+        }
+        var look = kind == DebrisKind.PETALS
+                ? DebrisLook.ofBlock(level, state, from, PETAL_SPAN, PETAL_ROWS, RANDOM)
+                : DebrisLook.ofBlock(level, state, from, SCRAP_SPAN, 1F, RANDOM);
+        if (look == null)
+            return;
+
+        double sx = x + RANDOM.nextDouble(), sz = z + RANDOM.nextDouble();
+        double sy = from.getY() + 0.2D + RANDOM.nextDouble() * 0.5D;
+        float carry = kind.carry() * LEAVE_CARRY * exposure;
+        float size = kind.size() * RANDOM.nextFloat(0.8F, 1.2F);
+        var piece = new WindDebris(level, sx, sy, sz, look, kind, DebrisMotion.State.AIRBORNE, RANDOM.nextLong(), size,
+                SceneWind.x(sx, sz) * carry, kind.hop() * LEAVE_HOP, SceneWind.z(sx, sz) * carry, exposure, top);
+        GameUtils.getParticleManager().add(piece);
+        this.pieces.add(piece);
+    }
+
+    /**
+     * A falling leaf come down, as a piece of leaf litter lying, sliding down a wall or floating where it landed
+     */
+    private void settle(ClientLevel level, WindDebris.Handoff leaf) {
+        var look = DebrisLook.ofSprite(leaf.sprite(), leaf.red(), leaf.green(), leaf.blue());
+        var piece = new WindDebris(level, leaf.x(), leaf.y(), leaf.z(), look, DebrisKind.LITTER, leaf.state(), RANDOM.nextLong(),
+                leaf.size(), leaf.xd(), 0F, leaf.zd(), leaf.exposure(), leaf.y());
+        GameUtils.getParticleManager().add(piece);
+        this.pieces.add(piece);
+    }
+
+    /**
+     * The kind of debris a plant gives, if any
+     */
+    private @Nullable DebrisKind kindOf(BlockState state) {
+        if (state.isAir())
+            return null;
+        if (this.tags.is(BlockEffectTags.WIND_DEBRIS_BLADES, state))
+            return DebrisKind.BLADES;
+        if (this.tags.is(BlockEffectTags.WIND_DEBRIS_PETALS, state))
+            return DebrisKind.PETALS;
+        if (this.tags.is(BlockEffectTags.WIND_DEBRIS_LITTER, state))
+            return DebrisKind.LITTER;
+        if (this.tags.is(BlockEffectTags.WIND_DEBRIS_TWIGS, state))
+            return DebrisKind.TWIGS;
+        return null;
+    }
+
+    /**
+     * Forgets the pieces that are gone, lets go of those carried far off, and past the most, fades the oldest lying
+     * or floating ones, then the oldest of any
+     */
+    private void keepDown(Player player) {
+        this.pieces.removeIf(piece -> !piece.isAlive());
+        double keep = KEEP_RANGE * KEEP_RANGE;
+        for (var piece : this.pieces) {
+            double dx = piece.x() - player.getX(), dz = piece.z() - player.getZ();
+            if (dx * dx + dz * dz > keep)
+                piece.requestFade();
+        }
+        int over = -Math.round(MAX_PIECES * this.density());
+        for (var piece : this.pieces)
+            if (!piece.isFadeRequested())
+                over++;
+        for (int i = 0; i < this.pieces.size() && over > 0; i++) {
+            var piece = this.pieces.get(i);
+            if (piece.isSettled() && !piece.isFadeRequested()) {
+                piece.requestFade();
+                over--;
+            }
+        }
+        for (int i = 0; i < this.pieces.size() && over > 0; i++) {
+            var piece = this.pieces.get(i);
+            if (!piece.isFadeRequested()) {
+                piece.requestFade();
+                over--;
+            }
+        }
+    }
+
+    /**
+     * The density setting, as a share of the most
+     */
+    private float density() {
+        return Math.min(100, Math.max(25, this.config.weatherOptions.windDebrisDensity)) / 100F;
+    }
+
+    @Override
+    public void onDisconnect() {
+        this.pieces.clear();
+    }
+
+    @Override
+    protected void gatherDiagnostics(CollectDiagnosticsEvent event) {
+        if (!this.pieces.isEmpty())
+            event.add(CollectDiagnosticsEvent.Section.Systems, "Wind debris: %d".formatted(this.pieces.size()));
+    }
+}

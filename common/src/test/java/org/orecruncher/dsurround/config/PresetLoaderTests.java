@@ -76,7 +76,7 @@ public class PresetLoaderTests {
     // (accepted: a feature preset after Low turns them back on). Quality and ranges are the performance presets' alone
     private static final List<String> SHARED_WITH_FEATURES = List.of("waterfallOptions.enableMist",
             "waterfallOptions.enableFroth", "waterfallOptions.enableRings", "weatherOptions.sky.enableDynamicClouds", "flameJetOptions.enableLight",
-            "fireflyOptions.enableLight", "fogOptions.enableHeatHaze");
+            "fireflyOptions.enableLight", "fogOptions.enableHeatHaze", "weatherOptions.enableWindDebris");
 
     @Test
     void thePerformancePresetsSetTheSameSettings() {

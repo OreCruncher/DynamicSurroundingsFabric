@@ -342,7 +342,8 @@ is known of 26.4.
   `1 + 9 * wind²` (the wind's strength at the block as a share of a full storm's, `SceneWind.strength`, with Wind
   Blows Particles), capped at 30% a sample (a late autumn gale reaches it). `tinted_leaves` and `pale_oak_leaves` are in `wind_blown`, so they drift.
   Windstorms (`runtime/weather/Windstorms`, `seasonOptions.enableWindstorms`): 30% of autumn days and 35/15/3% of early/mid/late spring's, a
-  dry storm's wind for 3-8 game hours from the clock alone (shared), with any seasons provider;
+  dry storm's wind for 3-8 game hours from the clock alone (shared), with any seasons provider, and on 8% of any days
+  with none (`NO_SEASONS_CHANCE`: before, players with no seasons never had one);
   `Wind.tick` takes the larger of it and the rain's wind, and gusts come closer together. The
   block comes from `SectionCompiler.compile`'s loop (`MixinSectionCompiler`, both of NeoForge's overloads) and the
   quads from `SimpleModelWrapper.getQuads` (`MixinSimpleModelWrapper`), not `ModelBlockRenderer`: Fabric API's renderer
@@ -604,6 +605,20 @@ is known of 26.4.
   A particle's `tick` isn't always on the client thread: Particle Core ticks particles on several threads at once, and
   Async Particles on a worker. So `tick` touches no shared state unguarded, and no `level.getRandom()` (fine in a
   constructor): an unguarded map in `WaterFoam` crashed with Particle Core (#213).
+- Wind blown debris (2026-12-15): `processing/WindDebrisHandler` lifts pieces from plants tagged
+  `wind_debris_{petals,litter,blades,twigs}` (`BlockEffectTags`) in a disc upwind of the player, as often as the wind
+  there lifts the kind (`effects/debris/DebrisKind`: per-kind thresholds on `SceneWind.strength`; a breeze lifts
+  nothing, its strongest gusts only petals), up to 300 at once (`weatherOptions.windDebrisDensity`), the oldest lying
+  ones faded first. How a piece moves (`DebrisMotion`: flying, sliding, lying, floating, fading; a wall takes the wind
+  from it, so it slides down and rests at the foot) and turns (`DebrisTumble`) are pure, seeded and Java 8 style for the
+  1.12.2 port; `effects/particles/WindDebris` only hands them the wind and the world. It does its own collisions:
+  `Particle.move` sets a private `stoppedByCollision` the first time a fall is stopped and never moves it again. On
+  water it rides `WaterSurface` (shared with `WaterFoam`). Rings and leaves handed over are queued for the handler's
+  tick, as a particle's tick may be off the client thread. Falling leaves in the `effects/settles` particle tag are
+  marked in `MixinParticleEngine` and handed over by `MixinFallingParticle` where they land or touch water
+  (`OptionalHook.LEAVES_SETTLE`, `particleTweaks.leavesSettle`). Drawn in vanilla's translucent layers, so the overlay
+  shows only the handler's tick, not their drawing. `scripts/bench/wind-debris.json` holds a gale over flowers and a
+  cherry grove.
 - World actors (`effects/actors`, run by `processing/WorldActorHandler`; dust devils, snowspouts (both `GroundVortex`, a
   `Style` each), waterspouts, firespouts, wisps and apparitions so far):
   client-side things that move through the world, no entities. Every player in a world sees the same ones:

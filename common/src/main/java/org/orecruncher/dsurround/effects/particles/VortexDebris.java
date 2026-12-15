@@ -72,8 +72,10 @@ public class VortexDebris extends TerrainParticle {
         this.friction = 1F;
         this.xd = this.yd = this.zd = 0D;
         this.scrap = scrap;
-        this.scrapU = random.nextFloat() * (1F - SCRAP_TEXTURE);
-        this.scrapV = random.nextFloat() * (1F - SCRAP_TEXTURE);
+        // Somewhere the plant's texture has something to show: picked anywhere, a scrap was often see-through
+        var window = scrap ? DebrisLook.window(this.sprite, SCRAP_TEXTURE, 1F, random) : null;
+        this.scrapU = window != null ? window[0] : random.nextFloat() * (1F - SCRAP_TEXTURE);
+        this.scrapV = window != null ? window[1] : random.nextFloat() * (1F - SCRAP_TEXTURE);
         if (scrap)
             this.quadSize *= SCRAP_SCALE;
     }
