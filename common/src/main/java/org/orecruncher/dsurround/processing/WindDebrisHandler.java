@@ -8,9 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
@@ -77,6 +75,8 @@ public class WindDebrisHandler extends AbstractClientHandler {
     static final float TUMBLE_CHANCE = 0.05F;
     private static final float TUMBLE_HOP = 0.15F;
     private static final float TUMBLE_CARRY = 0.25F;
+    // How far up a plant of one block stacked up (sugar cane, a tall flower) its top is looked for
+    private static final int MAX_CLIMB = 4;
     // How big a ring a piece makes coming down on water, as a raindrop's is 1
     private static final float RIPPLE_SIZE = 0.8F;
 
@@ -171,14 +171,15 @@ public class WindDebrisHandler extends AbstractClientHandler {
         if (RANDOM.nextFloat() >= LIFT_CHANCE * density * kind.liftShare(strength, wetness) * exposure)
             return;
 
-        // A tall flower's bloom is on its upper half
+        // From the top of a tall plant: a tall flower's bloom is on its upper half, and sugar cane, which the heightmap
+        // passes through, is found at its foot
         var from = this.pos.immutable();
-        if (kind == DebrisKind.PETALS && state.hasProperty(DoublePlantBlock.HALF) && state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER) {
+        for (int i = 0; i < MAX_CLIMB; i++) {
             var above = level.getBlockState(from.above());
-            if (above.is(state.getBlock())) {
-                state = above;
-                from = from.above();
-            }
+            if (!above.is(state.getBlock()))
+                break;
+            state = above;
+            from = from.above();
         }
         var look = kind == DebrisKind.PETALS
                 ? DebrisLook.ofBlock(level, state, from, PETAL_SPAN, PETAL_ROWS, RANDOM)

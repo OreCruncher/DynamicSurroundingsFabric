@@ -24,7 +24,7 @@ public final class LeafFall {
      * How much more often they fall in a full storm's wind: the rate grows with the square of the wind's strength, so a
      * breeze changes little
      */
-    static final float WIND_GAIN = 9F;
+    static final float WIND_GAIN = 3F;
     // The strongest wind counted, as a share of a full storm's: a thunderstorm's gust adds nothing past it
     static final float MAX_WIND = 1.3F;
     /**

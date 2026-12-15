@@ -42,7 +42,7 @@
     "core.MixinLivingEntity",
     "core.MixinEntityRenderer",
     "core.MixinParticle",
-    "core.MixinFallingParticle",
+    "core.MixinSingleQuadParticleAccessor",
     "core.MixinParticleEngine",
     "core.MixinParticleGroup",
     "core.MixinQuadParticleGroup",

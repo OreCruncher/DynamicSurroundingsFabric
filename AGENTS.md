@@ -339,7 +339,7 @@ is known of 26.4.
   at a day's resolution so chunks rebuild once a day (`SeasonalTintHandler`).
   Falling leaves (`effects/seasons/LeafFall`, `MixinFallingParticlesLeavesBlock` on the game's chance a display tick
   drops one): up to about 4.6x while a patch thins, 0.2x once bare (`seasonOptions.seasonalFallingLeaves`), times
-  `1 + 9 * wind²` (the wind's strength at the block as a share of a full storm's, `SceneWind.strength`, with Wind
+  `1 + 3 * wind²` (the wind's strength at the block as a share of a full storm's, `SceneWind.strength`, with Wind
   Blows Particles), capped at 30% a sample (a late autumn gale reaches it). `tinted_leaves` and `pale_oak_leaves` are in `wind_blown`, so they drift.
   Windstorms (`runtime/weather/Windstorms`, `seasonOptions.enableWindstorms`): 30% of autumn days and 35/15/3% of early/mid/late spring's, a
   dry storm's wind for 3-8 game hours from the clock alone (shared), with any seasons provider, and on 8% of any days
@@ -615,7 +615,7 @@ is known of 26.4.
   `Particle.move` sets a private `stoppedByCollision` the first time a fall is stopped and never moves it again. On
   water it rides `WaterSurface` (shared with `WaterFoam`). Rings and leaves handed over are queued for the handler's
   tick, as a particle's tick may be off the client thread. Falling leaves in the `effects/settles` particle tag are
-  marked in `MixinParticleEngine` and handed over by `MixinFallingParticle` where they land or touch water
+  marked in `MixinParticleEngine` and handed over by `MixinParticle` (any particle class whose tick is like vanilla's `FallingParticle`, Biomes O' Plenty's too) where they land or touch water
   (`OptionalHook.LEAVES_SETTLE`, `particleTweaks.leavesSettle`). Drawn in vanilla's translucent layers, so the overlay's
   Wind Debris row is the handler's tick and the pieces' ticks (`DebrisParticle.takeTickNanos`, through
   `AbstractClientHandler.otherNanos`), not their drawing: an own pipeline's GPU row would time a few hundred quads,

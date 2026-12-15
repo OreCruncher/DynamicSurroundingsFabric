@@ -124,7 +124,7 @@ public class WindDebris extends DebrisParticle implements DebrisCap.Piece {
 
     /**
      * The height something floating lies at, if it is at or under the surface of water at x, y, z with nothing over
-     * the water: NaN if not. The debris and the falling leaves it takes over (MixinFallingParticle) both ask here, so
+     * the water: NaN if not. The debris and the falling leaves it takes over (MixinParticle) both ask here, so
      * one comes down on the water where the other would.
      */
     public static double floatsAt(Level level, BlockPos pos, double x, double y, double z) {

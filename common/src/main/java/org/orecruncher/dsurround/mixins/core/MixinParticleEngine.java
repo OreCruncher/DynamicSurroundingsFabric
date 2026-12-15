@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -73,12 +74,12 @@ public abstract class MixinParticleEngine {
     }
 
     /**
-     * Marks the falling leaves that settle where they land, as they are made (see MixinFallingParticle). Only the
-     * game's falling particles can; client thread only, as for the wind blown.
+     * Marks the falling leaves that settle where they land, as they are made (see MixinParticle). Quad particles only,
+     * which have a sprite to draw the debris from; client thread only, as for the wind blown.
      */
     @Inject(method = "makeParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("RETURN"), require = 0)
     private void dsurround$markSettles(ParticleOptions options, double x, double y, double z, double dx, double dy, double dz, CallbackInfoReturnable<Particle> cir) {
-        if (!(cir.getReturnValue() instanceof ISettles leaf) || !MixinHelpers.particleTweaksConfig.leavesSettle || !Minecraft.getInstance().isSameThread()
+        if (!(cir.getReturnValue() instanceof SingleQuadParticle) || !(cir.getReturnValue() instanceof ISettles leaf) || !MixinHelpers.particleTweaksConfig.leavesSettle || !Minecraft.getInstance().isSameThread()
                 || FeatureConflict.LEAVES_SETTLE.isBlocked())
             return;
         try {
