@@ -25,6 +25,7 @@ import org.orecruncher.dsurround.effects.particles.WindDebris;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.weather.GroundWetness;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 import org.orecruncher.dsurround.runtime.weather.SceneWind;
@@ -144,7 +145,7 @@ public class WindDebrisHandler extends AbstractClientHandler {
         var state = level.getBlockState(this.pos);
         if (state.isAir())
             return;
-        if (tumbleRoom && this.tags.is(BlockEffectTags.TUMBLEWEEDS, state) && this.tryTumbleweed(level, state, falling, density))
+        if (tumbleRoom && !FeatureConflict.TUMBLEWEEDS.isBlocked() && this.tags.is(BlockEffectTags.TUMBLEWEEDS, state) && this.tryTumbleweed(level, state, falling, density))
             return;
         if (!room)
             return;

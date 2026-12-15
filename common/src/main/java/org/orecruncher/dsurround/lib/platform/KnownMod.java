@@ -151,7 +151,15 @@ public enum KnownMod {
     /**
      * Subtle Effects: small details of its own, among them falling leaves that land on the ground and on water
      */
-    SUBTLE_EFFECTS(true, "subtle_effects");
+    SUBTLE_EFFECTS(true, "subtle_effects"),
+    /**
+     * Wilder Wild: among much else, tumbleweeds of its own rolling through deserts and badlands
+     */
+    WILDER_WILD(true, "wilderwild"),
+    /**
+     * Particular Reforged: small effects of its own, among them bushes tumbling across dry sandy biomes
+     */
+    PARTICULAR(true, "particular");
 
     private final boolean showInDiagnostics;
     private final List<String> ids;

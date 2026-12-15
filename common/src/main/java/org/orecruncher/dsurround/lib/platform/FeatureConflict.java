@@ -118,6 +118,11 @@ public enum FeatureConflict {
      */
     LEAVES_SETTLE("Falling leaves settling and floating", SUBTLE_EFFECTS, FALLING_LEAVES),
     /**
+     * Wilder Wild's tumbleweeds and Particular Reforged's tumbling bushes roll through the same deserts; the rest of
+     * the wind debris is kept
+     */
+    TUMBLEWEEDS("Tumbleweeds", WILDER_WILD, PARTICULAR),
+    /**
      * Particle Rain has fog of its own in wet biomes, as a pack with it has chosen; ImmersiveVFX its own ground mist in
      * most biomes, ours among them; Living Horizons fog on low ground and water, in hollows at night and over swamps
      */
@@ -240,7 +245,8 @@ public enum FeatureConflict {
             case WEATHER_FOG -> List.of("fogOptions.enableWeatherFog");
             case FOG_EFFECTS -> List.of("fogOptions.enableFogEffects");
             case SIMULATED_SEASONS -> List.of("seasonOptions.simulated.enableSimulatedSeasons");
-            case RAIN_RIPPLES, DAMP_SPOTS, WAKE_RINGS, BURNING_MOB_LIGHT, SOFT_PARTICLES -> List.of();
+            // Tumbleweeds have no setting of their own: the wind debris one also turns the rest of the debris on
+            case RAIN_RIPPLES, DAMP_SPOTS, WAKE_RINGS, BURNING_MOB_LIGHT, SOFT_PARTICLES, TUMBLEWEEDS -> List.of();
         };
     }
 

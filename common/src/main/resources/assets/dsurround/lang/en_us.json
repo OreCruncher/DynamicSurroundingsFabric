@@ -271,6 +271,7 @@
   "dsurround.conflict.waterfall_mist": "Waterfall mist",
   "dsurround.conflict.seasonal_falling_leaves": "Falling leaves following the seasons",
   "dsurround.conflict.leaves_settle": "Falling leaves settling and floating",
+  "dsurround.conflict.tumbleweeds": "Tumbleweeds",
   "dsurround.conflict.ground_fog": "Ground fog",
   "dsurround.conflict.weather_fog": "Weather fog",
   "dsurround.conflict.override.tooltip": "Turns off automatically while %1$s is installed, since it does the same thing. Set to Yes to let this feature's own setting decide instead. If you do, turn off %1$s's version, or both will run.",

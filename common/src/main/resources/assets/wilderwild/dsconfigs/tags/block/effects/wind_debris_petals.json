@@ -1,0 +1,20 @@
+{
+  "values": [
+    {
+      "id": "wilderwild:datura",
+      "required": false
+    },
+    {
+      "id": "wilderwild:milkweed",
+      "required": false
+    },
+    {
+      "id": "wilderwild:phlox",
+      "required": false
+    },
+    {
+      "id": "wilderwild:lantanas",
+      "required": false
+    }
+  ]
+}
