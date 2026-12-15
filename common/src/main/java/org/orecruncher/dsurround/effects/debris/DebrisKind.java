@@ -29,6 +29,9 @@ public enum DebrisKind {
     BLADES(0.35F, 1.00F, 0.70F, 0.70F, 0.08F, 0.06F, 3F, 0.40F, 0.16F, 0.12F, 0.15F, 0.07F),
     TWIGS(0.50F, 1.20F, 1.10F, 0.50F, 0.05F, 0.10F, 1.5F, 0.35F, 0.20F, 0.10F, 0.10F, 0.10F);
 
+    // Worked out once the kinds are made: static fields of an enum come after its constants
+    private static final float LOWEST_START = findLowestStart();
+
     private final float start;
     private final float full;
     private final float flight;
@@ -62,8 +65,12 @@ public enum DebrisKind {
      * The lowest strength any kind is picked up at: below it, there is nothing to look for
      */
     public static float lowestStart() {
+        return LOWEST_START;
+    }
+
+    private static float findLowestStart() {
         float lowest = Float.MAX_VALUE;
-        for (var kind : values())
+        for (DebrisKind kind : values())
             lowest = Math.min(lowest, kind.start);
         return lowest;
     }

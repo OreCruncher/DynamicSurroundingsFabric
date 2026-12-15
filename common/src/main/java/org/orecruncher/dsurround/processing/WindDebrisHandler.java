@@ -16,10 +16,12 @@ import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.effects.WaterRippleHandler;
+import org.orecruncher.dsurround.effects.debris.DebrisCap;
 import org.orecruncher.dsurround.effects.debris.DebrisKind;
 import org.orecruncher.dsurround.effects.debris.DebrisMotion;
 import org.orecruncher.dsurround.effects.debris.TumbleweedMotion;
 import org.orecruncher.dsurround.effects.particles.DebrisLook;
+import org.orecruncher.dsurround.effects.particles.DebrisParticle;
 import org.orecruncher.dsurround.effects.particles.Tumbleweed;
 import org.orecruncher.dsurround.effects.particles.VortexDebris;
 import org.orecruncher.dsurround.effects.particles.WindDebris;
@@ -44,9 +46,9 @@ import java.util.List;
  * is the top.
  * <p>
  * Keeps the pieces it made, to hold their number down: never more than {@link #MAX_PIECES} (less by the density
- * setting), fading ones counted, and past {@link #ROOM} of it the oldest lying or floating ones fade first, making room
- * for new ones. And makes the rings of those that came down on water, which their ticks can't (see
- * {@link WindDebris#drainRipples}).
+ * setting), as {@link DebrisCap} says. Keeps up how open to the wind each piece and tumbleweed is where it has got to,
+ * a few a tick, as that can only be read on the client thread. And makes the rings of those that came down on water,
+ * which their ticks can't (see {@link WindDebris#drainRipples}).
  */
 public class WindDebrisHandler extends AbstractClientHandler {
 
@@ -59,9 +61,9 @@ public class WindDebrisHandler extends AbstractClientHandler {
     static final float LIFT_CHANCE = 0.25F;
     // The most pieces about at once, and how far from the player one is let go
     static final int MAX_PIECES = 300;
-    // The share of the most kept unfaded: the rest is room for new pieces while the oldest fade
-    static final float ROOM = 0.8F;
     private static final double KEEP_RANGE = 64D;
+    // How many pieces have how open to the wind they are read again a tick (all the tumbleweeds are)
+    private static final int EXPOSURE_READS = 24;
     // How much of the texture a scrap shows, and the share of it from the top a petal comes from
     private static final float PETAL_SPAN = 0.3F;
     private static final float PETAL_ROWS = 0.5F;
@@ -70,13 +72,11 @@ public class WindDebrisHandler extends AbstractClientHandler {
     private static final float LEAVE_HOP = 0.6F;
     private static final float LEAVE_CARRY = 0.5F;
     // The most tumbleweeds about at once (less by the density setting, never none), the chance a dead bush gives one
-    // when the wind breaks them off at the full rate, how fast it leaves its bush, up and as a share of the wind, and
-    // how many twigs one breaks into
+    // when the wind breaks them off at the full rate, and how fast it leaves its bush, up and as a share of the wind
     static final int MAX_TUMBLEWEEDS = 8;
     static final float TUMBLE_CHANCE = 0.05F;
     private static final float TUMBLE_HOP = 0.15F;
     private static final float TUMBLE_CARRY = 0.25F;
-    private static final int TWIGS_PER_BREAKUP = 5;
     // How big a ring a piece makes coming down on water, as a raindrop's is 1
     private static final float RIPPLE_SIZE = 0.8F;
 
@@ -86,6 +86,8 @@ public class WindDebrisHandler extends AbstractClientHandler {
     // Oldest first
     private final List<WindDebris> pieces = new ArrayList<>();
     private final List<Tumbleweed> tumbleweeds = new ArrayList<>();
+    // The next piece to have its exposure read
+    private int exposureNext;
 
     public WindDebrisHandler(IWeatherSimulation weather, ITagLibrary tags, Configuration config, IModLog logger) {
         super("Wind Debris", config, logger);
@@ -102,22 +104,21 @@ public class WindDebrisHandler extends AbstractClientHandler {
         // A leaf with no room for it is gone where it landed, as the game's are
         int most = this.most();
         WindDebris.drainHandoffs(leaf -> {
-            if (this.pieces.size() < most)
+            if (this.hasRoom(most))
                 this.settle(level, leaf);
         });
         Tumbleweed.drainBreakups(breakup -> this.breakUp(level, breakup, most));
-        boolean taking = this.config.weatherOptions.enableWindDebris
-                && GameUtils.getGameSettings().particles().get() != ParticleStatus.MINIMAL;
+        var particles = GameUtils.getGameSettings().particles().get();
+        boolean enabled = this.config.weatherOptions.enableWindDebris && particles != ParticleStatus.MINIMAL;
+        // Not taken, a scrap falls as it would have
         VortexDebris.drainThrown(scrap -> {
-            if (taking && this.pieces.size() < most)
+            if (enabled && this.hasRoom(most))
                 this.takeOn(level, scrap);
         });
-        this.keepDown(player);
+        this.keepDown(player, most);
+        this.readExposures(level);
 
-        if (!this.config.weatherOptions.enableWindDebris)
-            return;
-        var particles = GameUtils.getGameSettings().particles().get();
-        if (particles == ParticleStatus.MINIMAL)
+        if (!enabled)
             return;
 
         double px = player.getX(), pz = player.getZ();
@@ -132,14 +133,14 @@ public class WindDebrisHandler extends AbstractClientHandler {
         float falling = this.weather.precipitationLevel(level.getRainLevel(1F));
         int samples = particles == ParticleStatus.ALL ? SAMPLES : SAMPLES / 2;
         // Fading ones count: the oldest are faded to make room (keepDown), and none are lifted while there is none
-        boolean room = this.pieces.size() < most;
+        boolean room = this.hasRoom(most);
         int mostTumbleweeds = Math.max(1, Math.round(MAX_TUMBLEWEEDS * density));
         boolean tumbleRoom = this.tumbleweeds.size() < mostTumbleweeds;
         for (int i = 0; i < samples && (room || tumbleRoom); i++) {
             double r = RADIUS * Math.sqrt(RANDOM.nextFloat());
             double a = RANDOM.nextFloat() * Mth.TWO_PI;
             this.trySpot(level, Mth.floor(cx + r * Math.cos(a)), Mth.floor(cz + r * Math.sin(a)), falling, density, room, tumbleRoom);
-            room = this.pieces.size() < most;
+            room = this.hasRoom(most);
             tumbleRoom = this.tumbleweeds.size() < mostTumbleweeds;
         }
     }
@@ -228,7 +229,7 @@ public class WindDebrisHandler extends AbstractClientHandler {
      */
     private void breakUp(ClientLevel level, Tumbleweed.Breakup breakup, int most) {
         var at = BlockPos.containing(breakup.x(), breakup.y(), breakup.z());
-        for (int i = 0; i < TWIGS_PER_BREAKUP && this.pieces.size() < most; i++) {
+        for (int i = 0; i < DebrisCap.TWIGS_PER_TUMBLEWEED && DebrisCap.hasRoomForTwig(this.pieces.size(), most); i++) {
             var look = DebrisLook.ofBlock(level, breakup.bush(), at, SCRAP_SPAN, 1F, RANDOM);
             if (look == null)
                 continue;
@@ -252,9 +253,9 @@ public class WindDebrisHandler extends AbstractClientHandler {
         var kind = this.kindOf(scrap.state());
         if (kind == null || kind == DebrisKind.PETALS)
             kind = DebrisKind.BLADES;
-        float exposure = Shelter.exposure(level, BlockPos.containing(scrap.x(), scrap.y(), scrap.z()));
+        float exposure = Shelter.exposure(level, this.pos.set(scrap.x(), scrap.y(), scrap.z()));
         var piece = new WindDebris(level, scrap.x(), scrap.y(), scrap.z(), scrap.look(), kind, DebrisMotion.State.AIRBORNE,
-                RANDOM.nextLong(), scrap.size(), scrap.xd(), scrap.yd(), scrap.zd(), Math.max(exposure, 0.1F), scrap.groundY());
+                RANDOM.nextLong(), scrap.size(), scrap.xd(), scrap.yd(), scrap.zd(), exposure, scrap.groundY());
         GameUtils.getParticleManager().add(piece);
         this.pieces.add(piece);
         scrap.remove();
@@ -289,10 +290,17 @@ public class WindDebrisHandler extends AbstractClientHandler {
     }
 
     /**
-     * Forgets the pieces that are gone, lets go of those carried far off, and past {@link #ROOM} of the most, fades
-     * the oldest lying or floating ones, then the oldest of any
+     * Whether a piece may be made, room kept for the tumbleweeds' twigs
      */
-    private void keepDown(Player player) {
+    private boolean hasRoom(int most) {
+        return DebrisCap.hasRoom(this.pieces.size(), this.tumbleweeds.size(), most);
+    }
+
+    /**
+     * Forgets the pieces that are gone, lets go of those carried far off, and fades the oldest past the cap's share
+     * ({@link DebrisCap#fadeOldest})
+     */
+    private void keepDown(Player player, int most) {
         this.pieces.removeIf(piece -> !piece.isAlive());
         this.tumbleweeds.removeIf(tumbleweed -> !tumbleweed.isAlive());
         double keep = KEEP_RANGE * KEEP_RANGE;
@@ -306,29 +314,33 @@ public class WindDebrisHandler extends AbstractClientHandler {
             if (dx * dx + dz * dz > keep)
                 piece.requestFade();
         }
-        int over = -Math.round(this.most() * ROOM);
-        for (var piece : this.pieces)
-            if (!piece.isFadeRequested())
-                over++;
-        for (int i = 0; i < this.pieces.size() && over > 0; i++) {
-            var piece = this.pieces.get(i);
-            if (piece.isSettled() && !piece.isFadeRequested()) {
-                piece.requestFade();
-                over--;
-            }
+        DebrisCap.fadeOldest(this.pieces, most);
+    }
+
+    /**
+     * Reads again how open to the wind it is where each tumbleweed and a few pieces have got to: under a roof or into
+     * a wood, the wind no longer has them
+     */
+    private void readExposures(ClientLevel level) {
+        for (var tumbleweed : this.tumbleweeds)
+            this.readExposure(level, tumbleweed);
+        int count = this.pieces.size();
+        for (int i = 0; i < Math.min(EXPOSURE_READS, count); i++) {
+            if (this.exposureNext >= count)
+                this.exposureNext = 0;
+            this.readExposure(level, this.pieces.get(this.exposureNext++));
         }
-        for (int i = 0; i < this.pieces.size() && over > 0; i++) {
-            var piece = this.pieces.get(i);
-            if (!piece.isFadeRequested()) {
-                piece.requestFade();
-                over--;
-            }
-        }
+    }
+
+    private void readExposure(ClientLevel level, DebrisParticle particle) {
+        this.pos.set(particle.x(), particle.y(), particle.z());
+        if (level.hasChunkAt(this.pos))
+            particle.setExposure(Shelter.exposure(level, this.pos));
     }
 
     @Override
     protected long otherNanos() {
-        return WindDebris.takeTickNanos();
+        return DebrisParticle.takeTickNanos();
     }
 
     /**

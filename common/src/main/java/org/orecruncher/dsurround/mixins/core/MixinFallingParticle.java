@@ -8,7 +8,6 @@ import net.minecraft.client.particle.FallingParticle;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.FluidTags;
 import org.orecruncher.dsurround.effects.debris.DebrisMotion;
 import org.orecruncher.dsurround.effects.particles.WindDebris;
 import org.orecruncher.dsurround.mixinutils.ISettles;
@@ -28,10 +27,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(FallingParticle.class)
 public abstract class MixinFallingParticle extends SingleQuadParticle implements ISettles {
-
-    // How far above water it floats, as the debris does
-    @Unique
-    private static final double dsurround$LIFT = 0.02D;
 
     // 0 for leaves that don't settle: all but those marked
     @Unique
@@ -69,14 +64,11 @@ public abstract class MixinFallingParticle extends SingleQuadParticle implements
         if (this.dsurround$settleExposure == 0F || this.removed)
             return;
         try {
-            var pos = BlockPos.containing(this.x, this.y, this.z);
-            var fluid = this.level.getFluidState(pos);
-            if (fluid.isEmpty() || !fluid.is(FluidTags.WATER) || !this.level.getFluidState(pos.above()).isEmpty())
+            // Where the debris would come down on the water, so it doesn't jump as it takes the leaf over
+            double floats = WindDebris.floatsAt(this.level, BlockPos.containing(this.x, this.y, this.z), this.x, this.y, this.z);
+            if (Double.isNaN(floats))
                 return;
-            double top = pos.getY() + fluid.getHeight(this.level, pos);
-            if (this.y > top)
-                return;
-            this.dsurround$handOff(DebrisMotion.State.FLOATING, top + dsurround$LIFT);
+            this.dsurround$handOff(DebrisMotion.State.FLOATING, floats);
             this.remove();
         } catch (Throwable t) {
             MixinHelpers.LEAVES_SETTLE_GUARD.failed(t);

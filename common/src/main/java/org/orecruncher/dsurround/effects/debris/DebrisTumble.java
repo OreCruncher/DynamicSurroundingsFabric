@@ -8,7 +8,7 @@ package org.orecruncher.dsurround.effects.debris;
  * its front facing +z (as the game's particle quads are). Nothing of the game in it, nor any maths library: plain
  * floats, so it carries over to other versions as it is.
  * <ul>
- *     <li>Tumbling: turned about its own axis ({@link DebrisMotion#axisYaw}, {@link DebrisMotion#axisPitch}) by its
+ *     <li>Tumbling: turned about its own axis ({@link DebrisMotion#axis}) by its
  *     spin, so it shows its face, then its edge, as a leaf or a twig does in the wind.</li>
  *     <li>Lying flat: face up, turned about the vertical by its spin (a piece floating slowly turns).</li>
  * </ul>
@@ -20,20 +20,6 @@ public final class DebrisTumble {
     private static final float HALF_SQRT2 = (float) Math.sqrt(0.5D);
 
     private DebrisTumble() {
-    }
-
-    /**
-     * Its turn, into {@code out} as x, y, z, w
-     *
-     * @param axisYaw   its tumbling axis's heading, in radians from east toward south
-     * @param axisPitch its tilt from level, in radians
-     * @param spin      how far it has turned, in radians
-     * @param flatness  0 tumbling to 1 lying flat
-     */
-    public static void orientation(float axisYaw, float axisPitch, float spin, float flatness, float[] out) {
-        float[] axis = new float[3];
-        axis(axisYaw, axisPitch, axis);
-        orientation(axis, spin, flatness, out);
     }
 
     /**

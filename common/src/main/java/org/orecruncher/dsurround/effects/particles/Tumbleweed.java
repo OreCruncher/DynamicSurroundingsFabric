@@ -5,9 +5,7 @@ package org.orecruncher.dsurround.effects.particles;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
-import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,10 +13,9 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
 import org.orecruncher.dsurround.effects.debris.DebrisTumble;
 import org.orecruncher.dsurround.effects.debris.TumbleweedMotion;
+import org.orecruncher.dsurround.lib.collections.BoundedQueue;
 import org.orecruncher.dsurround.runtime.weather.SceneWind;
 
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 
 /**
@@ -31,9 +28,9 @@ import java.util.function.Consumer;
  * <p>
  * Broken apart (against a wall, on water, after a long roll), it hands its place to the client thread
  * ({@link #drainBreakups}), where its twigs are made, and is gone. Its tick may run off the client thread, so nothing
- * in it touches shared state but that queue, and it draws no random numbers.
+ * in it touches shared state but that queue, and it draws no random numbers (see {@link DebrisParticle}).
  */
-public class Tumbleweed extends SingleQuadParticle {
+public class Tumbleweed extends DebrisParticle {
 
     private static final float HALF_SQRT2 = (float) Math.sqrt(0.5D);
     // The planes after the first: a quarter turn about up, and about east
@@ -43,9 +40,8 @@ public class Tumbleweed extends SingleQuadParticle {
     };
     // Its box, as a share of its width: a bramble is mostly gaps, so it settles into the ground a little
     private static final float BOX = 0.8F;
-    private static final int LIGHT_TICKS = 4;
-    private static final int MAX_BREAKUPS = 32;
-    private static final Queue<Breakup> BREAKUPS = new ConcurrentLinkedQueue<>();
+    // Those broken apart waiting for the client thread: past these many, more are dropped
+    private static final BoundedQueue<Breakup> BREAKUPS = new BoundedQueue<>(32);
 
     /**
      * Where one broke apart, for its twigs to be made on the client thread
@@ -57,100 +53,47 @@ public class Tumbleweed extends SingleQuadParticle {
     }
 
     private final TumbleweedMotion motion;
-    private final DebrisLook look;
     private final BlockState bush;
-    private final float exposure;
-    private final int lightPhase;
-    private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
-    private final double[] moved = new double[3];
     private final float[] turn = new float[4];
     private final float[] plane = new float[4];
     private final Quaternionf rotation = new Quaternionf();
-    private int light;
-    // Set from the client thread when it was carried too far: it starts its fade on its next tick
-    private volatile boolean fadeRequested;
 
     /**
      * @param look     the bush's whole texture
      * @param bush     the bush it was
      * @param seed     for everything random about how it moves
-     * @param exposure how open to the wind it is where it starts (Shelter.exposure: client thread only, so read once)
+     * @param exposure how open to the wind it is where it starts (kept up by the handler after)
      */
     public Tumbleweed(ClientLevel level, double x, double y, double z, DebrisLook look, BlockState bush, long seed,
                       float xd, float yd, float zd, float exposure) {
-        super(level, x, y, z, look.sprite());
+        super(level, x, y, z, look, seed, exposure);
         this.motion = new TumbleweedMotion(seed, xd, yd, zd);
-        this.look = look;
         this.bush = bush;
-        this.exposure = exposure;
         float width = this.motion.radius() * 2F * BOX;
         this.setSize(width, width);
         this.quadSize = this.motion.radius();
-        this.setColor(look.red(), look.green(), look.blue());
-        this.hasPhysics = false;
-        this.gravity = 0F;
-        this.friction = 1F;
-        this.lifetime = Integer.MAX_VALUE;
-        this.lightPhase = (int) Math.floorMod(seed, (long) LIGHT_TICKS);
-        this.light = super.getLightCoords(0F);
-    }
-
-    @Override
-    public @NotNull Layer getLayer() {
-        return this.look.layer();
-    }
-
-    /**
-     * Starts it fading, from the client thread: it was carried too far
-     */
-    public void requestFade() {
-        this.fadeRequested = true;
-    }
-
-    public double x() {
-        return this.x;
-    }
-
-    public double z() {
-        return this.z;
     }
 
     /**
      * Hands each place one broke apart, to make its twigs; client thread
      */
     public static void drainBreakups(Consumer<Breakup> breakup) {
-        Breakup next;
-        while ((next = BREAKUPS.poll()) != null)
-            breakup.accept(next);
+        BREAKUPS.drain(breakup);
     }
 
     @Override
-    public void tick() {
-        long start = System.nanoTime();
-        this.step();
-        WindDebris.addTickNanos(System.nanoTime() - start);
-    }
-
-    private void step() {
-        this.xo = this.x;
-        this.yo = this.y;
-        this.zo = this.z;
-        this.age++;
-        if (this.fadeRequested)
+    protected void step() {
+        if (this.isFadeRequested())
             this.motion.fadeNow();
         if (this.motion.isDone() || this.y < this.level.getMinY() - 8) {
             this.remove();
             return;
         }
-        if ((this.age + this.lightPhase) % LIGHT_TICKS == 0)
-            this.light = super.getLightCoords(0F);
-
-        this.motion.step(SceneWind.x(this.x, this.z), SceneWind.z(this.x, this.z), SceneWind.strength(this.x, this.z), this.exposure);
+        this.motion.step(SceneWind.x(this.x, this.z), SceneWind.z(this.x, this.z), SceneWind.strength(this.x, this.z), this.exposure());
         if (!this.motion.isBroken() && this.motion.state() != TumbleweedMotion.State.STOPPED)
             this.moveThrough();
         if (this.motion.isBroken()) {
-            if (BREAKUPS.size() < MAX_BREAKUPS)
-                BREAKUPS.add(new Breakup(this.x, this.y + this.bbHeight * 0.5D, this.z, this.bush, this.motion.xd(), this.motion.zd(), this.exposure));
+            BREAKUPS.offer(new Breakup(this.x, this.y + this.bbHeight * 0.5D, this.z, this.bush, this.motion.xd(), this.motion.zd(), this.exposure()));
             this.remove();
             return;
         }
@@ -216,30 +159,5 @@ public class Tumbleweed extends SingleQuadParticle {
         out[1] = aw * by - ax * bz + ay * bw + az * bx;
         out[2] = aw * bz + ax * by - ay * bx + az * bw;
         out[3] = aw * bw - ax * bx - ay * by - az * bz;
-    }
-
-    @Override
-    protected float getU0() {
-        return this.look.u0();
-    }
-
-    @Override
-    protected float getU1() {
-        return this.look.u1();
-    }
-
-    @Override
-    protected float getV0() {
-        return this.look.v0();
-    }
-
-    @Override
-    protected float getV1() {
-        return this.look.v1();
-    }
-
-    @Override
-    public int getLightCoords(float partialTick) {
-        return this.light;
     }
 }

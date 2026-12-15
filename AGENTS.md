@@ -617,7 +617,7 @@ is known of 26.4.
   tick, as a particle's tick may be off the client thread. Falling leaves in the `effects/settles` particle tag are
   marked in `MixinParticleEngine` and handed over by `MixinFallingParticle` where they land or touch water
   (`OptionalHook.LEAVES_SETTLE`, `particleTweaks.leavesSettle`). Drawn in vanilla's translucent layers, so the overlay's
-  Wind Debris row is the handler's tick and the pieces' ticks (`WindDebris.takeTickNanos`, through
+  Wind Debris row is the handler's tick and the pieces' ticks (`DebrisParticle.takeTickNanos`, through
   `AbstractClientHandler.otherNanos`), not their drawing: an own pipeline's GPU row would time a few hundred quads,
   nothing, and timing each piece's extract would cost about what it measures (`/dsprofile` has them by kind). Tumbleweeds break off dead bushes (`tumbleweeds` block tag) from
   `TumbleweedMotion.START` (0.35), up to 8 (`MAX_TUMBLEWEEDS`, by density, never none), each player's own like the
@@ -626,7 +626,10 @@ is known of 26.4.
   planes of the bush's texture, each turned to face the camera) hands its break-up to the handler, which makes its
   twigs as debris. Plant scraps a dust devil or waterspout throws out (`VortexDebris`) are offered the same way
   (`drainThrown`): taken while there is room, they go on as debris from where they are and the scrap is removed; not
-  taken, they fall as before. Both share `DebrisCollisions` (the game's collisions only where the way isn't all air or liquid).
+  taken, they fall as before. `DebrisCap` (pure, tested) holds the cap: fading pieces counted, room kept for each
+  tumbleweed's twigs, the oldest settled faded first. Both kinds extend `effects/particles/DebrisParticle` (look, light,
+  fade, tick timing, exposure the handler reads again a few a tick, as `Shelter` is client thread only), hand things
+  over through `lib/collections/BoundedQueue`s, and share `DebrisCollisions` (the game's collisions only where the way isn't all air or liquid).
   `scripts/bench/wind-debris.json` holds a gale over a meadow, a cherry grove and a desert.
 - World actors (`effects/actors`, run by `processing/WorldActorHandler`; dust devils, snowspouts (both `GroundVortex`, a
   `Style` each), waterspouts, firespouts, wisps and apparitions so far):

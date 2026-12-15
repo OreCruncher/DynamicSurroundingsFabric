@@ -5,22 +5,21 @@ package org.orecruncher.dsurround.effects.particles;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
+import org.orecruncher.dsurround.effects.debris.DebrisCap;
 import org.orecruncher.dsurround.effects.debris.DebrisKind;
 import org.orecruncher.dsurround.effects.debris.DebrisMotion;
 import org.orecruncher.dsurround.effects.debris.DebrisTumble;
+import org.orecruncher.dsurround.lib.collections.BoundedQueue;
 import org.orecruncher.dsurround.runtime.weather.SceneWind;
 
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Consumer;
 
 /**
@@ -35,24 +34,18 @@ import java.util.function.Consumer;
  * It tumbles about an axis of its own as it goes, and lies flat when it settles ({@link DebrisTumble}).
  * <p>
  * Its tick may run off the client thread (Particle Core, Async Particles), so nothing in it touches shared state but
- * the ripple queue, and it draws no random numbers.
+ * the ripple queue, and it draws no random numbers (see {@link DebrisParticle}).
  */
-public class WindDebris extends SingleQuadParticle {
+public class WindDebris extends DebrisParticle implements DebrisCap.Piece {
 
     // How far above water it floats, so it isn't hidden by the surface, and how quickly it settles to the surface
     private static final double LIFT = 0.02D;
     private static final double SETTLE = 0.3D;
     // How far above what it lies on it is drawn lying flat, so it isn't lost in the surface
     private static final float FLAT_LIFT = 0.01F;
-    // How often it reads its light, in ticks
-    private static final int LIGHT_TICKS = 4;
-    // The most rings and falling leaves waiting for the client thread: past it, more are dropped
-    private static final int MAX_RIPPLES = 64;
-    private static final int MAX_HANDOFFS = 256;
-    private static final Queue<double[]> RIPPLES = new ConcurrentLinkedQueue<>();
-    private static final Queue<Handoff> HANDOFFS = new ConcurrentLinkedQueue<>();
-    // The pieces' ticks' time since the handler last took it, for the overlay's Wind Debris row: any thread
-    private static final LongAdder TICK_NANOS = new LongAdder();
+    // The rings and falling leaves waiting for the client thread: past these many, more are dropped
+    private static final BoundedQueue<double[]> RIPPLES = new BoundedQueue<>(64);
+    private static final BoundedQueue<Handoff> HANDOFFS = new BoundedQueue<>(256);
 
     /**
      * A falling leaf of the game's handed over where it landed, to be made into a piece on the client thread
@@ -67,89 +60,44 @@ public class WindDebris extends SingleQuadParticle {
     }
 
     private final DebrisMotion motion;
-    private final DebrisLook look;
-    private final Layer layer;
-    private final float exposure;
     private final float size;
-    private final int lightPhase;
-    private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private final Quaternionf rotation = new Quaternionf();
     private final float[] turn = new float[4];
-    private final double[] moved = new double[3];
     // Its turn before it is turned to the camera, and the spin and flatness it was worked out for: kept while it lies
     // still, which most of them do
     private final float[] baseTurn = new float[4];
     private float turnSpin = Float.NaN;
     private float turnFlatness = Float.NaN;
+    // Its size as it is drawn this frame, shrinking as it fades
+    private float drawnSize;
     // Where it last left the ground: how high it is held up is from there
     private double groundY;
-    private int light;
-    // Set from the client thread when there are too many: it starts its fade on its next tick
-    private volatile boolean fadeRequested;
 
     /**
      * @param look     how it looks
      * @param state    where it starts: lifted into the air, or on the ground or water
      * @param seed     for everything random about how it moves
      * @param size     half its width, as a quad's size
-     * @param exposure how open to the wind it is, where it starts (Shelter.exposure: client thread only, so read
-     *                 once)
+     * @param exposure how open to the wind it is where it starts (kept up by the handler after)
      * @param groundY  the ground it was lifted from
      */
     public WindDebris(ClientLevel level, double x, double y, double z, DebrisLook look, DebrisKind kind, DebrisMotion.State state,
                       long seed, float size, float xd, float yd, float zd, float exposure, double groundY) {
-        super(level, x, y, z, look.sprite());
+        super(level, x, y, z, look, seed, exposure);
         this.motion = new DebrisMotion(kind, state, seed, xd, yd, zd);
-        this.look = look;
-        this.layer = look.layer();
-        this.exposure = exposure;
         this.groundY = groundY;
         this.size = size;
-        this.quadSize = this.size;
+        this.quadSize = this.drawnSize = this.size;
         this.setSize(this.size, this.size * 0.5F);
-        this.setColor(look.red(), look.green(), look.blue());
-        this.hasPhysics = false;
-        this.gravity = 0F;
-        this.friction = 1F;
         this.xd = xd;
         this.yd = yd;
         this.zd = zd;
-        // Its life is the motion's: it ends when its fade is over
-        this.lifetime = Integer.MAX_VALUE;
-        this.lightPhase = (int) Math.floorMod(seed, (long) LIGHT_TICKS);
-        this.light = super.getLightCoords(0F);
     }
 
     @Override
-    public @NotNull Layer getLayer() {
-        return this.layer;
-    }
-
-    /**
-     * Starts it fading, from the client thread: there are too many, or it was carried too far
-     */
-    public void requestFade() {
-        this.fadeRequested = true;
-    }
-
-    public boolean isFadeRequested() {
-        return this.fadeRequested;
-    }
-
-    /**
-     * Whether it is lying still or floating: the first to go when there are too many
-     */
     public boolean isSettled() {
         var state = this.motion.state();
         return state == DebrisMotion.State.RESTING || state == DebrisMotion.State.FLOATING;
-    }
-
-    public double x() {
-        return this.x;
-    }
-
-    public double z() {
-        return this.z;
     }
 
     /**
@@ -157,67 +105,53 @@ public class WindDebris extends SingleQuadParticle {
      * thread
      */
     public static void drainRipples(Consumer<double[]> ripple) {
-        double[] next;
-        while ((next = RIPPLES.poll()) != null)
-            ripple.accept(next);
+        RIPPLES.drain(ripple);
     }
 
     /**
      * Hands a falling leaf over, from its tick, on any thread
      */
     public static void handOff(Handoff leaf) {
-        if (HANDOFFS.size() < MAX_HANDOFFS)
-            HANDOFFS.add(leaf);
+        HANDOFFS.offer(leaf);
     }
 
     /**
      * Hands each falling leaf waiting to be made into a piece; client thread
      */
     public static void drainHandoffs(Consumer<Handoff> leaf) {
-        Handoff next;
-        while ((next = HANDOFFS.poll()) != null)
-            leaf.accept(next);
+        HANDOFFS.drain(leaf);
     }
 
     /**
-     * The time the pieces' ticks took since last asked; client thread
+     * The height something floating lies at, if it is at or under the surface of water at x, y, z with nothing over
+     * the water: NaN if not. The debris and the falling leaves it takes over (MixinFallingParticle) both ask here, so
+     * one comes down on the water where the other would.
      */
-    public static long takeTickNanos() {
-        return TICK_NANOS.sumThenReset();
+    public static double floatsAt(Level level, BlockPos pos, double x, double y, double z) {
+        var fluid = level.getFluidState(pos);
+        if (fluid.isEmpty() || !fluid.is(FluidTags.WATER) || !level.getFluidState(pos.above()).isEmpty())
+            return Double.NaN;
+        double height = floatHeight(WaterSurface.at(level, pos, fluid), pos, x, z);
+        return y <= height ? height : Double.NaN;
     }
 
-    /**
-     * Adds a tick's time to the pieces' (a tumbleweed's: they show in the same row)
-     */
-    static void addTickNanos(long nanos) {
-        TICK_NANOS.add(nanos);
+    // Where it floats on the water of this block at x, z
+    private static double floatHeight(WaterSurface.Surface surface, BlockPos pos, double x, double z) {
+        return surface.heightAt(Mth.clamp(x - pos.getX(), 0D, 1D), Mth.clamp(z - pos.getZ(), 0D, 1D)) + LIFT;
     }
 
     @Override
-    public void tick() {
-        long start = System.nanoTime();
-        this.step();
-        TICK_NANOS.add(System.nanoTime() - start);
-    }
-
-    private void step() {
-        this.xo = this.x;
-        this.yo = this.y;
-        this.zo = this.z;
-        this.age++;
-        if (this.fadeRequested)
+    protected void step() {
+        if (this.isFadeRequested())
             this.motion.fadeNow();
         if (this.motion.isDone() || this.y < this.level.getMinY() - 8) {
             this.remove();
             return;
         }
-        if ((this.age + this.lightPhase) % LIGHT_TICKS == 0)
-            this.light = super.getLightCoords(0F);
-
         float windX = SceneWind.x(this.x, this.z);
         float windZ = SceneWind.z(this.x, this.z);
         float strength = SceneWind.strength(this.x, this.z);
-        this.motion.step(windX, windZ, strength, this.exposure, (float) (this.y - this.groundY));
+        this.motion.step(windX, windZ, strength, this.exposure(), (float) (this.y - this.groundY));
         if (this.motion.state() == DebrisMotion.State.FLOATING)
             this.floatOn();
         else if (this.motion.state() != DebrisMotion.State.RESTING)
@@ -261,12 +195,12 @@ public class WindDebris extends SingleQuadParticle {
             return;
         }
         var surface = WaterSurface.at(this.level, pos, fluid);
-        double top = surface.heightAt(Mth.clamp(this.x - pos.getX(), 0D, 1D), Mth.clamp(this.z - pos.getZ(), 0D, 1D));
-        if (this.y > top + LIFT)
+        double height = floatHeight(surface, pos, this.x, this.z);
+        if (this.y > height)
             return;
-        if (this.motion.onWater((float) surface.flowX(), (float) surface.flowZ()) && RIPPLES.size() < MAX_RIPPLES)
-            RIPPLES.add(new double[]{this.x, top, this.z});
-        this.setPos(this.x, top + LIFT, this.z);
+        if (this.motion.onWater((float) surface.flowX(), (float) surface.flowZ()))
+            RIPPLES.offer(new double[]{this.x, height - LIFT, this.z});
+        this.setPos(this.x, height, this.z);
     }
 
     /**
@@ -292,20 +226,21 @@ public class WindDebris extends SingleQuadParticle {
         double mx = this.moved[0], mz = this.moved[2];
         this.motion.moved(false, mx != dx, mz != dz);
         double x = this.x + mx, z = this.z + mz;
-        double top = surface.heightAt(Mth.clamp(x - pos.getX(), 0D, 1D), Mth.clamp(z - pos.getZ(), 0D, 1D));
-        this.setPos(x, Mth.lerp(SETTLE, this.y, top + LIFT), z);
+        this.setPos(x, Mth.lerp(SETTLE, this.y, floatHeight(surface, pos, x, z)), z);
     }
 
     @Override
     public float getQuadSize(float partialTick) {
-        return this.size * DebrisMotion.size(this.motion.fade(partialTick));
+        return this.drawnSize;
     }
 
     @Override
     public void extract(@NotNull QuadParticleRenderState state, @NotNull Camera camera, float partialTick) {
-        this.alpha = DebrisMotion.alpha(this.motion.fade(partialTick));
+        // Its fade worked out once: the quad's size is asked for again as it is drawn
+        float fade = this.motion.fade(partialTick);
+        this.alpha = DebrisMotion.alpha(fade);
+        float size = this.drawnSize = this.size * DebrisMotion.size(fade);
         var camPos = camera.position();
-        float size = this.getQuadSize(partialTick);
         float flatness = this.motion.flatness(partialTick);
         float x = (float) (Mth.lerp(partialTick, this.xo, this.x) - camPos.x());
         // Tumbling, its middle is drawn a half width up, so it turns over what it is on rather than through it; lying
@@ -324,30 +259,5 @@ public class WindDebris extends SingleQuadParticle {
         DebrisTumble.turnOverToFace(this.turn, -x, -y, -z);
         this.rotation.set(this.turn[0], this.turn[1], this.turn[2], this.turn[3]);
         this.extractRotatedQuad(state, this.rotation, x, y, z, partialTick);
-    }
-
-    @Override
-    protected float getU0() {
-        return this.look.u0();
-    }
-
-    @Override
-    protected float getU1() {
-        return this.look.u1();
-    }
-
-    @Override
-    protected float getV0() {
-        return this.look.v0();
-    }
-
-    @Override
-    protected float getV1() {
-        return this.look.v1();
-    }
-
-    @Override
-    public int getLightCoords(float partialTick) {
-        return this.light;
     }
 }

@@ -10,9 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import org.orecruncher.dsurround.effects.actors.VortexPath;
+import org.orecruncher.dsurround.lib.collections.BoundedQueue;
 
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 
 /**
@@ -45,8 +44,7 @@ public class VortexDebris extends TerrainParticle {
     private static final float SCRAP_SCALE = 3.5F;
     private static final float SCRAP_TEXTURE = 0.5F;
     // Scraps thrown out, waiting for the wind debris to take them on (client thread); past this many, no more
-    private static final int MAX_THROWN = 64;
-    private static final Queue<VortexDebris> THROWN = new ConcurrentLinkedQueue<>();
+    private static final BoundedQueue<VortexDebris> THROWN = new BoundedQueue<>(64);
 
     private final FunnelOrbit orbit;
     private final float rise;
@@ -99,10 +97,10 @@ public class VortexDebris extends TerrainParticle {
      * removed by the taker.
      */
     public static void drainThrown(Consumer<VortexDebris> scrap) {
-        VortexDebris next;
-        while ((next = THROWN.poll()) != null)
+        THROWN.drain(next -> {
             if (next.isAlive())
                 scrap.accept(next);
+        });
     }
 
     /**
@@ -189,8 +187,8 @@ public class VortexDebris extends TerrainParticle {
                 this.xd = Mth.cos(tangent) * THROW;
                 this.zd = Mth.sin(tangent) * THROW;
                 this.yd = 0D;
-                if (this.scrap && THROWN.size() < MAX_THROWN)
-                    THROWN.add(this);
+                if (this.scrap)
+                    THROWN.offer(this);
             } else {
                 this.xd = this.orbit.x(this.age + 1) - this.x;
                 this.yd = this.orbit.y() - this.y;

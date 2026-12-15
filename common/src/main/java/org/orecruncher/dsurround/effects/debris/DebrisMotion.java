@@ -83,6 +83,9 @@ public final class DebrisMotion {
 
     private static final long SALT_WANDER = 0x9E3779B97F4A7C15L;
     private static final long SALT_HOP = 0xBF58476D1CE4E5B9L;
+    // Its own, apart from the hop's: one number for both, and in a wind that holds it up every hop the take-off
+    // missed was missed too
+    private static final long SALT_TAKEOFF = 0xD6E8FEB86659FD93L;
 
     private final DebrisKind kind;
     private final long seed;
@@ -92,8 +95,6 @@ public final class DebrisMotion {
     private final int restTicks;
     private final int floatTicks;
     private final float spinDirection;
-    private final float axisYaw;
-    private final float axisPitch;
     private final float[] axis = new float[3];
 
     private State state;
@@ -139,9 +140,9 @@ public final class DebrisMotion {
         this.restTicks = MIN_REST_TICKS + (int) (REST_TICKS_RANGE * this.unit(SALT_WANDER, 20));
         this.floatTicks = MIN_FLOAT_TICKS + (int) (FLOAT_TICKS_RANGE * this.unit(SALT_WANDER, 21));
         this.spinDirection = this.unit(SALT_WANDER, 22) < 0.5F ? -1F : 1F;
-        this.axisYaw = (float) (Math.PI * 2D) * this.unit(SALT_WANDER, 23);
-        this.axisPitch = (float) Math.PI * (this.unit(SALT_WANDER, 24) - 0.5F);
-        DebrisTumble.axis(this.axisYaw, this.axisPitch, this.axis);
+        float axisYaw = (float) (Math.PI * 2D) * this.unit(SALT_WANDER, 23);
+        float axisPitch = (float) Math.PI * (this.unit(SALT_WANDER, 24) - 0.5F);
+        DebrisTumble.axis(axisYaw, axisPitch, this.axis);
         this.spin = this.oSpin = (float) (Math.PI * 2D) * this.unit(SALT_WANDER, 25);
         this.flatness = this.oFlatness = state == State.RESTING || state == State.FLOATING ? 1F : 0F;
     }
@@ -209,7 +210,7 @@ public final class DebrisMotion {
         float lift = this.kind.liftShare(s);
         // Pressed against a wall, the wall keeps it down
         boolean free = this.wallTicks == 0;
-        if (free && s >= this.kind.flight() && this.unit(SALT_HOP, this.ticks) < this.kind.hopChance() * 2F * Math.max(lift, 0.5F)) {
+        if (free && s >= this.kind.flight() && this.unit(SALT_TAKEOFF, this.ticks) < this.kind.hopChance() * 2F * Math.max(lift, 0.5F)) {
             this.takeOff(this.kind.hop() * TAKEOFF);
             return;
         }
@@ -404,17 +405,6 @@ public final class DebrisMotion {
      */
     public float flatness(float partialTick) {
         return this.oFlatness + (this.flatness - this.oFlatness) * partialTick;
-    }
-
-    /**
-     * The axis it tumbles about: its heading, in radians from east toward south, and its tilt from level, in radians
-     */
-    public float axisYaw() {
-        return this.axisYaw;
-    }
-
-    public float axisPitch() {
-        return this.axisPitch;
     }
 
     /**
