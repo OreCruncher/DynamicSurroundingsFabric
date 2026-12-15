@@ -52,13 +52,34 @@ public final class DSurroundMusicManager extends MusicManager {
 
     /**
      * Credited music gets our toast, unless the game shows its own "now playing" toast (its Music Toast option), which
-     * names the track through {@link #getCurrentMusicTranslationKey()}.
+     * names the track through {@link #getCurrentMusicTranslationKey()}. Only once the song is heard, as the game's own:
+     * with the Music or Master slider at 0 the game starts it silently, or not at all, and leaves {@code toastShown}
+     * false. Asked before playing, every song never heard got a toast (fixed on 1.12.2 in 0600e250).
      */
     @Override
     public void startPlaying(@NotNull Music music) {
-        if (MixinHelpers.musicOptions.displayToastMessagesForMusic && !GameUtils.getGameSettings().musicToast().get().renderToast())
-            SoundToast.from(music);
         super.startPlaying(music);
+        if (this.toastShown)
+            this.showToast();
+    }
+
+    /**
+     * The game calls this when a sound slider is raised above 0: a song started silently gets its toast then, ours
+     * as the game's
+     */
+    @Override
+    public void showNowPlayingToastIfNeeded() {
+        boolean waiting = !this.toastShown;
+        super.showNowPlayingToastIfNeeded();
+        if (waiting && this.toastShown)
+            this.showToast();
+    }
+
+    private void showToast() {
+        var music = this.currentMusic;
+        if (music != null && MixinHelpers.musicOptions.displayToastMessagesForMusic
+                && !GameUtils.getGameSettings().musicToast().get().renderToast())
+            SoundToast.from(music.getIdentifier());
     }
 
     /**

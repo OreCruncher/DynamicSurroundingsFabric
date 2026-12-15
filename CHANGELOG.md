@@ -61,6 +61,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * Windswept hills and Frozen Peaks played the mountain wind over their own, the Orchard two loops at once, and the Bog the cold woods' loop over its own; crows and owls called on Mushroom Fields; hawks and eagles over rivers didn't follow the time of day
   * Storm wind didn't blow in a biome another mod hands the world, or in a modded dimension's biome that isn't tagged with its dimension
 * **Visuals**
+  * The music manager showed its now playing toast for songs not heard, with the Music or Master slider at 0; it now shows once the song can be heard, as the game's own toast does
   * Beach waves skipped or doubled up along the shore as a storm built or eased
   * A wisp, dust devil or other world actor that failed was ticked again every tick, and the actors after it stood still; it is now dropped
   * Water froth lay nearly level down a cascade rather than on the water as it is drawn, and sailed half a block out past the water's edge, hanging in the air as it faded; it now falls over a drop and stops at a bank
