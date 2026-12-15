@@ -238,6 +238,17 @@ public class Configuration extends ConfigurationData {
         public boolean simplifiedSharedAirspace = false;
 
         @Property
+        @Slider(min = 50, max = 400)
+        @Comment("How long reverb rings on after a sound, in percent: 100 is the mod's own, higher gives longer echoes in caves and large rooms")
+        // Scales every reverb's decay time (Efx), taken up as it changes
+        public int reverbTailLength = 100;
+
+        @Property
+        @Slider(min = 50, max = 400)
+        @Comment("How loud reverb is against the sound itself, in percent: 100 is the mod's own")
+        public int reverbLevel = 100;
+
+        @Property
         @IntegerRange(min = 16, max = 64)
         @RestartRequired
         @Comment("The number of rays to project around a sound location to calculate reverb effect")

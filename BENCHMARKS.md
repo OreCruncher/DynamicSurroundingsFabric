@@ -56,6 +56,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-12-14: NeoForge chain at 35% GPU clock (5.4.0)](#results-2026-12-14-neoforge-chain-at-35-gpu-clock-540)
   - [What a slower card pays for each effect](#what-a-slower-card-pays-for-each-effect)
   - [The 35% baseline, label by label](#the-35-baseline-label-by-label)
+- [Measured, 2026-12-14: reverb tail length against Sound Physics](#measured-2026-12-14-reverb-tail-length-against-sound-physics)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -2354,7 +2355,28 @@ Frame GPU and CPU are ms a frame, means of the two repeats; the 2026-12-10 chain
 | `wisps` | wisps-6 | 512 | 1.582 | 0.925 | 1.71 | 0.354 | 3.35 | 16.2 |
 
 
-## Rerunning
+## Measured, 2026-12-14: reverb tail length against Sound Physics
+
+Reverb Tail Length and Reverb Level (`enhancedSounds.reverbTailLength`, `reverbLevel`, 50-400%) multiply every
+reverb's decay time (at least OpenAL's 0.1 s) and gain (at most 1) (`Efx.decayTime`, `Efx.gain`). Impulse responses
+rendered through OpenAL Soft 1.25.2 (LWJGL 3.4.3's) with the 1.12.2 repository's `scripts/reverb-ir` (`render_ir.py`,
+`compare.py`), decay from -5 to -25 dB x3, against Sound Physics Remastered's EAX settings as it sets them (density,
+diffusion, HF ratio, reflections and late gains; no echo):
+
+| Reverb (ours) | Sound Physics Remastered | Ours 100% | 110% | 125% | 150% | 200% |
+|---|---|---|---|---|---|---|
+| 4.142 s | 3.50 s | 3.50 s | 3.85 | 4.38 | 5.31 | 7.16 |
+| 1.68 s | 1.37 s | 1.29 s | 1.45 | 1.66 | 2.03 | 2.77 |
+| 0.55 s | 0.44 s | 0.37 s | 0.42 | 0.50 | 0.59 | 0.80 |
+| 0.15 s | 0.08 s | 0.25 s | 0.25 | 0.25 | 0.25 | 0.26 |
+
+- At 100% the tails already match Sound Physics' (the longest exactly), and the three long reverbs' levels are within
+  1.6 dB; its shortest is about 9 dB louder (reflections gain 2.5, an early slap neither option gives), and it fades the
+  reverb with distance. 1.12.2 needs 115% to match it: there the decays are scaled for OpenAL Soft 1.15.1, which Sound
+  Physics plays unscaled.
+- Sound Filters (1.12 only) reaches about 7 s in a large closed stone cave, our 200% (measured on 1.15.1, 1.12.2's
+  BENCHMARKS.md).
+
 
 - Run every scenario from a clean tree, the machine otherwise idle, and note the commit. On 26.3 `sound.json` once
   and every other scenario on OpenGL and Vulkan took four and a half hours. `compat.json` is a visual check, not a

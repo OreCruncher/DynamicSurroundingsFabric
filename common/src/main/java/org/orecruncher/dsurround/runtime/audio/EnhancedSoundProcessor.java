@@ -102,6 +102,7 @@ public final class EnhancedSoundProcessor {
      * @param auxSends the auxiliary sends each source has
      */
     public static void initialize(int auxSends) {
+        updateReverbShape();
         efx = Efx.create(auxSends);
 
         sources = new AtomicReferenceArray<>(AudioUtilities.getMaxSounds());
@@ -267,6 +268,8 @@ public final class EnhancedSoundProcessor {
         final boolean timed = SoundSamples.isRecording();
         final long began = timed ? System.nanoTime() : 0;
         try {
+            updateReverbShape();
+
             final ExecutorService pool = threadPool.get();
             assert pool != null;
 
@@ -285,6 +288,16 @@ public final class EnhancedSoundProcessor {
         } catch (final Throwable t) {
             LOGGER.error(t, "Error in the enhanced sound processor");
         }
+    }
+
+    /**
+     * Passes the player's Reverb Tail Length and Reverb Level to the effects, every context's taking them up on its next
+     * upload. Asked each pass rather than on a config event, so every way an option changes reaches the reverbs.
+     */
+    private static void updateReverbShape() {
+        // Resolved as the pool's is, not as the class loads
+        var config = ContainerManager.resolve(Configuration.EnhancedSounds.class);
+        Efx.setShape(config.reverbTailLength / 100F, config.reverbLevel / 100F);
     }
 
     /**
