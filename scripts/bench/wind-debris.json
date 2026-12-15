@@ -2,8 +2,7 @@
 // with /dsweather, blowing east, on a clear day, so the ground is dry and everything a gale lifts is lifted. Facing east,
 // downwind: what is lifted upwind blows past the camera and away. A meadow, for petals and grass in the open (a flower
 // forest's camera stood inside a tree, 2026-12-15); and a cherry grove, whose falling leaves settle and are picked up again with the petals. The cap
-// (300 pieces, and up to half as many more while the oldest fade to make room) is reached in the warm-up, so the
-// recording is the cost at the most: 420-446 alive on 2026-12-15. Runs: the default (density 100),
+// (300 pieces, fading ones counted) is reached in the warm-up, so the recording is the cost at the most. Runs: the default (density 100),
 // Low's half, and off, in each. See README.md.
 {
   "world": "bench",

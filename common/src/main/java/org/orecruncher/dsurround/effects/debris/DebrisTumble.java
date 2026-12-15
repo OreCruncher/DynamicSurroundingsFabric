@@ -31,24 +31,60 @@ public final class DebrisTumble {
      * @param flatness  0 tumbling to 1 lying flat
      */
     public static void orientation(float axisYaw, float axisPitch, float spin, float flatness, float[] out) {
+        float[] axis = new float[3];
+        axis(axisYaw, axisPitch, axis);
+        orientation(axis, spin, flatness, out);
+    }
+
+    /**
+     * Its tumbling axis as a unit vector, into {@code out} as x, y, z: worked out once, as it never changes
+     *
+     * @param axisYaw   its heading, in radians from east toward south
+     * @param axisPitch its tilt from level, in radians
+     */
+    public static void axis(float axisYaw, float axisPitch, float[] out) {
+        float cosPitch = (float) Math.cos(axisPitch);
+        out[0] = (float) Math.cos(axisYaw) * cosPitch;
+        out[1] = (float) Math.sin(axisPitch);
+        out[2] = (float) Math.sin(axisYaw) * cosPitch;
+    }
+
+    /**
+     * Its turn, into {@code out} as x, y, z, w, about its axis as {@link #axis} gives it
+     *
+     * @param spin     how far it has turned, in radians
+     * @param flatness 0 tumbling to 1 lying flat
+     */
+    public static void orientation(float[] axis, float spin, float flatness, float[] out) {
         float half = spin * 0.5F;
         float sin = (float) Math.sin(half);
-        float cosPitch = (float) Math.cos(axisPitch);
+        float cos = (float) Math.cos(half);
+
         // Tumbling: about its axis by its spin
-        float tx = (float) Math.cos(axisYaw) * cosPitch * sin;
-        float ty = (float) Math.sin(axisPitch) * sin;
-        float tz = (float) Math.sin(axisYaw) * cosPitch * sin;
-        float tw = (float) Math.cos(half);
-
+        if (!(flatness > 0F)) {
+            out[0] = axis[0] * sin;
+            out[1] = axis[1] * sin;
+            out[2] = axis[2] * sin;
+            out[3] = cos;
+            return;
+        }
         // Flat: face up (a quarter turn back about x), then about the vertical by its spin
-        float ay = sin;
-        float aw = tw;
-        float fx = -aw * HALF_SQRT2;
-        float fy = ay * HALF_SQRT2;
-        float fz = ay * HALF_SQRT2;
-        float fw = aw * HALF_SQRT2;
+        float fx = -cos * HALF_SQRT2;
+        float fy = sin * HALF_SQRT2;
+        float fz = sin * HALF_SQRT2;
+        float fw = cos * HALF_SQRT2;
+        if (flatness >= 1F) {
+            out[0] = fx;
+            out[1] = fy;
+            out[2] = fz;
+            out[3] = fw;
+            return;
+        }
 
-        float t = flatness <= 0F ? 0F : Math.min(1F, flatness);
+        float tx = axis[0] * sin;
+        float ty = axis[1] * sin;
+        float tz = axis[2] * sin;
+        float tw = cos;
         // The shorter way between them
         if (tx * fx + ty * fy + tz * fz + tw * fw < 0F) {
             fx = -fx;
@@ -56,6 +92,7 @@ public final class DebrisTumble {
             fz = -fz;
             fw = -fw;
         }
+        float t = flatness;
         float x = tx + (fx - tx) * t;
         float y = ty + (fy - ty) * t;
         float z = tz + (fz - tz) * t;

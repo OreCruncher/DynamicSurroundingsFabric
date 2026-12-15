@@ -2432,6 +2432,11 @@ debris; the counts and particle times (from the recordings' `dsurround.Particles
 - More pieces than the 300 the setting names: up to half as many more fading while the oldest make room. To look at
   in the optimization pass, with `moveThrough`'s allocation (180 MB over the 30 s recording: a `Vec3` and the
   collision lists a piece a tick).
+- After the optimization pass (`wind-debris-20261215-130058`, the flowers scene now a meadow, so compare per piece
+  and the cherry grove): the cap holds (287-298 alive, fading ones counted); a piece's tick 0.89-1.01 us (was 1.3),
+  drawn 0.13-0.15 us (was 0.17); the cherry grove's ticks 0.27 ms a tick (was 0.58) and its frames 912 fps on, 920
+  off (were 892 and 940); `moveThrough` allocating 80 MB over the recording (was 180). From skipping the game's
+  collisions where the way is all air or liquid, working the tumble's axis out once and keeping a still piece's turn.
 
 ## Rerunning
 

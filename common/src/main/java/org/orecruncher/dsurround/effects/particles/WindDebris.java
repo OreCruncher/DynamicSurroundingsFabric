@@ -12,6 +12,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.NotNull;
@@ -24,6 +27,7 @@ import org.orecruncher.dsurround.runtime.weather.SceneWind;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Consumer;
 
 /**
@@ -54,6 +58,8 @@ public class WindDebris extends SingleQuadParticle {
     private static final int MAX_HANDOFFS = 256;
     private static final Queue<double[]> RIPPLES = new ConcurrentLinkedQueue<>();
     private static final Queue<Handoff> HANDOFFS = new ConcurrentLinkedQueue<>();
+    // The pieces' ticks' time since the handler last took it, for the overlay's Wind Debris row: any thread
+    private static final LongAdder TICK_NANOS = new LongAdder();
 
     /**
      * A falling leaf of the game's handed over where it landed, to be made into a piece on the client thread
@@ -76,6 +82,11 @@ public class WindDebris extends SingleQuadParticle {
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private final Quaternionf rotation = new Quaternionf();
     private final float[] turn = new float[4];
+    // Its turn before it is turned to the camera, and the spin and flatness it was worked out for: kept while it lies
+    // still, which most of them do
+    private final float[] baseTurn = new float[4];
+    private float turnSpin = Float.NaN;
+    private float turnFlatness = Float.NaN;
     // Where it last left the ground: how high it is held up is from there
     private double groundY;
     private int light;
@@ -174,8 +185,21 @@ public class WindDebris extends SingleQuadParticle {
             leaf.accept(next);
     }
 
+    /**
+     * The time the pieces' ticks took since last asked; client thread
+     */
+    public static long takeTickNanos() {
+        return TICK_NANOS.sumThenReset();
+    }
+
     @Override
     public void tick() {
+        long start = System.nanoTime();
+        this.step();
+        TICK_NANOS.add(System.nanoTime() - start);
+    }
+
+    private void step() {
         this.xo = this.x;
         this.yo = this.y;
         this.zo = this.z;
@@ -208,15 +232,23 @@ public class WindDebris extends SingleQuadParticle {
      */
     private void moveThrough() {
         double dx = this.motion.xd(), dy = this.motion.yd(), dz = this.motion.zd();
-        var wanted = new Vec3(dx, dy, dz);
-        var moved = Entity.collideBoundingBox(CollisionContext.positionContext(this.y), wanted, this.getBoundingBox(), this.level, List.of());
-        if (moved.x != 0D || moved.y != 0D || moved.z != 0D) {
-            this.setBoundingBox(this.getBoundingBox().move(moved));
+        var box = this.getBoundingBox();
+        double mx = dx, my = dy, mz = dz;
+        // Most of the way is through air, where there is nothing to collide with: the game's collisions only where
+        // there may be
+        if (!this.clearOfBlocks(box, dx, dy, dz)) {
+            var moved = Entity.collideBoundingBox(CollisionContext.positionContext(this.y), new Vec3(dx, dy, dz), box, this.level, List.of());
+            mx = moved.x;
+            my = moved.y;
+            mz = moved.z;
+        }
+        if (mx != 0D || my != 0D || mz != 0D) {
+            this.setBoundingBox(box.move(mx, my, mz));
             this.setLocationFromBoundingbox();
         }
-        boolean onGround = dy < 0D && moved.y != dy;
+        boolean onGround = dy < 0D && my != dy;
         var before = this.motion.state();
-        this.motion.moved(onGround, moved.x != dx, moved.z != dz);
+        this.motion.moved(onGround, mx != dx, mz != dz);
         // Lifted again from where it lies: held up from there
         if (before != DebrisMotion.State.AIRBORNE && this.motion.state() == DebrisMotion.State.AIRBORNE)
             this.groundY = this.y;
@@ -244,6 +276,36 @@ public class WindDebris extends SingleQuadParticle {
     }
 
     /**
+     * Whether every block the box passes through on its way is air or a liquid (no shape for anything but an entity
+     * standing on it), and none under them reaches up into it (a fence,
+     * a wall): nothing it could run into. The game's own collisions also look one block out to the sides for a shape
+     * reaching past its block; few do, and a piece of debris passing through one is no matter.
+     */
+    private boolean clearOfBlocks(AABB box, double dx, double dy, double dz) {
+        int x0 = Mth.floor(Math.min(box.minX, box.minX + dx) - 1.0E-7D);
+        int x1 = Mth.floor(Math.max(box.maxX, box.maxX + dx) + 1.0E-7D);
+        int y0 = Mth.floor(Math.min(box.minY, box.minY + dy) - 1.0E-7D);
+        int y1 = Mth.floor(Math.max(box.maxY, box.maxY + dy) + 1.0E-7D);
+        int z0 = Mth.floor(Math.min(box.minZ, box.minZ + dz) - 1.0E-7D);
+        int z1 = Mth.floor(Math.max(box.maxZ, box.maxZ + dz) + 1.0E-7D);
+        var pos = this.probe;
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++) {
+                var below = this.level.getBlockState(pos.set(x, y0 - 1, z));
+                if (!below.isAir() && below.hasLargeCollisionShape())
+                    return false;
+                for (int y = y0; y <= y1; y++)
+                    if (!passable(this.level.getBlockState(pos.set(x, y, z))))
+                        return false;
+            }
+        return true;
+    }
+
+    private static boolean passable(BlockState state) {
+        return state.isAir() || state.getBlock() instanceof LiquidBlock;
+    }
+
+    /**
      * Rides the water, carried by the wind and current and stopped by its banks; off the water, it falls or lies
      * where it was washed up
      */
@@ -262,9 +324,15 @@ public class WindDebris extends SingleQuadParticle {
         this.motion.onWater((float) surface.flowX(), (float) surface.flowZ());
 
         double dx = this.motion.xd(), dz = this.motion.zd();
-        var moved = Entity.collideBoundingBox(CollisionContext.positionContext(this.y), new Vec3(dx, 0D, dz), this.getBoundingBox(), this.level, List.of());
-        this.motion.moved(false, moved.x != dx, moved.z != dz);
-        double x = this.x + moved.x, z = this.z + moved.z;
+        double mx = dx, mz = dz;
+        var box = this.getBoundingBox();
+        if (!this.clearOfBlocks(box, dx, 0D, dz)) {
+            var moved = Entity.collideBoundingBox(CollisionContext.positionContext(this.y), new Vec3(dx, 0D, dz), box, this.level, List.of());
+            mx = moved.x;
+            mz = moved.z;
+        }
+        this.motion.moved(false, mx != dx, mz != dz);
+        double x = this.x + mx, z = this.z + mz;
         double top = surface.heightAt(Mth.clamp(x - pos.getX(), 0D, 1D), Mth.clamp(z - pos.getZ(), 0D, 1D));
         this.setPos(x, Mth.lerp(SETTLE, this.y, top + LIFT), z);
     }
@@ -287,7 +355,13 @@ public class WindDebris extends SingleQuadParticle {
         float z = (float) (Mth.lerp(partialTick, this.zo, this.z) - camPos.z());
         // Tumbling about its axis, eased to lying flat as it settles; its front turned to the camera, as the back isn't
         // drawn. x, y, z are from the camera to it
-        DebrisTumble.orientation(this.motion.axisYaw(), this.motion.axisPitch(), this.motion.spin(partialTick), flatness, this.turn);
+        float spin = this.motion.spin(partialTick);
+        if (spin != this.turnSpin || flatness != this.turnFlatness) {
+            DebrisTumble.orientation(this.motion.axis(), spin, flatness, this.baseTurn);
+            this.turnSpin = spin;
+            this.turnFlatness = flatness;
+        }
+        System.arraycopy(this.baseTurn, 0, this.turn, 0, 4);
         DebrisTumble.turnOverToFace(this.turn, -x, -y, -z);
         this.rotation.set(this.turn[0], this.turn[1], this.turn[2], this.turn[3]);
         this.extractRotatedQuad(state, this.rotation, x, y, z, partialTick);

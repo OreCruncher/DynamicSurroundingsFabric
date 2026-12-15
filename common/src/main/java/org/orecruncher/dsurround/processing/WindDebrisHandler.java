@@ -39,8 +39,9 @@ import java.util.List;
  * there picks its kind up, less on wet ground and in shelter. Snow over the ground leaves nothing to lift: a snow layer
  * is the top.
  * <p>
- * Keeps the pieces it made, to hold their number down: past {@link #MAX_PIECES} (less by the density setting), the oldest lying or floating ones
- * fade first. And makes the rings of those that came down on water, which their ticks can't (see
+ * Keeps the pieces it made, to hold their number down: never more than {@link #MAX_PIECES} (less by the density
+ * setting), fading ones counted, and past {@link #ROOM} of it the oldest lying or floating ones fade first, making room
+ * for new ones. And makes the rings of those that came down on water, which their ticks can't (see
  * {@link WindDebris#drainRipples}).
  */
 public class WindDebrisHandler extends AbstractClientHandler {
@@ -54,6 +55,8 @@ public class WindDebrisHandler extends AbstractClientHandler {
     static final float LIFT_CHANCE = 0.25F;
     // The most pieces about at once, and how far from the player one is let go
     static final int MAX_PIECES = 300;
+    // The share of the most kept unfaded: the rest is room for new pieces while the oldest fade
+    static final float ROOM = 0.8F;
     private static final double KEEP_RANGE = 64D;
     // How much of the texture a scrap shows, and the share of it from the top a petal comes from
     private static final float PETAL_SPAN = 0.3F;
@@ -83,7 +86,12 @@ public class WindDebrisHandler extends AbstractClientHandler {
             return;
         WindDebris.drainRipples(ripple -> WaterRippleHandler.createRing(level, ripple[0], ripple[1], ripple[2],
                 RIPPLE_SIZE, WaterRippleHandler.FLOATING_RING_LIGHTEN).ifPresent(GameUtils.getParticleManager()::add));
-        WindDebris.drainHandoffs(leaf -> this.settle(level, leaf));
+        // A leaf with no room for it is gone where it landed, as the game's are
+        int most = this.most();
+        WindDebris.drainHandoffs(leaf -> {
+            if (this.pieces.size() < most)
+                this.settle(level, leaf);
+        });
         this.keepDown(player);
 
         if (!this.config.weatherOptions.enableWindDebris)
@@ -100,12 +108,11 @@ public class WindDebrisHandler extends AbstractClientHandler {
             return;
 
         float density = this.density();
-        int most = Math.round(MAX_PIECES * density);
         double cx = px - windX / speed * UPWIND, cz = pz - windZ / speed * UPWIND;
         float falling = this.weather.precipitationLevel(level.getRainLevel(1F));
         int samples = particles == ParticleStatus.ALL ? SAMPLES : SAMPLES / 2;
-        // Past the most, the oldest are faded to make room (keepDown); well past it, while they go, no more
-        for (int i = 0; i < samples && this.pieces.size() < most * 3 / 2; i++) {
+        // Fading ones count: the oldest are faded to make room (keepDown), and none are lifted while there is none
+        for (int i = 0; i < samples && this.pieces.size() < most; i++) {
             double r = RADIUS * Math.sqrt(RANDOM.nextFloat());
             double a = RANDOM.nextFloat() * Mth.TWO_PI;
             this.trySpot(level, Mth.floor(cx + r * Math.cos(a)), Mth.floor(cz + r * Math.sin(a)), falling, density);
@@ -186,8 +193,8 @@ public class WindDebrisHandler extends AbstractClientHandler {
     }
 
     /**
-     * Forgets the pieces that are gone, lets go of those carried far off, and past the most, fades the oldest lying
-     * or floating ones, then the oldest of any
+     * Forgets the pieces that are gone, lets go of those carried far off, and past {@link #ROOM} of the most, fades
+     * the oldest lying or floating ones, then the oldest of any
      */
     private void keepDown(Player player) {
         this.pieces.removeIf(piece -> !piece.isAlive());
@@ -197,7 +204,7 @@ public class WindDebrisHandler extends AbstractClientHandler {
             if (dx * dx + dz * dz > keep)
                 piece.requestFade();
         }
-        int over = -Math.round(MAX_PIECES * this.density());
+        int over = -Math.round(this.most() * ROOM);
         for (var piece : this.pieces)
             if (!piece.isFadeRequested())
                 over++;
@@ -215,6 +222,18 @@ public class WindDebrisHandler extends AbstractClientHandler {
                 over--;
             }
         }
+    }
+
+    @Override
+    protected long otherNanos() {
+        return WindDebris.takeTickNanos();
+    }
+
+    /**
+     * The most pieces about at once, fading ones counted
+     */
+    private int most() {
+        return Math.round(MAX_PIECES * this.density());
     }
 
     /**

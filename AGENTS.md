@@ -616,8 +616,10 @@ is known of 26.4.
   water it rides `WaterSurface` (shared with `WaterFoam`). Rings and leaves handed over are queued for the handler's
   tick, as a particle's tick may be off the client thread. Falling leaves in the `effects/settles` particle tag are
   marked in `MixinParticleEngine` and handed over by `MixinFallingParticle` where they land or touch water
-  (`OptionalHook.LEAVES_SETTLE`, `particleTweaks.leavesSettle`). Drawn in vanilla's translucent layers, so the overlay
-  shows only the handler's tick, not their drawing. `scripts/bench/wind-debris.json` holds a gale over flowers and a
+  (`OptionalHook.LEAVES_SETTLE`, `particleTweaks.leavesSettle`). Drawn in vanilla's translucent layers, so the overlay's
+  Wind Debris row is the handler's tick and the pieces' ticks (`WindDebris.takeTickNanos`, through
+  `AbstractClientHandler.otherNanos`), not their drawing: an own pipeline's GPU row would time a few hundred quads,
+  nothing, and timing each piece's extract would cost about what it measures (`/dsprofile` has them by kind). `scripts/bench/wind-debris.json` holds a gale over flowers and a
   cherry grove.
 - World actors (`effects/actors`, run by `processing/WorldActorHandler`; dust devils, snowspouts (both `GroundVortex`, a
   `Style` each), waterspouts, firespouts, wisps and apparitions so far):

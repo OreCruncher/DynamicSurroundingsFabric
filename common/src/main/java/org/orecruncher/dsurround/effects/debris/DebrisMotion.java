@@ -94,6 +94,7 @@ public final class DebrisMotion {
     private final float spinDirection;
     private final float axisYaw;
     private final float axisPitch;
+    private final float[] axis = new float[3];
 
     private State state;
     private int ticks;
@@ -140,6 +141,7 @@ public final class DebrisMotion {
         this.spinDirection = this.unit(SALT_WANDER, 22) < 0.5F ? -1F : 1F;
         this.axisYaw = (float) (Math.PI * 2D) * this.unit(SALT_WANDER, 23);
         this.axisPitch = (float) Math.PI * (this.unit(SALT_WANDER, 24) - 0.5F);
+        DebrisTumble.axis(this.axisYaw, this.axisPitch, this.axis);
         this.spin = this.oSpin = (float) (Math.PI * 2D) * this.unit(SALT_WANDER, 25);
         this.flatness = this.oFlatness = state == State.RESTING || state == State.FLOATING ? 1F : 0F;
     }
@@ -413,6 +415,14 @@ public final class DebrisMotion {
 
     public float axisPitch() {
         return this.axisPitch;
+    }
+
+    /**
+     * The axis it tumbles about as a unit vector, x, y, z, for {@link DebrisTumble#orientation(float[], float, float,
+     * float[])}: not to be changed
+     */
+    public float[] axis() {
+        return this.axis;
     }
 
     public DebrisKind kind() {

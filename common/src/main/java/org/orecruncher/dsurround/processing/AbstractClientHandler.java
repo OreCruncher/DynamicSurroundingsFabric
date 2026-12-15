@@ -86,7 +86,15 @@ abstract class AbstractClientHandler {
         DO NOT HOOK THESE EVENTS!
      */
     final void updateTimer(final long nanos) {
-        this.timer.update(nanos);
+        this.timer.update(nanos + this.otherNanos());
+    }
+
+    /**
+     * Time spent on the handler's effect elsewhere since it was last asked (its particles' ticks), shown with its own
+     * in the performance overlay and advisor; recordings time those apart, so it isn't in theirs
+     */
+    protected long otherNanos() {
+        return 0L;
     }
 
     final void connect0() {
