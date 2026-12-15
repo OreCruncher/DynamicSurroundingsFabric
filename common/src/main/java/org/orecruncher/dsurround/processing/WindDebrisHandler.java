@@ -21,6 +21,7 @@ import org.orecruncher.dsurround.effects.debris.DebrisMotion;
 import org.orecruncher.dsurround.effects.debris.TumbleweedMotion;
 import org.orecruncher.dsurround.effects.particles.DebrisLook;
 import org.orecruncher.dsurround.effects.particles.Tumbleweed;
+import org.orecruncher.dsurround.effects.particles.VortexDebris;
 import org.orecruncher.dsurround.effects.particles.WindDebris;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
@@ -105,6 +106,12 @@ public class WindDebrisHandler extends AbstractClientHandler {
                 this.settle(level, leaf);
         });
         Tumbleweed.drainBreakups(breakup -> this.breakUp(level, breakup, most));
+        boolean taking = this.config.weatherOptions.enableWindDebris
+                && GameUtils.getGameSettings().particles().get() != ParticleStatus.MINIMAL;
+        VortexDebris.drainThrown(scrap -> {
+            if (taking && this.pieces.size() < most)
+                this.takeOn(level, scrap);
+        });
         this.keepDown(player);
 
         if (!this.config.weatherOptions.enableWindDebris)
@@ -235,6 +242,22 @@ public class WindDebrisHandler extends AbstractClientHandler {
             GameUtils.getParticleManager().add(piece);
             this.pieces.add(piece);
         }
+    }
+
+    /**
+     * A scrap a vortex threw out, going on as debris from where it is, as it was going: blown downwind, settling and
+     * fading; the vortex's own is removed
+     */
+    private void takeOn(ClientLevel level, VortexDebris scrap) {
+        var kind = this.kindOf(scrap.state());
+        if (kind == null || kind == DebrisKind.PETALS)
+            kind = DebrisKind.BLADES;
+        float exposure = Shelter.exposure(level, BlockPos.containing(scrap.x(), scrap.y(), scrap.z()));
+        var piece = new WindDebris(level, scrap.x(), scrap.y(), scrap.z(), scrap.look(), kind, DebrisMotion.State.AIRBORNE,
+                RANDOM.nextLong(), scrap.size(), scrap.xd(), scrap.yd(), scrap.zd(), Math.max(exposure, 0.1F), scrap.groundY());
+        GameUtils.getParticleManager().add(piece);
+        this.pieces.add(piece);
+        scrap.remove();
     }
 
     /**

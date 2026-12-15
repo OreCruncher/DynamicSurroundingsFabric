@@ -624,7 +624,9 @@ is known of 26.4.
   debris: `effects/debris/TumbleweedMotion` (pure, as `DebrisMotion`: rolling, bumping, hopping a ledge, bouncing,
   stopping in a lull; broken against a wall, on water or after 45-75 s), `effects/particles/Tumbleweed` (three crossed
   planes of the bush's texture, each turned to face the camera) hands its break-up to the handler, which makes its
-  twigs as debris. Both share `DebrisCollisions` (the game's collisions only where the way isn't all air or liquid).
+  twigs as debris. Plant scraps a dust devil or waterspout throws out (`VortexDebris`) are offered the same way
+  (`drainThrown`): taken while there is room, they go on as debris from where they are and the scrap is removed; not
+  taken, they fall as before. Both share `DebrisCollisions` (the game's collisions only where the way isn't all air or liquid).
   `scripts/bench/wind-debris.json` holds a gale over a meadow, a cherry grove and a desert.
 - World actors (`effects/actors`, run by `processing/WorldActorHandler`; dust devils, snowspouts (both `GroundVortex`, a
   `Style` each), waterspouts, firespouts, wisps and apparitions so far):
