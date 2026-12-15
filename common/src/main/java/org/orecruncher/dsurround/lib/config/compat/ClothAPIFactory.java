@@ -154,8 +154,8 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
         var name = text(propertyGroup.getLanguageKey(), nameStyle(propertyGroup, GROUP_STYLE))
                 .append(" ")
                 .append(Component.literal(LINK_ICON).withStyle(linkStyle(LINK_ICON_STYLE, docsUrl)));
-        SubCategoryBuilder categoryBuilder = builder
-                .startSubCategory(name)
+        // Ours rather than builder.startSubCategory's: asks for a restart only for a change that needs one
+        SubCategoryBuilder categoryBuilder = new ExactRestartSubCategory.Builder(builder.getResetButtonKey(), name)
                 .setTooltipSupplier(delayed(description(propertyGroup).toArray(new Component[0])));
 
         var groupInstance = propertyGroup.getInstance(instance);
@@ -319,7 +319,7 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
      */
     private SubCategoryBuilder toggles(ConfigEntryBuilder builder, ConfigElement.StringListValue v, Object instance,
                                        Component name, IToggleChoices provider) {
-        var group = builder.startSubCategory(name).setTooltipSupplier(delayed(description(v).toArray(new Component[0])));
+        var group = new ExactRestartSubCategory.Builder(builder.getResetButtonKey(), name).setTooltipSupplier(delayed(description(v).toArray(new Component[0])));
         var choices = provider.choices();
         if (choices.isEmpty())
             group.add(builder.startTextDescription(provider.noChoices().copy().withStyle(TOOLTIP_STYLE)).build());
