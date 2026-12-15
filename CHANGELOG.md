@@ -18,7 +18,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
 **AI Disclosure**
 * Ported heat haze from the 1.12.2 line, and brought over fixes found while reviewing that line's code
 * Built the simulated seasons, leaf thinning, seasonal falling leaves and windstorms, and made them work with Serene Seasons and Ecliptic Seasons
-* Built wind blown debris and settling leaves
+* Built wind blown debris, tumbleweeds and settling leaves
 * Measured the season changes, heat haze and ground fog with benchmark runs, and spread the chunk rebuilds of a season change over a few seconds to remove its stutter
 * Audited the biome sound rules for missing and doubled sounds, and cut the savanna's jackal and fish eagle calls from recordings chosen by ear
 
@@ -26,7 +26,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
 * Heat haze: the air wavers over lava and magma, all through the Nether, and over deserts, badlands and savannas while the sun is high in a clear sky. Heat haze and its strength are in the Fog options; `/dsweather haze 0-100` holds it anywhere for a look. Off in the Low performance preset and with a shader pack
 * Seasons: trees thin out and drop more leaves through autumn, stand bare in winter and leaf out again in spring (with Fancy leaves), and dry windstorms blow through on some autumn and early spring days. **This happens with any seasons mod: Serene Seasons, Ecliptic Seasons, or the new simulated seasons.** Without one, a windstorm still blows through on a few days of any time of year. Each can be turned off in Season Options. See [Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/seasons.html)
 * Simulated seasons, for worlds without a seasons mod: a year shared by every player in a world, with autumn colors, winter snow and a length you set for each season. Off by default; the World preset turns them on, and `/dsseason` shows or holds the season
-* Wind blown debris: a strong wind picks up petals, leaf litter, blades of grass and the twigs of dead bushes from the plants around you, the lightest at the first strong gusts. They tumble along the ground and through the air, gather at the foot of walls, settle and fade when the wind drops, and float on water. Wet ground holds them down. Wind Debris and its density are in Weather Options; off in the Low performance preset
+* Wind blown debris: a strong wind picks up petals, leaf litter, blades of grass and the twigs of dead bushes from the plants around you, the lightest at the first strong gusts. They tumble along the ground and through the air, gather at the foot of walls, settle and fade when the wind drops, and float on water. Wet ground holds them down. Dead bushes break off as tumbleweeds, rolling and bouncing with the wind and breaking apart against walls. Wind Debris and its density are in Weather Options; off in the Low performance preset
 * Falling cherry, pale oak, poplar and tinted leaves settle where they land and fade, rather than vanishing, and float on water instead of sinking; a strong wind picks them up again (Leaves Settle, in Particle Tweaks)
 * More leaves fall in a strong wind, and oak, birch and the other tinted leaves drift with it as cherry petals do
 * Savannas have calls of their own: black-backed jackals at night and African fish eagles by day

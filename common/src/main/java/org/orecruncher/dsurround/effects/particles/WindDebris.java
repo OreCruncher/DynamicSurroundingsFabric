@@ -11,12 +11,6 @@ import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
 import org.orecruncher.dsurround.effects.debris.DebrisKind;
@@ -24,7 +18,6 @@ import org.orecruncher.dsurround.effects.debris.DebrisMotion;
 import org.orecruncher.dsurround.effects.debris.DebrisTumble;
 import org.orecruncher.dsurround.runtime.weather.SceneWind;
 
-import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.LongAdder;
@@ -82,6 +75,7 @@ public class WindDebris extends SingleQuadParticle {
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
     private final Quaternionf rotation = new Quaternionf();
     private final float[] turn = new float[4];
+    private final double[] moved = new double[3];
     // Its turn before it is turned to the camera, and the spin and flatness it was worked out for: kept while it lies
     // still, which most of them do
     private final float[] baseTurn = new float[4];
@@ -192,6 +186,13 @@ public class WindDebris extends SingleQuadParticle {
         return TICK_NANOS.sumThenReset();
     }
 
+    /**
+     * Adds a tick's time to the pieces' (a tumbleweed's: they show in the same row)
+     */
+    static void addTickNanos(long nanos) {
+        TICK_NANOS.add(nanos);
+    }
+
     @Override
     public void tick() {
         long start = System.nanoTime();
@@ -233,15 +234,8 @@ public class WindDebris extends SingleQuadParticle {
     private void moveThrough() {
         double dx = this.motion.xd(), dy = this.motion.yd(), dz = this.motion.zd();
         var box = this.getBoundingBox();
-        double mx = dx, my = dy, mz = dz;
-        // Most of the way is through air, where there is nothing to collide with: the game's collisions only where
-        // there may be
-        if (!this.clearOfBlocks(box, dx, dy, dz)) {
-            var moved = Entity.collideBoundingBox(CollisionContext.positionContext(this.y), new Vec3(dx, dy, dz), box, this.level, List.of());
-            mx = moved.x;
-            my = moved.y;
-            mz = moved.z;
-        }
+        DebrisCollisions.collide(this.level, box, dx, dy, dz, this.probe, this.moved);
+        double mx = this.moved[0], my = this.moved[1], mz = this.moved[2];
         if (mx != 0D || my != 0D || mz != 0D) {
             this.setBoundingBox(box.move(mx, my, mz));
             this.setLocationFromBoundingbox();
@@ -276,36 +270,6 @@ public class WindDebris extends SingleQuadParticle {
     }
 
     /**
-     * Whether every block the box passes through on its way is air or a liquid (no shape for anything but an entity
-     * standing on it), and none under them reaches up into it (a fence,
-     * a wall): nothing it could run into. The game's own collisions also look one block out to the sides for a shape
-     * reaching past its block; few do, and a piece of debris passing through one is no matter.
-     */
-    private boolean clearOfBlocks(AABB box, double dx, double dy, double dz) {
-        int x0 = Mth.floor(Math.min(box.minX, box.minX + dx) - 1.0E-7D);
-        int x1 = Mth.floor(Math.max(box.maxX, box.maxX + dx) + 1.0E-7D);
-        int y0 = Mth.floor(Math.min(box.minY, box.minY + dy) - 1.0E-7D);
-        int y1 = Mth.floor(Math.max(box.maxY, box.maxY + dy) + 1.0E-7D);
-        int z0 = Mth.floor(Math.min(box.minZ, box.minZ + dz) - 1.0E-7D);
-        int z1 = Mth.floor(Math.max(box.maxZ, box.maxZ + dz) + 1.0E-7D);
-        var pos = this.probe;
-        for (int x = x0; x <= x1; x++)
-            for (int z = z0; z <= z1; z++) {
-                var below = this.level.getBlockState(pos.set(x, y0 - 1, z));
-                if (!below.isAir() && below.hasLargeCollisionShape())
-                    return false;
-                for (int y = y0; y <= y1; y++)
-                    if (!passable(this.level.getBlockState(pos.set(x, y, z))))
-                        return false;
-            }
-        return true;
-    }
-
-    private static boolean passable(BlockState state) {
-        return state.isAir() || state.getBlock() instanceof LiquidBlock;
-    }
-
-    /**
      * Rides the water, carried by the wind and current and stopped by its banks; off the water, it falls or lies
      * where it was washed up
      */
@@ -324,13 +288,8 @@ public class WindDebris extends SingleQuadParticle {
         this.motion.onWater((float) surface.flowX(), (float) surface.flowZ());
 
         double dx = this.motion.xd(), dz = this.motion.zd();
-        double mx = dx, mz = dz;
-        var box = this.getBoundingBox();
-        if (!this.clearOfBlocks(box, dx, 0D, dz)) {
-            var moved = Entity.collideBoundingBox(CollisionContext.positionContext(this.y), new Vec3(dx, 0D, dz), box, this.level, List.of());
-            mx = moved.x;
-            mz = moved.z;
-        }
+        DebrisCollisions.collide(this.level, this.getBoundingBox(), dx, 0D, dz, this.probe, this.moved);
+        double mx = this.moved[0], mz = this.moved[2];
         this.motion.moved(false, mx != dx, mz != dz);
         double x = this.x + mx, z = this.z + mz;
         double top = surface.heightAt(Mth.clamp(x - pos.getX(), 0D, 1D), Mth.clamp(z - pos.getZ(), 0D, 1D));

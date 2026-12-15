@@ -46,6 +46,7 @@ public class BlockEffectTags {
     public static final TagKey<Block> WIND_DEBRIS_LITTER = of("wind_debris_litter");
     public static final TagKey<Block> WIND_DEBRIS_BLADES = of("wind_debris_blades");
     public static final TagKey<Block> WIND_DEBRIS_TWIGS = of("wind_debris_twigs");
+    public static final TagKey<Block> TUMBLEWEEDS = of("tumbleweeds");
     // Sea plants a waterspout tears up from shallow water
     public static final TagKey<Block> WATERSPOUT_DEBRIS = of("waterspout_debris");
     // Snow and ice a snowspout starts on and whirls up as powder

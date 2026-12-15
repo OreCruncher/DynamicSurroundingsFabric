@@ -619,8 +619,13 @@ is known of 26.4.
   (`OptionalHook.LEAVES_SETTLE`, `particleTweaks.leavesSettle`). Drawn in vanilla's translucent layers, so the overlay's
   Wind Debris row is the handler's tick and the pieces' ticks (`WindDebris.takeTickNanos`, through
   `AbstractClientHandler.otherNanos`), not their drawing: an own pipeline's GPU row would time a few hundred quads,
-  nothing, and timing each piece's extract would cost about what it measures (`/dsprofile` has them by kind). `scripts/bench/wind-debris.json` holds a gale over flowers and a
-  cherry grove.
+  nothing, and timing each piece's extract would cost about what it measures (`/dsprofile` has them by kind). Tumbleweeds break off dead bushes (`tumbleweeds` block tag) from
+  `TumbleweedMotion.START` (0.35), up to 8 (`MAX_TUMBLEWEEDS`, by density, never none), each player's own like the
+  debris: `effects/debris/TumbleweedMotion` (pure, as `DebrisMotion`: rolling, bumping, hopping a ledge, bouncing,
+  stopping in a lull; broken against a wall, on water or after 45-75 s), `effects/particles/Tumbleweed` (three crossed
+  planes of the bush's texture, each turned to face the camera) hands its break-up to the handler, which makes its
+  twigs as debris. Both share `DebrisCollisions` (the game's collisions only where the way isn't all air or liquid).
+  `scripts/bench/wind-debris.json` holds a gale over a meadow, a cherry grove and a desert.
 - World actors (`effects/actors`, run by `processing/WorldActorHandler`; dust devils, snowspouts (both `GroundVortex`, a
   `Style` each), waterspouts, firespouts, wisps and apparitions so far):
   client-side things that move through the world, no entities. Every player in a world sees the same ones:

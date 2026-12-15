@@ -18,7 +18,9 @@ import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.effects.WaterRippleHandler;
 import org.orecruncher.dsurround.effects.debris.DebrisKind;
 import org.orecruncher.dsurround.effects.debris.DebrisMotion;
+import org.orecruncher.dsurround.effects.debris.TumbleweedMotion;
 import org.orecruncher.dsurround.effects.particles.DebrisLook;
+import org.orecruncher.dsurround.effects.particles.Tumbleweed;
 import org.orecruncher.dsurround.effects.particles.WindDebris;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
@@ -65,6 +67,14 @@ public class WindDebrisHandler extends AbstractClientHandler {
     // How fast a piece leaves its plant, up, as a share of its kind's hop; and of the wind, along
     private static final float LEAVE_HOP = 0.6F;
     private static final float LEAVE_CARRY = 0.5F;
+    // The most tumbleweeds about at once (less by the density setting, never none), the chance a dead bush gives one
+    // when the wind breaks them off at the full rate, how fast it leaves its bush, up and as a share of the wind, and
+    // how many twigs one breaks into
+    static final int MAX_TUMBLEWEEDS = 8;
+    static final float TUMBLE_CHANCE = 0.05F;
+    private static final float TUMBLE_HOP = 0.15F;
+    private static final float TUMBLE_CARRY = 0.25F;
+    private static final int TWIGS_PER_BREAKUP = 5;
     // How big a ring a piece makes coming down on water, as a raindrop's is 1
     private static final float RIPPLE_SIZE = 0.8F;
 
@@ -73,6 +83,7 @@ public class WindDebrisHandler extends AbstractClientHandler {
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     // Oldest first
     private final List<WindDebris> pieces = new ArrayList<>();
+    private final List<Tumbleweed> tumbleweeds = new ArrayList<>();
 
     public WindDebrisHandler(IWeatherSimulation weather, ITagLibrary tags, Configuration config, IModLog logger) {
         super("Wind Debris", config, logger);
@@ -92,6 +103,7 @@ public class WindDebrisHandler extends AbstractClientHandler {
             if (this.pieces.size() < most)
                 this.settle(level, leaf);
         });
+        Tumbleweed.drainBreakups(breakup -> this.breakUp(level, breakup, most));
         this.keepDown(player);
 
         if (!this.config.weatherOptions.enableWindDebris)
@@ -112,19 +124,30 @@ public class WindDebrisHandler extends AbstractClientHandler {
         float falling = this.weather.precipitationLevel(level.getRainLevel(1F));
         int samples = particles == ParticleStatus.ALL ? SAMPLES : SAMPLES / 2;
         // Fading ones count: the oldest are faded to make room (keepDown), and none are lifted while there is none
-        for (int i = 0; i < samples && this.pieces.size() < most; i++) {
+        boolean room = this.pieces.size() < most;
+        int mostTumbleweeds = Math.max(1, Math.round(MAX_TUMBLEWEEDS * density));
+        boolean tumbleRoom = this.tumbleweeds.size() < mostTumbleweeds;
+        for (int i = 0; i < samples && (room || tumbleRoom); i++) {
             double r = RADIUS * Math.sqrt(RANDOM.nextFloat());
             double a = RANDOM.nextFloat() * Mth.TWO_PI;
-            this.trySpot(level, Mth.floor(cx + r * Math.cos(a)), Mth.floor(cz + r * Math.sin(a)), falling, density);
+            this.trySpot(level, Mth.floor(cx + r * Math.cos(a)), Mth.floor(cz + r * Math.sin(a)), falling, density, room, tumbleRoom);
+            room = this.pieces.size() < most;
+            tumbleRoom = this.tumbleweeds.size() < mostTumbleweeds;
         }
     }
 
-    private void trySpot(ClientLevel level, int x, int z, float falling, float density) {
+    private void trySpot(ClientLevel level, int x, int z, float falling, float density, boolean room, boolean tumbleRoom) {
         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
         this.pos.set(x, top, z);
         if (!level.hasChunkAt(this.pos))
             return;
         var state = level.getBlockState(this.pos);
+        if (state.isAir())
+            return;
+        if (tumbleRoom && this.tags.is(BlockEffectTags.TUMBLEWEEDS, state) && this.tryTumbleweed(level, state, falling, density))
+            return;
+        if (!room)
+            return;
         var kind = this.kindOf(state);
         if (kind == null)
             return;
@@ -165,6 +188,55 @@ public class WindDebrisHandler extends AbstractClientHandler {
     }
 
     /**
+     * Breaks a tumbleweed off the dead bush at {@link #pos}, as often as the wind there does
+     *
+     * @return whether one did
+     */
+    private boolean tryTumbleweed(ClientLevel level, BlockState state, float falling, float density) {
+        double bx = this.pos.getX() + 0.5D, bz = this.pos.getZ() + 0.5D;
+        float strength = SceneWind.strength(bx, bz);
+        if (strength < TumbleweedMotion.START)
+            return false;
+        float exposure = Shelter.exposure(level, this.pos);
+        if (exposure <= 0F)
+            return false;
+        float wetness = falling > 0F ? falling * GroundWetness.openToRain(level, this.pos) : 0F;
+        if (RANDOM.nextFloat() >= TUMBLE_CHANCE * density * TumbleweedMotion.breakShare(strength, wetness) * exposure)
+            return false;
+        // The whole bush
+        var look = DebrisLook.ofBlock(level, state, this.pos, 1F, 1F, RANDOM);
+        if (look == null)
+            return false;
+        float carry = TUMBLE_CARRY * exposure;
+        var tumbleweed = new Tumbleweed(level, bx, this.pos.getY() + 0.05D, bz, look, state, RANDOM.nextLong(),
+                SceneWind.x(bx, bz) * carry, TUMBLE_HOP, SceneWind.z(bx, bz) * carry, exposure);
+        GameUtils.getParticleManager().add(tumbleweed);
+        this.tumbleweeds.add(tumbleweed);
+        return true;
+    }
+
+    /**
+     * A tumbleweed broken apart: its twigs, thrown up and carried on as debris, as many as there is room for
+     */
+    private void breakUp(ClientLevel level, Tumbleweed.Breakup breakup, int most) {
+        var at = BlockPos.containing(breakup.x(), breakup.y(), breakup.z());
+        for (int i = 0; i < TWIGS_PER_BREAKUP && this.pieces.size() < most; i++) {
+            var look = DebrisLook.ofBlock(level, breakup.bush(), at, SCRAP_SPAN, 1F, RANDOM);
+            if (look == null)
+                continue;
+            double sx = breakup.x() + RANDOM.nextDouble() * 0.4D - 0.2D;
+            double sy = breakup.y() + RANDOM.nextDouble() * 0.3D - 0.15D;
+            double sz = breakup.z() + RANDOM.nextDouble() * 0.4D - 0.2D;
+            float size = DebrisKind.TWIGS.size() * RANDOM.nextFloat(0.8F, 1.2F);
+            var piece = new WindDebris(level, sx, sy, sz, look, DebrisKind.TWIGS, DebrisMotion.State.AIRBORNE, RANDOM.nextLong(), size,
+                    breakup.xd() * 0.5F + RANDOM.nextFloat() * 0.06F - 0.03F, DebrisKind.TWIGS.hop() * RANDOM.nextFloat(0.5F, 1F),
+                    breakup.zd() * 0.5F + RANDOM.nextFloat() * 0.06F - 0.03F, breakup.exposure(), sy);
+            GameUtils.getParticleManager().add(piece);
+            this.pieces.add(piece);
+        }
+    }
+
+    /**
      * A falling leaf come down, as a piece of leaf litter lying, sliding down a wall or floating where it landed
      */
     private void settle(ClientLevel level, WindDebris.Handoff leaf) {
@@ -198,7 +270,13 @@ public class WindDebrisHandler extends AbstractClientHandler {
      */
     private void keepDown(Player player) {
         this.pieces.removeIf(piece -> !piece.isAlive());
+        this.tumbleweeds.removeIf(tumbleweed -> !tumbleweed.isAlive());
         double keep = KEEP_RANGE * KEEP_RANGE;
+        for (var tumbleweed : this.tumbleweeds) {
+            double dx = tumbleweed.x() - player.getX(), dz = tumbleweed.z() - player.getZ();
+            if (dx * dx + dz * dz > keep)
+                tumbleweed.requestFade();
+        }
         for (var piece : this.pieces) {
             double dx = piece.x() - player.getX(), dz = piece.z() - player.getZ();
             if (dx * dx + dz * dz > keep)
@@ -246,11 +324,12 @@ public class WindDebrisHandler extends AbstractClientHandler {
     @Override
     public void onDisconnect() {
         this.pieces.clear();
+        this.tumbleweeds.clear();
     }
 
     @Override
     protected void gatherDiagnostics(CollectDiagnosticsEvent event) {
-        if (!this.pieces.isEmpty())
-            event.add(CollectDiagnosticsEvent.Section.Systems, "Wind debris: %d".formatted(this.pieces.size()));
+        if (!this.pieces.isEmpty() || !this.tumbleweeds.isEmpty())
+            event.add(CollectDiagnosticsEvent.Section.Systems, "Wind debris: %d, tumbleweeds: %d".formatted(this.pieces.size(), this.tumbleweeds.size()));
     }
 }
