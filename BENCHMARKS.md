@@ -57,6 +57,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
   - [What a slower card pays for each effect](#what-a-slower-card-pays-for-each-effect)
   - [The 35% baseline, label by label](#the-35-baseline-label-by-label)
 - [Measured, 2026-12-14: reverb tail length against Sound Physics](#measured-2026-12-14-reverb-tail-length-against-sound-physics)
+- [Results, 2026-12-15: dust as motes against puffs (`dust-motes.json`)](#results-2026-12-15-dust-as-motes-against-puffs-dust-motesjson)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -2377,6 +2378,40 @@ diffusion, HF ratio, reflections and late gains; no echo):
 - Sound Filters (1.12 only) reaches about 7 s in a large closed stone cave, our 200% (measured on 1.15.1, 1.12.2's
   BENCHMARKS.md).
 
+## Results, 2026-12-15: dust as motes against puffs (`dust-motes.json`)
+
+Dust Style's motes (16 grains a mote, up to 0.8 blocks from it) against the puffs, each on the GPU and the CPU, in
+`gpu-dust.json`'s storm (desert, noon, midsummer, a full storm held), the default range. NeoForge, OpenGL, 1920x1080,
+RX 7600, 2 repeats of 45 s; built on 9c13f29c with the motes uncommitted.
+
+| label | fps | GPU ms | CPU ms | p95 worst | Precipitation GPU/CPU | - Waiting for Quads CPU |
+|---|---|---|---|---|---|---|
+| puffs-gpu | 782 | 1.002 | 0.334 | 3.17 | 0.558/0.018 | 0.000 |
+| motes-gpu | 1012 | 0.641 | 0.321 | 2.08 | 0.097/0.015 | 0.001 |
+| puffs-cpu | 774 | 0.984 | 0.343 | 3.15 | 0.544/0.024 | 0.002 |
+| motes-cpu | 340 | 0.875 | 2.806 | 8.70 | 0.030/2.328 | 1.737 |
+
+- On the GPU, motes cost a sixth of the puffs' GPU time (0.10 ms against 0.56): small hard squares, where the puffs
+  are large soft quads piled up on the screen. The frame is 0.36 ms cheaper.
+- On the CPU (gpuDrops off) each grain is written as its own quad, 16 a mote: 2.3 ms of CPU a frame, most of it the
+  render thread waiting for the quads thread. The GPU barely notices them (0.03 ms).
+- The tick is the same either way (Precipitation Handler 0.08-0.09 ms): a mote is one drop to move, whatever it draws.
+- motes-cpu's clouds read 0.28 ms of GPU against 0.06-0.09 in the others; not looked into (gone in the rerun below).
+
+The CPU then drew 4 grains a mote (`DustMotes.CPU_GRAINS`), the GPU still 16; the same scenario again, right after:
+
+| label | fps | GPU ms | CPU ms | p95 worst | Precipitation GPU/CPU | - Waiting for Quads CPU |
+|---|---|---|---|---|---|---|
+| puffs-gpu | 740 | 1.016 | 0.352 | 4.19 | 0.574/0.019 | 0.000 |
+| motes-gpu | 1070 | 0.553 | 0.342 | 2.50 | 0.077/0.017 | 0.000 |
+| puffs-cpu | 743 | 1.008 | 0.352 | 5.35 | 0.563/0.026 | 0.001 |
+| motes-cpu | 1048 | 0.556 | 0.579 | 2.04 | 0.004/0.222 | 0.155 |
+
+- A quarter of the grains took a tenth of the CPU (2.33 ms to 0.22): the render thread had been waiting past the quads
+  thread's 2 ms (`DropMeshes.WAIT_NANOS`) and writing them itself. The CPU fallback is now 0.2 ms dearer than the
+  puffs' and its frame no slower than the GPU's.
+
+## Rerunning
 
 - Run every scenario from a clean tree, the machine otherwise idle, and note the commit. On 26.3 `sound.json` once
   and every other scenario on OpenGL and Vulkan took four and a half hours. `compat.json` is a visual check, not a

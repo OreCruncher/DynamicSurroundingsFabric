@@ -7,6 +7,7 @@ import org.orecruncher.dsurround.config.AuroraQuality;
 import org.orecruncher.dsurround.config.AuroraStyle;
 import org.orecruncher.dsurround.config.ClockStyle;
 import org.orecruncher.dsurround.config.CompassStyle;
+import org.orecruncher.dsurround.config.DustStyle;
 import org.orecruncher.dsurround.config.FootprintStyle;
 import org.orecruncher.dsurround.config.GroundFogQuality;
 import org.orecruncher.dsurround.config.LightLevelColors;
@@ -702,6 +703,10 @@ public class Configuration extends ConfigurationData {
         @MovedFrom("weatherOptions.enableDustStorms")
         @Comment("With particle rain and snow on, storms in deserts and badlands blow dust and thicken the fog")
         public boolean enableDustStorms = true;
+
+        @Property
+        @Comment("How dust storms look: PUFFS, large faint puffs, or MOTES, fine grains in shades of the dust's color filling the air and blowing with the wind, more of them as the storm grows")
+        public DustStyle dustStyle = DustStyle.PUFFS;
 
         @Property
         @MovedFrom("weatherOptions.enableAfterRainDrips")

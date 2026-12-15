@@ -27,6 +27,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
 * Simulated seasons, for worlds without a seasons mod: a year shared by every player in a world, with autumn colors, winter snow and a length you set for each season. Off by default; the World preset turns them on, and `/dsseason` shows or holds the season
 * More leaves fall in a strong wind, and oak, birch and the other tinted leaves drift with it as cherry petals do
 * Savannas have calls of their own: black-backed jackals at night and African fish eagles by day
+* Dust storms can be drawn as motes instead of puffs (Dust Style in the precipitation options): fine grains in shades of the dust's color filling the air and blowing with the wind, more of them as the storm grows, as on 1.12.2. Puffs stay the default
 * Performance advice measured on your own machine: `/dsperf` shows how the game ran over the last minute, which of the mod's effects cost the most of each frame, and a button for each that asks before turning it down. When the game runs slowly for a minute with one effect taking a large share of each frame, a chat hint says so, once for each effect each time the game starts (General Options, Performance Hints). After taking advice, it says how the frames compare with before; while the game is still slow, it offers to record a profile to attach to an issue on GitHub. Nothing is changed by itself, and nothing is sent anywhere
 
 **Changes**
@@ -60,8 +61,8 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * The Extended resource pack's ocean music never played
   * Windswept hills and Frozen Peaks played the mountain wind over their own, the Orchard two loops at once, and the Bog the cold woods' loop over its own; crows and owls called on Mushroom Fields; hawks and eagles over rivers didn't follow the time of day
   * Storm wind didn't blow in a biome another mod hands the world, or in a modded dimension's biome that isn't tagged with its dimension
-* **Visuals**
   * The music manager showed its now playing toast for songs not heard, with the Music or Master slider at 0; it now shows once the song can be heard, as the game's own toast does
+* **Visuals**
   * Beach waves skipped or doubled up along the shore as a storm built or eased
   * A wisp, dust devil or other world actor that failed was ticked again every tick, and the actors after it stood still; it is now dropped
   * Water froth lay nearly level down a cascade rather than on the water as it is drawn, and sailed half a block out past the water's edge, hanging in the air as it faded; it now falls over a drop and stops at a bank

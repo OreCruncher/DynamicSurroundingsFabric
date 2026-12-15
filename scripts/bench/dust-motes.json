@@ -1,0 +1,42 @@
+// A dust storm drawn as puffs against as motes (weatherOptions.precipitation.dustStyle), each on the GPU and the CPU
+// (weatherOptions.precipitation.gpuDrops), at the default range. The scene is gpu-dust.json's: a desert at noon in
+// midsummer, a full storm held by the weather profile. See README.md for the format.
+{
+  "world": "bench",
+  "seed": 20261208,
+  "setup": [
+    "gamemode creative",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false"
+  ],
+  // What the GPU draws scales with the pixels: the same size for every run to compare
+  "video": {"width": 1920, "height": 1080, "vsync": false, "maxFps": 260},
+  "warmup": 20,
+  "record": 45,
+  "repeats": 2,
+  "scenes": {
+    "dust": {
+      "biome": "minecraft:desert",
+      "commands": [
+        "time set 6000",
+        "season set mid_summer"
+      ],
+      "profile": "weather"
+    }
+  },
+  "runs": [
+    {"label": "puffs-gpu", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "PUFFS", "weatherOptions.precipitation.gpuDrops": true
+    }},
+    {"label": "motes-gpu", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "MOTES", "weatherOptions.precipitation.gpuDrops": true
+    }},
+    {"label": "puffs-cpu", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "PUFFS", "weatherOptions.precipitation.gpuDrops": false
+    }},
+    {"label": "motes-cpu", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "MOTES", "weatherOptions.precipitation.gpuDrops": false
+    }}
+  ]
+}

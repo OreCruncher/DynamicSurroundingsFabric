@@ -98,6 +98,50 @@ public class DropMeshesTests {
         }
     }
 
+    // Dust everywhere, sand colored, on flat ground
+    private static final IColumnSource DESERT = new IColumnSource() {
+        @Override
+        public int groundHeight(int x, int z) {
+            return GROUND;
+        }
+
+        @Override
+        public PrecipitationKind precipitation(int x, int y, int z) {
+            return PrecipitationKind.DUST;
+        }
+
+        @Override
+        public int light(int x, int y, int z) {
+            return 0xF000F0;
+        }
+
+        @Override
+        public int dustColor(int x, int y, int z) {
+            return 0xDBD3A0;
+        }
+
+        @Override
+        public int fallbackDustColor(int x, int y, int z) {
+            return 0xDBD3A0;
+        }
+    };
+
+    @Test
+    void theCpuDrawsFewerGrainsAMote() {
+        var field = new PrecipitationField(2000);
+        field.setDustMotes(true);
+        var random = Randomizer.create(6);
+        for (int t = 0; t < 20; t++)
+            field.tick(DESERT, 0, CAMERA_Y, 0, 1F, 1F, new Wind(), random);
+        int motes = field.moteCount();
+        assertTrue(motes > 0);
+        int quads = build(field).length / (28 * 4);
+        // At most CPU_GRAINS a mote (those out of view, or too close, aren't drawn), where the GPU draws GRAINS
+        assertTrue(quads <= motes * DustMotes.CPU_GRAINS, () -> quads + " quads for " + motes + " motes");
+        assertTrue(quads > motes, () -> "more than one grain a mote: " + quads + " quads for " + motes + " motes");
+        assertTrue(DustMotes.CPU_GRAINS < DustMotes.GRAINS);
+    }
+
     @Test
     void dropsBuiltWhileTheStepRunsAreTheOnesDrawn() throws Exception {
         var columns = new Columns();

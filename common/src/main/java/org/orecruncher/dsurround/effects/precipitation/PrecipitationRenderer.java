@@ -22,7 +22,8 @@ import java.util.List;
 /**
  * Draws a {@link PrecipitationField}: rain as thin streaks along the way each drop falls, slanted by the wind and
  * turned toward the camera, snow as flakes facing it, turning slowly as they fall, and dust as large faint puffs the
- * color of the ground it was blown from. The streaks are a plain color that fades out toward their tail; the flakes
+ * color of the ground it was blown from, or as motes: each a cluster of small square grains in shades of that color
+ * ({@link DustMotes}), as the 1.12.2 line's dust sheets had them. The streaks are a plain color that fades out toward their tail; the flakes
  * are cut from the game's own snow texture ({@link Snowflakes}), and the puffs are sprites from the particle atlas.
  * All are lit by the lightmap, like vanilla's weather. Also writes what they leave where they land: {@link DampSpots}
  * and {@link SnowFlecks}, flat on the ground, and {@link WindowStreaks}, running down glass. Positions are relative to
@@ -63,6 +64,14 @@ final class PrecipitationRenderer {
      */
     static final float DUST_NEAR_HIDDEN = 2F;
     static final float DUST_NEAR_FADE = 1.5F;
+    // A mote's half size: the smallest, and how much more the largest is. The sheets' grains were a pixel of a 64-pixel
+    // wide sheet a block across: about 0.016 blocks.
+    static final float MOTE_MIN_HALF_SIZE = 0.006F;
+    static final float MOTE_HALF_SIZE_RANGE = 0.006F;
+    static final float MOTE_ALPHA = 0.9F;
+    // Motes nearer the camera than this are not drawn, and fade in over the next
+    static final float MOTE_NEAR_HIDDEN = 0.2F;
+    static final float MOTE_NEAR_FADE = 0.3F;
     /**
      * How far behind the camera a drop can be and still reach into view, beyond the largest puff's half size, the
      * length of the longest streak or the largest flake's half size: room to spare. See {@link #behindMargin}.
@@ -240,7 +249,8 @@ final class PrecipitationRenderer {
     static void build(PrecipitationField field, QuadWriter quads, View view, float partialTick, boolean dustOnly,
                       List<Snowflakes.Flake> snowflakes, int largest, TextureAtlasSprite[] dust, DropScales scales, RainColor rainColor) {
         var d = field.drops();
-        quads.begin(dustOnly ? d.dustCount : d.count - d.dustCount);
+        // A mote is a cluster of grains, a quad each
+        quads.begin(dustOnly ? d.dustCount : d.count - d.dustCount - d.moteCount + d.moteCount * DustMotes.CPU_GRAINS);
         if (!hasAny(field, dustOnly))
             return;
 
@@ -265,8 +275,9 @@ final class PrecipitationRenderer {
         float offsetX = (float) (packed.anchorX - cam.x);
         float offsetY = (float) (packed.anchorY - cam.y);
         float offsetZ = (float) (packed.anchorZ - cam.z);
-        int first = dustOnly ? packed.solid : 0;
-        int end = (dustOnly ? packed.solid + packed.dust : packed.solid) * PackedDrops.STRIDE;
+        // Rain, snow and motes, or the puffs after them
+        int first = dustOnly ? packed.solid + packed.motes : 0;
+        int end = (dustOnly ? packed.solid + packed.motes + packed.dust : packed.solid + packed.motes) * PackedDrops.STRIDE;
 
         for (int at = first * PackedDrops.STRIDE; at < end; at += PackedDrops.STRIDE) {
             float x = r[at + PackedDrops.PREV_X] + partialTick * r[at + PackedDrops.MOVE_X] + offsetX;
@@ -278,10 +289,10 @@ final class PrecipitationRenderer {
             float distance = Mth.sqrt(x * x + z * z);
             float fade = PrecipitationField.fade(kind, r[at + PackedDrops.AGE], r[at + PackedDrops.LIFETIME],
                     r[at + PackedDrops.COVERED], partialTick) * Mth.clamp((radius - distance) / EDGE_FADE, 0F, 1F);
-            if (!dustOnly)
-                fade *= thinned(r[at + PackedDrops.THINNING], distance, radius);
-            else
-                fade *= dustNearFade(x, y, z);
+            // Far rain and snow are thinned out; far motes are not, as their numbers are the storm's density (those
+            // close by are left out grain by grain, below)
+            if (kind != PrecipitationField.MOTE)
+                fade *= dustOnly ? dustNearFade(x, y, z) : thinned(r[at + PackedDrops.THINNING], distance, radius);
             if (fade <= 0F)
                 continue;
             int light = (int) r[at + PackedDrops.LIGHT];
@@ -313,35 +324,75 @@ final class PrecipitationRenderer {
                     half *= flake.size() / (float) largest;
                     billboard(quads, x, y, z, left, up, cos, sin, half, flake.u0(), flake.v0(), flake.u1(), flake.v1(), QuadWriter.color(1F, 1F, 1F, a), light);
                 }
-            } else {
-                float length = rainLength(size, scales.rain());
-                float halfWidth = rainHalfWidth(size, scales.rain());
-                // Along the way the drop is moving, its tail trailing up and upwind, turned about its own length to
-                // face the camera
-                float vx = r[at + PackedDrops.A], vy = r[at + PackedDrops.B], vz = r[at + PackedDrops.C];
-                // Across the streak: square to both its length and the line to the camera
-                float sx = vy * z - vz * y, sy = vz * x - vx * z, sz = vx * y - vy * x;
-                float across = sx * sx + sy * sy + sz * sz;
-                if (across > 1.0E-6F) {
-                    float scale = halfWidth * Mth.invSqrt(across);
-                    sx *= scale;
-                    sy *= scale;
-                    sz *= scale;
-                } else {
-                    // Looking straight along the streak, where any turn will do
-                    sx = left.x() * halfWidth;
-                    sy = left.y() * halfWidth;
-                    sz = left.z() * halfWidth;
+            } else if (kind == PrecipitationField.MOTE) {
+                // Its grains: square, facing the camera, upright, each where its hash puts it, in its own shade; fewer
+                // than the GPU draws, as each is written here
+                int ground = (int) r[at + PackedDrops.D];
+                int seed = DustMotes.seed(r[at + PackedDrops.THINNING]);
+                float a = MOTE_ALPHA * fade;
+                for (int grain = 0; grain < DustMotes.CPU_GRAINS; grain++) {
+                    float gx = x + DustMotes.offset(DustMotes.hash(seed, grain, 0));
+                    float gy = y + DustMotes.offset(DustMotes.hash(seed, grain, 1));
+                    float gz = z + DustMotes.offset(DustMotes.hash(seed, grain, 2));
+                    var shade = DustMotes.SHADES[DustMotes.shadeFor(DustMotes.hash(seed, grain, 3))];
+                    float half = moteHalfSize(DustMotes.unit(DustMotes.hash(seed, grain, 4)));
+                    float near = moteNearFade(gx, gy, gz);
+                    if (near <= 0F)
+                        continue;
+                    billboard(quads, gx, gy, gz, left, up, 1F, 0F, half, NO_TEXTURE, NO_TEXTURE, NO_TEXTURE, NO_TEXTURE,
+                            QuadWriter.color(((ground >> 16) & 0xFF) / 255F * shade[0], ((ground >> 8) & 0xFF) / 255F * shade[1],
+                                    (ground & 0xFF) / 255F * shade[2], a * near), light);
                 }
-                float tx = x - vx * length, ty = y - vy * length, tz = z - vz * length;
+            } else {
+                // Along the way the drop is moving, its tail trailing up and upwind
                 float a = (RAIN_MIN_ALPHA + RAIN_ALPHA_RANGE * size) * fade;
-                int head = QuadWriter.color(rainRed, rainGreen, rainBlue, a);
-                quads.vertex(x - sx, y - sy, z - sz, NO_TEXTURE, NO_TEXTURE, head, light);
-                quads.vertex(tx - sx, ty - sy, tz - sz, NO_TEXTURE, NO_TEXTURE, rainTail, light);
-                quads.vertex(tx + sx, ty + sy, tz + sz, NO_TEXTURE, NO_TEXTURE, rainTail, light);
-                quads.vertex(x + sx, y + sy, z + sz, NO_TEXTURE, NO_TEXTURE, head, light);
+                streak(quads, x, y, z, r[at + PackedDrops.A], r[at + PackedDrops.B], r[at + PackedDrops.C],
+                        rainLength(size, scales.rain()), rainHalfWidth(size, scales.rain()), left,
+                        QuadWriter.color(rainRed, rainGreen, rainBlue, a), rainTail, light);
             }
         }
+    }
+
+    /**
+     * A streak from its head, at (x, y, z) relative to the camera, back along the unit vector (vx, vy, vz) by
+     * {@code length}, turned about its own length to face the camera
+     */
+    private static void streak(QuadWriter quads, float x, float y, float z, float vx, float vy, float vz, float length,
+                               float halfWidth, Vector3fc left, int head, int tail, int light) {
+        // Across the streak: square to both its length and the line to the camera
+        float sx = vy * z - vz * y, sy = vz * x - vx * z, sz = vx * y - vy * x;
+        float across = sx * sx + sy * sy + sz * sz;
+        if (across > 1.0E-6F) {
+            float scale = halfWidth * Mth.invSqrt(across);
+            sx *= scale;
+            sy *= scale;
+            sz *= scale;
+        } else {
+            // Looking straight along the streak, where any turn will do
+            sx = left.x() * halfWidth;
+            sy = left.y() * halfWidth;
+            sz = left.z() * halfWidth;
+        }
+        float tx = x - vx * length, ty = y - vy * length, tz = z - vz * length;
+        quads.vertex(x - sx, y - sy, z - sz, NO_TEXTURE, NO_TEXTURE, head, light);
+        quads.vertex(tx - sx, ty - sy, tz - sz, NO_TEXTURE, NO_TEXTURE, tail, light);
+        quads.vertex(tx + sx, ty + sy, tz + sz, NO_TEXTURE, NO_TEXTURE, tail, light);
+        quads.vertex(x + sx, y + sy, z + sz, NO_TEXTURE, NO_TEXTURE, head, light);
+    }
+
+    /**
+     * A mote's half size, for a mote of the given size, 0 to 1
+     */
+    static float moteHalfSize(float size) {
+        return MOTE_MIN_HALF_SIZE + MOTE_HALF_SIZE_RANGE * size;
+    }
+
+    /**
+     * How much of a mote is drawn for being near the camera, relative to which it is: none inside
+     * {@link #MOTE_NEAR_HIDDEN}, all of it {@link #MOTE_NEAR_FADE} further out
+     */
+    static float moteNearFade(float x, float y, float z) {
+        return Mth.clamp((Mth.sqrt(x * x + y * y + z * z) - MOTE_NEAR_HIDDEN) / MOTE_NEAR_FADE, 0F, 1F);
     }
 
     /**
