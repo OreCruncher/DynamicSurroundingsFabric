@@ -139,8 +139,9 @@ public class PrecipitationHandler extends AbstractClientHandler {
     private final Executor stepper = Executors.newSingleThreadExecutor(Worker.threadFactory("Precipitation"));
     // The frame's weather quads, built as soon as the frame's camera is set, on a thread of their own: on the step's, a frame
     // that began while a tick's step still ran (at High's range, a step outlasted the terrain about one frame in ten)
-    // waited for the step, then the build, before the weather could be drawn
-    private final Executor builder = Executors.newSingleThreadExecutor(Worker.threadFactory("PrecipitationQuads"));
+    // waited for the step, then the build, before the weather could be drawn. A thread for each share of the rain, snow
+    // and motes (see DropMeshes.PARTS)
+    private final Executor builder = Executors.newFixedThreadPool(DropMeshes.PARTS, Worker.threadFactory("PrecipitationQuads"));
     private final DropMeshes meshes;
     private final IRandomizer stepRandom = Randomizer.create(System.nanoTime());
 
@@ -154,7 +155,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
         this.columns = new LevelColumns(seasonalInformation, biomeLibrary, tagLibrary, config.weatherOptions);
         this.landings = new Landings(tagLibrary, soundLibrary, config.weatherOptions);
         this.snowflakes = new Snowflakes(logger);
-        this.meshes = new DropMeshes(logger, LevelProjection::get);
+        this.meshes = new DropMeshes(logger, LevelProjection::get, () -> GameUtils.getMC().gameRenderer.mainRenderTarget().height);
 
         // A resource pack may bring other snow
         // A tag sync (each server join) can't change the snow texture

@@ -30,7 +30,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
 * Falling cherry, pale oak, poplar and tinted leaves, and Biomes O' Plenty's, settle where they land and fade, rather than vanishing, and float on water instead of sinking; a strong wind picks them up again (Leaves Settle, in Particle Tweaks)
 * More leaves fall in a strong wind, and oak, birch and the other tinted leaves drift with it as cherry petals do
 * Savannas have calls of their own: black-backed jackals at night and African fish eagles by day
-* Dust storms can be drawn as motes instead of puffs (Dust Style in the precipitation options): fine grains in shades of the dust's color filling the air and blowing with the wind, more of them as the storm grows, as on 1.12.2. Puffs stay the default
+* Dust storms can be drawn as motes instead of puffs (Dust Style in the precipitation options): fine grains in shades of the dust's color filling the air and blowing with the wind, more of them as the storm grows, as on 1.12.2. Motes are the default; Puffs are the large faint puffs dust storms had before
 * Performance advice measured on your own machine: `/dsperf` shows how the game ran over the last minute, which of the mod's effects cost the most of each frame, and a button for each that asks before turning it down. When the game runs slowly for a minute with one effect taking a large share of each frame, a chat hint says so, once for each effect each time the game starts (General Options, Performance Hints). After taking advice, it says how the frames compare with before; while the game is still slow, it offers to record a profile to attach to an issue on GitHub. Nothing is changed by itself, and nothing is sent anywhere
 
 **Changes**
@@ -44,6 +44,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * Ground fog works out its shape again only where the upground changed or came into view: its tick costs about a third of what it did, standing or on the move
     * Random block effects use the blocks the game's own display tick already looked at, rather than reading the same blocks a second time
   * The scene's depth is copied only while mist, steam, flames or lights are about to use it, not every frame: up to 0.2 ms of GPU time a frame at 4K
+  * With "Rain, snow and dust on the GPU" off, the weather is built on up to three threads, and a build that falls behind no longer holds up the next frame: snow at the farthest range took 1.9 ms of each frame, now 0.8
 * **Commands and diagnostics**
   * `/dsconflicts` also lists the effects an error turned off this session and the errors logged where a feature carried on, so "why isn't this working?" doesn't need the log
   * The diagnostics overlay's sound lines name a sound's volume group (Biomes, Animals...) beside its game slider: `ambient/biomes`
@@ -71,6 +72,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * Water froth lay nearly level down a cascade rather than on the water as it is drawn, and sailed half a block out past the water's edge, hanging in the air as it faded; it now falls over a drop and stops at a bank
   * Village wells, and other shafts where still water sits over flowing water, made froth deep under the water, where it floated against the walls
   * Biome fog colors weren't shown: the fog in swamps, bogs, frozen oceans, deserts and badlands is tinted again, blended over the biomes around the player
+  * Damp spots from the rain could hang past the edge of their block, darkening the water by a shore or floating past a ledge
 * **Commands and diagnostics**
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines
   * Under a Turkish locale, the music manager's commands and the overlay's sound type titles went wrong (names were cased in the player's language)

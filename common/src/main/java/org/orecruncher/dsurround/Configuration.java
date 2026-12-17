@@ -719,7 +719,7 @@ public class Configuration extends ConfigurationData {
 
         @Property
         @Comment("How dust storms look: PUFFS, large faint puffs, or MOTES, fine grains in shades of the dust's color filling the air and blowing with the wind, more of them as the storm grows")
-        public DustStyle dustStyle = DustStyle.PUFFS;
+        public DustStyle dustStyle = DustStyle.MOTES;
 
         @Property
         @MovedFrom("weatherOptions.enableAfterRainDrips")

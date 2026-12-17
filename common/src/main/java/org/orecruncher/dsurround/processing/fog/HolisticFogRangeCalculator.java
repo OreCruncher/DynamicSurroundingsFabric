@@ -142,6 +142,14 @@ public class HolisticFogRangeCalculator implements IFogRangeCalculator {
         this.calculators.forEach(IFogRangeCalculator::disconnect);
     }
 
+    /**
+     * The weather's dust fog and what it was worked out from, for the diagnostics overlay; and whether another mod has
+     * the fog turned off, when none of ours is worked out at all
+     */
+    public String weatherDiagnostics() {
+        return this.fogTurnedOff ? "Dust fog: none, the fog turned off by another mod" : this.weather.diagnostics();
+    }
+
     public Optional<String> getDisabledText() {
         if (!this.enabled()) {
             return Optional.of("(ALL DISABLED)");

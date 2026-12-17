@@ -1,0 +1,86 @@
+// The weather's CPU fallback (gpuDrops off), whose quads DropMeshes builds ahead on another thread: a dust storm of
+// motes, and rain and snow at High's range (20) and the most (32). For judging whether splitting the build over
+// several threads pays: read the render thread's "- Waiting for Quads" and the frame. The scenes are gpu-dust.json's
+// desert and precipitation.json's stages. See README.md for the format.
+{
+  "world": "bench",
+  "seed": 20261208,
+  "setup": [
+    "gamemode creative",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false"
+  ],
+  // What the GPU draws scales with the pixels: the same size for every run to compare
+  "video": {"width": 1920, "height": 1080, "vsync": false, "maxFps": 260},
+  "warmup": 20,
+  "record": 45,
+  "repeats": 2,
+  "scenes": {
+    "dust": {
+      "biome": "minecraft:desert",
+      // Facing south with the wind held across the view, so every repeat sees the same storm: a wind left to wander
+      // once put twice the motes in view in one repeat as in the other, before dust blown out came back in upwind
+      "yaw": 0,
+      "pitch": 5,
+      "commands": [
+        "dsweather wind direction E",
+        "dsweather wind speed 100",
+        "time set 6000",
+        "season set mid_summer"
+      ],
+      "profile": "weather"
+    },
+    "rain": {
+      "biome": "minecraft:plains",
+      "yaw": 0,
+      "pitch": 5,
+      "commands": [
+        "time set 6000",
+        "season set mid_spring",
+        "dsweather frost clear",
+        "dsweather wind direction S",
+        "dsweather wind speed 100",
+        "fill ~-8 ~ ~-3 ~8 ~6 ~10 air",
+        "fill ~-8 ~-3 ~-3 ~8 ~-2 ~10 dirt replace air",
+        "fill ~-8 ~-1 ~-3 ~8 ~-1 ~10 grass_block",
+        "fill ~-4 ~ ~5 ~4 ~3 ~5 glass"
+      ],
+      "profile": "weather"
+    },
+    "snow": {
+      "biome": "minecraft:snowy_plains",
+      "yaw": 0,
+      "pitch": 5,
+      "commands": [
+        "time set 6000",
+        "season set mid_spring",
+        "dsweather frost 100",
+        "dsweather wind direction S",
+        "dsweather wind speed 100",
+        "fill ~-8 ~ ~-3 ~8 ~6 ~10 air",
+        "fill ~-8 ~-3 ~-3 ~8 ~-2 ~10 dirt replace air",
+        "fill ~-8 ~-1 ~-3 ~8 ~-1 ~10 grass_block",
+        "fill ~-4 ~ ~5 ~4 ~3 ~5 glass"
+      ],
+      "profile": "weather"
+    }
+  },
+  "runs": [
+    {"label": "motes", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "MOTES", "weatherOptions.precipitation.gpuDrops": false
+    }},
+    {"label": "rain-20", "scene": "rain", "settings": {
+      "weatherOptions.precipitation.gpuDrops": false, "weatherOptions.precipitation.precipitationRange": 20
+    }},
+    {"label": "rain-32", "scene": "rain", "settings": {
+      "weatherOptions.precipitation.gpuDrops": false, "weatherOptions.precipitation.precipitationRange": 32
+    }},
+    {"label": "snow-20", "scene": "snow", "settings": {
+      "weatherOptions.precipitation.gpuDrops": false, "weatherOptions.precipitation.precipitationRange": 20
+    }},
+    {"label": "snow-32", "scene": "snow", "settings": {
+      "weatherOptions.precipitation.gpuDrops": false, "weatherOptions.precipitation.precipitationRange": 32
+    }}
+  ]
+}

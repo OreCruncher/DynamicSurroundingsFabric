@@ -18,6 +18,7 @@ import org.orecruncher.dsurround.effects.QuadWriter;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * Draws a {@link PrecipitationField}: rain as thin streaks along the way each drop falls, slanted by the wind and
@@ -107,8 +108,10 @@ final class PrecipitationRenderer {
      * with it, so a frame's drops can be built away from the render thread
      *
      * @param sides the edges of the view, to leave out what is past them; null to leave out only what is behind
+     * @param pixel how wide a pixel is, in blocks, a block from the camera: grains of dust motes smaller than half of
+     *              one are left out. 0 if not known, to leave none out.
      */
-    record View(Vec3 position, Vector3f left, Vector3f up, Vector3f look, @Nullable Sides sides) {
+    record View(Vec3 position, Vector3f left, Vector3f up, Vector3f look, @Nullable Sides sides, float pixel) {
 
         // The camera's directions before it is turned, as Camera has them
         private static final Vector3fc FORWARDS = new Vector3f(0F, 0F, -1F);
@@ -116,7 +119,7 @@ final class PrecipitationRenderer {
         private static final Vector3fc LEFT = new Vector3f(-1F, 0F, 0F);
 
         View(Vec3 position, Vector3f left, Vector3f up, Vector3f look) {
-            this(position, left, up, look, null);
+            this(position, left, up, look, null, 0F);
         }
 
         /**
@@ -135,10 +138,31 @@ final class PrecipitationRenderer {
          * @param projection the level's projection (see {@link LevelProjection}); null to leave out only what is behind
          */
         static View of(Camera camera, @Nullable Matrix4fc projection) {
+            return of(camera, projection, 0);
+        }
+
+        /**
+         * As {@link #of(Camera, Matrix4fc)}, with the size of a pixel, for leaving out grains of dust motes too small to
+         * show
+         *
+         * @param height the height in pixels of what the level is drawn to; 0 if not known
+         */
+        static View of(Camera camera, @Nullable Matrix4fc projection, int height) {
             var rotation = camera.rotation();
             var sides = projection == null ? null : Sides.of(projection, camera.getViewRotationMatrix(new Matrix4f()));
             return new View(camera.position(), LEFT.rotate(rotation, new Vector3f()), UP.rotate(rotation, new Vector3f()),
-                    FORWARDS.rotate(rotation, new Vector3f()), sides);
+                    FORWARDS.rotate(rotation, new Vector3f()), sides, pixelSize(projection, height));
+        }
+
+        /**
+         * How wide a pixel is, in blocks, a block from the camera: from the projection's vertical scale (1 / tan of half
+         * the field of view) and the height drawn to. 0 if it can't be told.
+         */
+        static float pixelSize(@Nullable Matrix4fc projection, int height) {
+            if (projection == null || height <= 0)
+                return 0F;
+            float scale = projection.m11();
+            return scale > 0F ? 2F / (scale * height) : 0F;
         }
 
         /**
@@ -230,6 +254,21 @@ final class PrecipitationRenderer {
     }
 
     /**
+     * Where a share of the rain, snow and motes starts, as a record of the packed drops (see {@link PackedDrops}): the
+     * drops cut into {@code parts} shares of about the same work, a mote counted as its grains. Share {@code parts}
+     * starts at the end, {@code solid + motes}.
+     *
+     * @param solid  the rain and snow, which come first
+     * @param motes  the motes after them
+     * @param grains the grains drawn a mote, each as much work as a drop
+     */
+    static int shareStart(int solid, int motes, int grains, int part, int parts) {
+        long work = solid + (long) motes * grains;
+        long at = work * part / parts;
+        return at <= solid ? (int) at : solid + (int) ((at - solid) / grains);
+    }
+
+    /**
      * Writes the drops into {@code quads}, for drawing with a pipeline that takes {@link QuadWriter.Format#PARTICLE}:
      * with the particle atlas bound for the dust, and the snow texture for rain and snow. The dust and the falling rain
      * and snow are drawn apart, as the dust is drawn soft and they are not. Written straight into memory rather than
@@ -248,13 +287,54 @@ final class PrecipitationRenderer {
      */
     static void build(PrecipitationField field, QuadWriter quads, View view, float partialTick, boolean dustOnly,
                       List<Snowflakes.Flake> snowflakes, int largest, TextureAtlasSprite[] dust, DropScales scales, RainColor rainColor) {
-        var d = field.drops();
-        // A mote is a cluster of grains, a quad each
-        quads.begin(dustOnly ? d.dustCount : d.count - d.dustCount - d.moteCount + d.moteCount * DustMotes.CPU_GRAINS);
-        if (!hasAny(field, dustOnly))
+        build(field, quads, view, partialTick, dustOnly, 0, 1, NEVER, snowflakes, largest, dust, scales, rainColor);
+    }
+
+    /**
+     * Never stops a build part way (see {@link #build})
+     */
+    static final BooleanSupplier NEVER = () -> false;
+
+    // How many drops are written between asking whether to stop
+    private static final int STOP_EVERY = 64;
+
+    /**
+     * The same, for one share of the rain, snow and motes, so they can be built by several threads at once (see
+     * {@link DropMeshes}): the shares, taken in order, are the whole, each about as much work as the others
+     * ({@link #shareStart}). The dust's puffs aren't split: {@code part} 0 of 1 for them.
+     *
+     * @param part  which share, from 0
+     * @param parts how many shares
+     * @param stop  asked every few dozen drops: once true, the build stops where it is, its quads unfinished and not to
+     *              be drawn (a share the render thread has written itself, or a frame given up)
+     */
+    static void build(PrecipitationField field, QuadWriter quads, View view, float partialTick, boolean dustOnly,
+                      int part, int parts, BooleanSupplier stop, List<Snowflakes.Flake> snowflakes, int largest,
+                      TextureAtlasSprite[] dust, DropScales scales, RainColor rainColor) {
+        if (!hasAny(field, dustOnly)) {
+            quads.begin(0);
             return;
+        }
 
         var cam = view.position();
+        // Read packed: every value of a drop side by side (see PackedDrops). Packed by the first share to ask; the
+        // others wait for it
+        var packed = field.packed(cam.x, cam.y, cam.z);
+        // Rain, snow and motes, or the puffs after them
+        int first, last;
+        if (dustOnly) {
+            first = packed.solid + packed.motes;
+            last = first + packed.dust;
+        } else {
+            first = shareStart(packed.solid, packed.motes, DustMotes.CPU_GRAINS, part, parts);
+            last = shareStart(packed.solid, packed.motes, DustMotes.CPU_GRAINS, part + 1, parts);
+        }
+        // A mote is a cluster of grains, a quad each
+        int solidIn = dustOnly ? last - first : Math.max(0, Math.min(last, packed.solid) - first);
+        quads.begin(solidIn + (last - first - solidIn) * (dustOnly ? 1 : DustMotes.CPU_GRAINS));
+        if (first == last)
+            return;
+
         Vector3fc left = view.left();
         Vector3fc up = view.up();
         float radius = field.radius();
@@ -269,17 +349,21 @@ final class PrecipitationRenderer {
         // A streak's tail is clear
         int rainTail = QuadWriter.color(rainRed, rainGreen, rainBlue, 0F);
 
-        // Read packed: every value of a drop side by side (see PackedDrops)
-        var packed = field.packed(cam.x, cam.y, cam.z);
         float[] r = packed.data;
         float offsetX = (float) (packed.anchorX - cam.x);
         float offsetY = (float) (packed.anchorY - cam.y);
         float offsetZ = (float) (packed.anchorZ - cam.z);
-        // Rain, snow and motes, or the puffs after them
-        int first = dustOnly ? packed.solid + packed.motes : 0;
-        int end = (dustOnly ? packed.solid + packed.motes + packed.dust : packed.solid + packed.motes) * PackedDrops.STRIDE;
+        int end = last * PackedDrops.STRIDE;
+        // A mote's shades' colors (see below)
+        int[] shades = new int[DustMotes.SHADES.length];
 
+        int untilAsked = 0;
         for (int at = first * PackedDrops.STRIDE; at < end; at += PackedDrops.STRIDE) {
+            if (--untilAsked <= 0) {
+                if (stop.getAsBoolean())
+                    return;
+                untilAsked = STOP_EVERY;
+            }
             float x = r[at + PackedDrops.PREV_X] + partialTick * r[at + PackedDrops.MOVE_X] + offsetX;
             float y = r[at + PackedDrops.PREV_Y] + partialTick * r[at + PackedDrops.MOVE_Y] + offsetY;
             float z = r[at + PackedDrops.PREV_Z] + partialTick * r[at + PackedDrops.MOVE_Z] + offsetZ;
@@ -325,23 +409,43 @@ final class PrecipitationRenderer {
                     billboard(quads, x, y, z, left, up, cos, sin, half, flake.u0(), flake.v0(), flake.u1(), flake.v1(), QuadWriter.color(1F, 1F, 1F, a), light);
                 }
             } else if (kind == PrecipitationField.MOTE) {
-                // Its grains: square, facing the camera, upright, each where its hash puts it, in its own shade; fewer
-                // than the GPU draws, as each is written here
+                // Its shades' colors, once for the mote rather than for each grain
                 int ground = (int) r[at + PackedDrops.D];
+                float red = ((ground >> 16) & 0xFF) / 255F, green = ((ground >> 8) & 0xFF) / 255F, blue = (ground & 0xFF) / 255F;
                 int seed = DustMotes.seed(r[at + PackedDrops.THINNING]);
                 float a = MOTE_ALPHA * fade;
+                for (int shade = 0; shade < shades.length; shade++) {
+                    var m = DustMotes.SHADES[shade];
+                    shades[shade] = QuadWriter.color(red * m[0], green * m[1], blue * m[2], a);
+                }
+                // Only a mote whose cluster reaches near the eye fades grain by grain
+                float fromEye = Mth.sqrt(x * x + y * y + z * z);
+                boolean nearEye = fromEye < MOTE_NEAR_HIDDEN + MOTE_NEAR_FADE + CLUSTER_REACH;
+                // Grains under half a pixel across where the mote is are left out: they would rarely cover a pixel's
+                // center, so hardly show
+                float smallest = view.pixel() * Math.max(0F, fromEye - CLUSTER_REACH) * 0.25F;
+                // Its grains: square, facing the camera, upright, each where its hash puts it, in its own shade; fewer
+                // than the GPU draws, as each is written here
                 for (int grain = 0; grain < DustMotes.CPU_GRAINS; grain++) {
+                    float half = moteHalfSize(DustMotes.unit(DustMotes.hash(seed, grain, 4)));
+                    if (half < smallest)
+                        continue;
                     float gx = x + DustMotes.offset(DustMotes.hash(seed, grain, 0));
                     float gy = y + DustMotes.offset(DustMotes.hash(seed, grain, 1));
                     float gz = z + DustMotes.offset(DustMotes.hash(seed, grain, 2));
-                    var shade = DustMotes.SHADES[DustMotes.shadeFor(DustMotes.hash(seed, grain, 3))];
-                    float half = moteHalfSize(DustMotes.unit(DustMotes.hash(seed, grain, 4)));
-                    float near = moteNearFade(gx, gy, gz);
-                    if (near <= 0F)
-                        continue;
+                    int shade = DustMotes.shadeFor(DustMotes.hash(seed, grain, 3));
+                    int color = shades[shade];
+                    if (nearEye) {
+                        float near = moteNearFade(gx, gy, gz);
+                        if (near <= 0F)
+                            continue;
+                        if (near < 1F) {
+                            var m = DustMotes.SHADES[shade];
+                            color = QuadWriter.color(red * m[0], green * m[1], blue * m[2], a * near);
+                        }
+                    }
                     billboard(quads, gx, gy, gz, left, up, 1F, 0F, half, NO_TEXTURE, NO_TEXTURE, NO_TEXTURE, NO_TEXTURE,
-                            QuadWriter.color(((ground >> 16) & 0xFF) / 255F * shade[0], ((ground >> 8) & 0xFF) / 255F * shade[1],
-                                    (ground & 0xFF) / 255F * shade[2], a * near), light);
+                            color, light);
                 }
             } else {
                 // Along the way the drop is moving, its tail trailing up and upwind
@@ -383,6 +487,11 @@ final class PrecipitationRenderer {
     /**
      * A mote's half size, for a mote of the given size, 0 to 1
      */
+    /**
+     * How far a mote's grain can be from it: the corner of its cluster's cube
+     */
+    static final float CLUSTER_REACH = DustMotes.CLUSTER_RADIUS * 1.7321F;
+
     static float moteHalfSize(float size) {
         return MOTE_MIN_HALF_SIZE + MOTE_HALF_SIZE_RANGE * size;
     }

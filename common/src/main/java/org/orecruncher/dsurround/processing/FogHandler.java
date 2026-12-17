@@ -162,5 +162,7 @@ public class FogHandler extends AbstractClientHandler {
         if (disabledText.isPresent())
             text += disabledText.get();
         event.add(CollectDiagnosticsEvent.Section.Systems, text);
+        if (this.fogCalculator.enabled())
+            event.add(CollectDiagnosticsEvent.Section.Systems, this.fogCalculator.weatherDiagnostics());
     }
 }

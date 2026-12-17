@@ -18,7 +18,13 @@
   "scenes": {
     "dust": {
       "biome": "minecraft:desert",
+      // Facing south with the wind held across the view, so every repeat sees the same storm: a wind left to wander
+      // once put twice the motes in view in one repeat as in the other, before dust blown out came back in upwind
+      "yaw": 0,
+      "pitch": 5,
       "commands": [
+        "dsweather wind direction E",
+        "dsweather wind speed 100",
         "time set 6000",
         "season set mid_summer"
       ],

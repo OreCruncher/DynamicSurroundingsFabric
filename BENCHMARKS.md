@@ -59,6 +59,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Measured, 2026-12-14: reverb tail length against Sound Physics](#measured-2026-12-14-reverb-tail-length-against-sound-physics)
 - [Results, 2026-12-15: dust as motes against puffs (`dust-motes.json`)](#results-2026-12-15-dust-as-motes-against-puffs-dust-motesjson)
 - [Results, 2026-12-15: wind blown debris (`wind-debris.json`)](#results-2026-12-15-wind-blown-debris-wind-debrisjson)
+- [Results, 2026-12-16: the CPU fallback's quads in shares (`quads-split.json`)](#results-2026-12-16-the-cpu-fallbacks-quads-in-shares-quads-splitjson)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -2437,6 +2438,64 @@ debris; the counts and particle times (from the recordings' `dsurround.Particles
   drawn 0.13-0.15 us (was 0.17); the cherry grove's ticks 0.27 ms a tick (was 0.58) and its frames 912 fps on, 920
   off (were 892 and 940); `moveThrough` allocating 80 MB over the recording (was 180). From skipping the game's
   collisions where the way is all air or liquid, working the tumble's axis out once and keeping a still piece's turn.
+
+## Results, 2026-12-16: the CPU fallback's quads in shares (`quads-split.json`)
+
+The weather's CPU fallback (`gpuDrops` off), whose quads `DropMeshes` builds ahead while the level is extracted and
+drawn: a dust storm of motes, and rain and snow at High's range (20) and the most (32). Built in one piece on one
+thread, the render thread waited for it (`- Waiting for Quads`) up to the 2 ms of `DropMeshes.WAIT_NANOS`, then wrote
+what wasn't done itself. Three changes, measured one after another: the rain, snow and motes built in shares on up to
+three threads (`DropMeshes.PARTS`, one less a share for each CPU under five), drawn as one; the motes' grains written
+as 1.12.2's line writes them (a mote's shade colors once, the fade near the eye only for motes near it, grains under
+half a pixel left out first); and a share the render thread writes itself, or a frame given up, telling its thread to
+stop. Before the last, a late share's thread built on into the next frame, whose start waited for it, so once behind
+the shares stayed behind. NeoForge, OpenGL, 1920x1080, RX 7600 at full clock, 2 repeats of 45 s, built on 193a7e41
+with the changes uncommitted.
+
+The render thread's precipitation CPU time a frame (`Precipitation`, in it `- Waiting for Quads`), and the frame:
+
+| label | one thread | three shares | three shares, stopping | fps (one / three / stopping) |
+|---|---|---|---|---|
+| rain-20 | 0.103 (wait 0.011) | 0.090 (0.000) | 0.092 (0.000) | 618 / 630 / 532 |
+| rain-32 | 0.598 (0.397) | 0.233 (0.015) | 0.223 (0.001) | 402 / 486 / 384 |
+| snow-20 | 0.570 (0.451) | 0.287 (0.171) | 0.143 (0.033) | 816 / 940 / 818 |
+| snow-32 | 1.878 (1.569) | 1.122 (0.831) | 0.771 (0.469) | 360 / 530 / 542 |
+
+- Snow at range 32, the dearest, from 1.88 ms on the render thread to 0.77; rain stops waiting with the shares alone.
+- The stopping run's rain frames are slower for reasons of the GPU, not ours: heat haze 0.28 to 0.38 ms and clouds
+  0.15 to 0.17 at range 32, effects the change doesn't touch. Compare the render thread's timers, not the fps.
+- Results: `quads-split-20261216-064130` (one thread), `-071630` (three shares), `-080344` (stopping).
+
+The motes, drawn with 16 grains on the CPU for these runs (`DustMotes.CPU_GRAINS`, otherwise 4). The dust scene then
+had no yaw or pitch, so the camera kept the run before's and saw a different share of the storm (10,000 quads drawn on
+one repeat, 37,000 on another); only the second repeats, which followed the rain's stage facing south, compare:
+
+| motes, 16 grains | quads drawn | Precipitation CPU | - Waiting for Quads | - Drops (upload and draw) |
+|---|---|---|---|---|
+| one thread | 27,900 | 2.22 | 1.67 | 0.54 |
+| three shares | 37,000 | 1.82 | 1.22 | 0.60 |
+| three shares, 1.12.2's grain loop | 36,300 | 1.21 | 0.62 | 0.58 |
+
+- 1.12.2's loop halved the wait at the same quads: most of a grain's work was its color worked out again, and its
+  fade near the eye; the half-pixel cutoff left out about 2% at 1080. Still 1.2 ms where 4 grains cost 0.10 (the
+  stopping run, 896 fps), and about 0.6 of it uploading 4 MB of vertices a frame, so the CPU keeps 4 grains; the GPU
+  draws 16 from a 20-float record a mote. Results `quads-motes-20261216-074833` (a scenario of the motes alone).
+- Even with the scene's yaw and pitch set since, its two repeats drew 3,524 and 6,540 quads at 4 grains: something
+  else differs between them, not yet looked into.
+
+On 4 CPUs (`runClientBenchPotatoCpu`, two shares), one share against two, stopping in both:
+
+| label | Precipitation CPU, one share | two shares | - Waiting for Quads | fps |
+|---|---|---|---|---|
+| motes (4 grains) | 0.167 | 0.056 | 0.066 / 0.002 | 816 / 878 |
+| rain-20 | 0.095 | 0.091 | 0.000 / 0.001 | 422 / 432 |
+| rain-32 | 0.246 | 0.282 | 0.034 / 0.013 | 332 / 322 |
+| snow-20 | 0.279 | 0.120 | 0.174 / 0.022 | 678 / 676 |
+| snow-32 | 1.425 | 0.843 | 1.135 / 0.520 | 348 / 464 |
+
+- The shares pay on 4 CPUs too (snow at 32, 348 fps to 464), but for rain at range 32, even within the spread. The
+  game's own threads don't show it: the other handlers' ticks are the same in both.
+- Results: `quads-split-20261216-082314` (one share), `-083715` (two).
 
 ## Rerunning
 

@@ -20,6 +20,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -33,6 +36,12 @@ import java.util.function.Supplier;
  * ({@link #await}), they are written there and then, on the render thread, as before. Each {@link Kind} is written
  * into a {@link QuadWriter} of its own and used at most once.
  * <p>
+ * The rain, snow and motes, most of the work, are built in {@link #PARTS} shares on as many threads at once
+ * ({@link PrecipitationRenderer#shareStart}), the first share's thread building the other kinds after its own; they
+ * are drawn as one. A share not done in time is written on the render thread alone, the others drawn as built, and its
+ * thread told to stop: building it on as well kept the thread busy into the next frame, whose start waited for it, so
+ * once behind the shares stayed behind. Every share still building is told to stop when a frame is given up.
+ * <p>
  * The build reads the drops, and what they left where they landed, which only the client tick changes, when it
  * finishes the drops' step and lands them; the tick waits for a build under way, and drops it, first
  * ({@link #discard}). Render thread only, but for the build itself.
@@ -45,21 +54,32 @@ public final class DropMeshes implements AutoCloseable {
     static final long WAIT_NANOS = 2_000_000L;
 
     /**
+     * The shares the rain, snow and motes are built in, each on a thread of its own: three, fewer on a machine with
+     * few cores (leaving two for the game's own threads), at least one. The executor given to {@link #begin} needs as
+     * many threads. Snow at range 32 took the render thread 1.88 ms a frame built in one piece, 0.77 in three shares
+     * (and 1.43 against 0.84 in two, on four CPUs): BENCHMARKS.md, 2026-12-16.
+     */
+    public static final int PARTS = Math.max(1, Math.min(3, Runtime.getRuntime().availableProcessors() - 2));
+
+    /**
      * What is drawn, each in a pass of its own
      */
     public enum Kind {
-        DROPS("the rain and snow", QuadWriter.Format.PARTICLE),
-        DUST("the dust", QuadWriter.Format.PARTICLE),
-        FLECKS("the snow flecks", QuadWriter.Format.PARTICLE),
-        STREAKS("the window streaks", QuadWriter.Format.PARTICLE),
-        SPOTS("the damp spots", QuadWriter.Format.POSITION_TEX_COLOR);
+        DROPS("the rain and snow", QuadWriter.Format.PARTICLE, true),
+        DUST("the dust", QuadWriter.Format.PARTICLE, false),
+        FLECKS("the snow flecks", QuadWriter.Format.PARTICLE, false),
+        STREAKS("the window streaks", QuadWriter.Format.PARTICLE, false),
+        SPOTS("the damp spots", QuadWriter.Format.POSITION_TEX_COLOR, false);
 
         final String description;
         final QuadWriter.Format format;
+        // Built in shares, on several threads
+        final boolean split;
 
-        Kind(String description, QuadWriter.Format format) {
+        Kind(String description, QuadWriter.Format format, boolean split) {
             this.description = description;
             this.format = format;
+            this.split = split;
         }
     }
 
@@ -132,11 +152,12 @@ public final class DropMeshes implements AutoCloseable {
     }
 
     /**
-     * Uploads and draws quads laid out in memory as their kind's vertex format has them
+     * Uploads and draws quads laid out in memory as their kind's vertex format has them: the writers' quads one after
+     * another, drawn as one (a kind built in shares has a writer each)
      */
     @FunctionalInterface
     public interface Drawer {
-        void draw(QuadWriter quads);
+        void draw(QuadWriter[] quads);
     }
 
     /**
@@ -173,8 +194,9 @@ public final class DropMeshes implements AutoCloseable {
 
         /**
          * What differs in {@code now} from what these were built for, the first difference found; null if they are for
-         * it. The sides of the view aren't compared: built ahead, they are the last frame's, which
-         * {@link PrecipitationRenderer.Sides#SLACK} allows for.
+         * it. The sides of the view and the size of a pixel aren't compared: built ahead, they are from the last frame's
+         * projection, which view bobbing changes a little every frame; {@link PrecipitationRenderer.Sides#SLACK} allows
+         * for the sides, and the pixel only decides which grains of dust are too small to show.
          */
         @Nullable
         Mismatch mismatch(Request now) {
@@ -250,7 +272,7 @@ public final class DropMeshes implements AutoCloseable {
         Request request() {
             var request = this.request;
             if (request == null) {
-                request = new Request(this.sources, PrecipitationRenderer.View.of(this.camera, DropMeshes.this.projection.get()),
+                request = new Request(this.sources, PrecipitationRenderer.View.of(this.camera, DropMeshes.this.projection.get(), DropMeshes.this.height.getAsInt()),
                         this.partialTick, this.style);
                 this.request = request;
             }
@@ -264,36 +286,72 @@ public final class DropMeshes implements AutoCloseable {
     // The projection the level is drawn with, for leaving out what is outside the view; null to leave out only what is
     // behind the camera. Asked as the build starts, before this frame's is made, so it is the last frame's.
     private final Supplier<@Nullable Matrix4fc> projection;
+    // The height in pixels of what the level is drawn to, for the size of a pixel (see PrecipitationRenderer.View); 0
+    // if not known. Asked with the projection.
+    private final IntSupplier height;
     // What has been logged, once each, for a session
     private final EnumSet<Behind> reported = EnumSet.noneOf(Behind.class);
-    // Each kind, built ahead
-    private final QuadWriter[] ahead = new QuadWriter[KINDS.length];
+    // Shares the split kind is built in
+    private final int parts;
+    // Each kind, built ahead: a writer for each share of a split kind, one for the others
+    private final QuadWriter[][] ahead = new QuadWriter[KINDS.length][];
     // Written on the render thread when what was built ahead can't be used, one for each format: drawn as soon as written
     private final QuadWriter[] now = new QuadWriter[QuadWriter.Format.values().length];
+    // A late share of the split kind, written on the render thread: drawn with the shares built ahead
+    private final QuadWriter[] nowParts;
+    // What a kind's draw hands the drawer: one writer, or one a share
+    private final QuadWriter[] single = new QuadWriter[1];
+    private final QuadWriter[] shares;
     private final boolean[] taken = new boolean[KINDS.length];
     @Nullable
     private Request request;
-    @Nullable
-    private CompletableFuture<Void> pending;
+    // Each share's build under way, or done and not discarded; the first's builds the kinds not split too
+    private final CompletableFuture<?>[] pending;
+    // Each share told to stop: what it built is never drawn
+    private final AtomicBoolean[] stopped;
     // Kinds drawn from what was built ahead, and built on the render thread instead, since the diagnostics last asked
     private int drawnAhead;
     private int drawnBehind;
 
     public DropMeshes(IModLog logger) {
-        this(logger, () -> null);
+        this(logger, () -> null, () -> 0, PARTS);
+    }
+
+    /**
+     * @param height the height in pixels of what the level is drawn to, asked with the projection; 0 if not known
+     */
+    public DropMeshes(IModLog logger, Supplier<@Nullable Matrix4fc> projection, IntSupplier height) {
+        this(logger, projection, height, PARTS);
     }
 
     /**
      * @param projection the projection the level is drawn with (see LevelProjection), asked on the render thread as
      *                   a frame's quads are begun or written; what returns null leaves out only what is behind the camera
+     * @param parts      the shares the rain, snow and motes are built in, at least one
      */
-    public DropMeshes(IModLog logger, Supplier<@Nullable Matrix4fc> projection) {
+    DropMeshes(IModLog logger, Supplier<@Nullable Matrix4fc> projection, IntSupplier height, int parts) {
+        if (parts < 1)
+            throw new IllegalArgumentException("parts " + parts);
         this.logger = logger;
         this.projection = projection;
-        for (var kind : KINDS)
-            this.ahead[kind.ordinal()] = new QuadWriter(kind.format);
+        this.height = height;
+        this.parts = parts;
+        for (var kind : KINDS) {
+            var writers = new QuadWriter[kind.split ? parts : 1];
+            for (int i = 0; i < writers.length; i++)
+                writers[i] = new QuadWriter(kind.format);
+            this.ahead[kind.ordinal()] = writers;
+        }
         for (var format : QuadWriter.Format.values())
             this.now[format.ordinal()] = new QuadWriter(format);
+        this.nowParts = new QuadWriter[parts];
+        for (int i = 0; i < parts; i++)
+            this.nowParts[i] = new QuadWriter(QuadWriter.Format.PARTICLE);
+        this.shares = new QuadWriter[parts];
+        this.pending = new CompletableFuture<?>[parts];
+        this.stopped = new AtomicBoolean[parts];
+        for (int i = 0; i < parts; i++)
+            this.stopped[i] = new AtomicBoolean();
     }
 
     /**
@@ -304,21 +362,39 @@ public final class DropMeshes implements AutoCloseable {
         this.discard();
         if (sources.isEmpty())
             return;
-        var request = new Request(sources, PrecipitationRenderer.View.of(camera, this.projection.get()), partialTick, style);
+        var request = new Request(sources, PrecipitationRenderer.View.of(camera, this.projection.get(), this.height.getAsInt()), partialTick, style);
         this.request = request;
-        this.pending = CompletableFuture.runAsync(() -> this.build(request), executor);
-    }
-
-    // On the executor's thread
-    private void build(Request request) {
-        if (request.style().gpuDrops()) {
+        // Every build before was waited for by discard
+        for (var stop : this.stopped)
+            stop.set(false);
+        if (style.gpuDrops()) {
             // All made on the GPU: what is left here is packing what changed since the last tick, so the render thread
             // only uploads it
-            pack(request);
+            this.pending[0] = CompletableFuture.runAsync(() -> pack(request), executor);
             return;
         }
-        for (var kind : KINDS)
-            build(kind, this.ahead[kind.ordinal()], request);
+        for (int i = 0; i < this.parts; i++) {
+            int part = i;
+            this.pending[i] = CompletableFuture.runAsync(() -> this.build(request, part), executor);
+        }
+    }
+
+    // On the executor's thread: a share of the split kind, and the first, the other kinds after it. A kind with nothing
+    // to draw is left empty: draw doesn't ask for it
+    private void build(Request request, int part) {
+        var stopped = this.stopped[part];
+        BooleanSupplier stop = stopped::get;
+        for (var kind : KINDS) {
+            if (!kind.split && part != 0)
+                continue;
+            if (stopped.get())
+                return;
+            var quads = this.ahead[kind.ordinal()][kind.split ? part : 0];
+            if (request.sources().hasAny(kind))
+                build(kind, quads, request, kind.split ? part : 0, kind.split ? this.parts : 1, stop);
+            else
+                quads.begin(0);
+        }
     }
 
     /**
@@ -339,13 +415,28 @@ public final class DropMeshes implements AutoCloseable {
      * {@link PrecipitationRenderer#build} does
      */
     static void build(Kind kind, QuadWriter quads, Request request) {
+        build(kind, quads, request, 0, 1);
+    }
+
+    /**
+     * The same, for a share of a kind built in shares (see {@link PrecipitationRenderer#shareStart}); the others are
+     * built whole, as share 0 of 1
+     */
+    static void build(Kind kind, QuadWriter quads, Request request, int part, int parts) {
+        build(kind, quads, request, part, parts, PrecipitationRenderer.NEVER);
+    }
+
+    // The same, stopping part way once {@code stop} says to (the split kind only: the others are quick)
+    private static void build(Kind kind, QuadWriter quads, Request request, int part, int parts, BooleanSupplier stop) {
         var sources = request.sources();
         var style = request.style();
         var view = request.view();
         float partialTick = request.partialTick();
         switch (kind) {
-            case DROPS, DUST -> PrecipitationRenderer.build(sources.field(), quads, view, partialTick,
-                    kind == Kind.DUST, style.snowflakes(), style.largest(), style.dust(), style.scales(), style.rainColor());
+            case DROPS -> PrecipitationRenderer.build(sources.field(), quads, view, partialTick, false, part, parts, stop,
+                    style.snowflakes(), style.largest(), style.dust(), style.scales(), style.rainColor());
+            case DUST -> PrecipitationRenderer.build(sources.field(), quads, view, partialTick, true,
+                    style.snowflakes(), style.largest(), style.dust(), style.scales(), style.rainColor());
             case FLECKS -> PrecipitationRenderer.build(sources.flecks(), quads, view, partialTick, style.snowflakes(),
                     style.largest(), style.scales().snow());
             case STREAKS -> PrecipitationRenderer.build(sources.streaks(), quads, view, partialTick, style.rainColor());
@@ -371,22 +462,38 @@ public final class DropMeshes implements AutoCloseable {
         if (!frame.sources().hasAny(kind))
             return 0;
         var now = frame.request();
-        var mismatch = this.mismatch(kind, now);
+        var mismatch = this.builtFor(kind, now);
         if (mismatch != null) {
             this.drawnBehind++;
             this.report(mismatch);
-            // What the build makes of it later isn't drawn
-            if (mismatch.kind() == Behind.LATE)
-                this.taken[kind.ordinal()] = true;
             var quads = this.now[kind.format.ordinal()];
             build(kind, quads, now);
-            return draw(quads, drawer);
+            this.single[0] = quads;
+            return draw(this.single, drawer);
         }
 
-        this.join();
-        this.drawnAhead++;
+        // Each share from its build if done, otherwise written here and its build told to stop
         this.taken[kind.ordinal()] = true;
-        return draw(this.ahead[kind.ordinal()], drawer);
+        int parts = kind.split ? this.parts : 1;
+        var drawn = kind.split ? this.shares : this.single;
+        boolean late = false;
+        for (int part = 0; part < parts; part++) {
+            if (this.isBuilt(part)) {
+                this.join(part);
+                drawn[part] = this.ahead[kind.ordinal()][part];
+            } else {
+                late = true;
+                this.stopped[part].set(true);
+                var quads = kind.split ? this.nowParts[part] : this.now[kind.format.ordinal()];
+                build(kind, quads, now, part, parts);
+                drawn[part] = quads;
+            }
+        }
+        if (late)
+            this.drawnBehind++;
+        else
+            this.drawnAhead++;
+        return draw(drawn, drawer);
     }
 
     /**
@@ -394,16 +501,41 @@ public final class DropMeshes implements AutoCloseable {
      */
     @Nullable
     Mismatch mismatch(Kind kind, Request now) {
+        var mismatch = this.builtFor(kind, now);
+        if (mismatch != null)
+            return mismatch;
+        int parts = kind.split ? this.parts : 1;
+        for (int part = 0; part < parts; part++) {
+            if (!this.isBuilt(part))
+                return new Mismatch(Behind.LATE, kind.description);
+        }
+        return null;
+    }
+
+    // Why a kind wasn't built ahead for the frame, or null if it was, done or not
+    @Nullable
+    private Mismatch builtFor(Kind kind, Request now) {
         var request = this.request;
         if (request == null)
             return new Mismatch(Behind.NOT_BUILT, kind.description);
         if (this.taken[kind.ordinal()])
             return new Mismatch(Behind.DRAWN_TWICE, kind.description);
-        var mismatch = request.mismatch(now);
-        if (mismatch != null)
-            return mismatch;
-        var running = this.pending;
-        return running != null && !running.isDone() ? new Mismatch(Behind.LATE, kind.description) : null;
+        return request.mismatch(now);
+    }
+
+    // Whether a share's build is done (or there is none), and wasn't told to stop: one that was may have stopped part way
+    private boolean isBuilt(int part) {
+        if (this.stopped[part].get())
+            return false;
+        var running = this.pending[part];
+        return running == null || running.isDone();
+    }
+
+    /**
+     * Whether a share's build was told to stop
+     */
+    boolean isStopped(int part) {
+        return this.stopped[part].get();
     }
 
     /**
@@ -412,24 +544,30 @@ public final class DropMeshes implements AutoCloseable {
      * of waiting for it, a starved build costing the frame no more than writing them would.
      */
     public void await() {
-        var running = this.pending;
-        if (running == null || running.isDone())
-            return;
-        try {
-            running.get(WAIT_NANOS, TimeUnit.NANOSECONDS);
-        } catch (TimeoutException ignored) {
-            // Late: written on the render thread as they are drawn
-        } catch (ExecutionException ignored) {
-            // Thrown when drawn, from join
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        long deadline = System.nanoTime() + WAIT_NANOS;
+        for (var running : this.pending) {
+            if (running == null || running.isDone())
+                continue;
+            try {
+                running.get(Math.max(0L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            } catch (TimeoutException ignored) {
+                // Late: written on the render thread as they are drawn
+            } catch (ExecutionException ignored) {
+                // Thrown when drawn, from join
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
     }
 
-    private static int draw(QuadWriter quads, Drawer drawer) {
-        if (quads.vertexCount() > 0)
+    private static int draw(QuadWriter[] quads, Drawer drawer) {
+        int count = 0;
+        for (var writer : quads)
+            count += writer.quadCount();
+        if (count > 0)
             drawer.draw(quads);
-        return quads.quadCount();
+        return count;
     }
 
     /**
@@ -443,12 +581,11 @@ public final class DropMeshes implements AutoCloseable {
                     mismatch.kind().reason, mismatch.detail());
     }
 
-    // Waits for the build under way, if there is one
-    private void join() {
-        var running = this.pending;
+    // Waits for a share's build, if there is one: a failure is thrown, and what was built is dropped
+    private void join(int part) {
+        var running = this.pending[part];
         if (running == null)
             return;
-        this.pending = null;
         try {
             running.join();
         } catch (CompletionException e) {
@@ -466,13 +603,18 @@ public final class DropMeshes implements AutoCloseable {
      * before the next frame's
      */
     public void discard() {
-        var running = this.pending;
-        this.pending = null;
-        if (running != null) {
-            try {
-                running.join();
-            } catch (CompletionException ignored) {
-                // Dropped anyway
+        // Stopped first, so none is waited for longer than its next check
+        for (var stop : this.stopped)
+            stop.set(true);
+        for (int part = 0; part < this.parts; part++) {
+            var running = this.pending[part];
+            this.pending[part] = null;
+            if (running != null) {
+                try {
+                    running.join();
+                } catch (CompletionException ignored) {
+                    // Dropped anyway
+                }
             }
         }
         for (int i = 0; i < KINDS.length; i++)
@@ -494,9 +636,13 @@ public final class DropMeshes implements AutoCloseable {
     @Override
     public void close() {
         this.discard();
-        for (var quads : this.ahead)
-            quads.close();
+        for (var writers : this.ahead) {
+            for (var quads : writers)
+                quads.close();
+        }
         for (var quads : this.now)
+            quads.close();
+        for (var quads : this.nowParts)
             quads.close();
     }
 }

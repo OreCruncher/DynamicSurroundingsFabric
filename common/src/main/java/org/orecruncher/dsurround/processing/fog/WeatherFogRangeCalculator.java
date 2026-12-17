@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.processing.fog;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.biome.Biome;
 import org.jetbrains.annotations.NotNull;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.IBiomeLibrary;
@@ -52,6 +53,11 @@ public class WeatherFogRangeCalculator extends VanillaFogRangeCalculator {
     private float currentDust;
     // The color of the dust, kept from the last dusty tick so the tint keeps it while it fades
     private int dustColor = DustStorms.SAND_COLOR;
+    // What the last tick went by, for the diagnostics overlay
+    private Biome.Precipitation lastFalling = Biome.Precipitation.NONE;
+    private boolean lastDusty;
+    private float lastStorm;
+    private float lastExposure;
 
     protected WeatherFogRangeCalculator(Configuration.FogOptions fogOptions, IWeatherSimulation weatherSimulation,
                                         ISeasonalInformation seasons, IBiomeLibrary biomeLibrary,
@@ -95,11 +101,26 @@ public class WeatherFogRangeCalculator extends VanillaFogRangeCalculator {
         var dusty = this.precipitation.isActive() && DustStorms.enabled(this.weatherOptions)
                 && DustStorms.isDusty(fallingNow, biome, this.biomeLibrary);
         var dustTarget = dusty ? dustFogStrength(rainLevel, exposure) : 0F;
+        this.lastFalling = fallingNow;
+        this.lastDusty = dusty;
+        this.lastStorm = rainLevel;
+        this.lastExposure = exposure;
         if (dusty)
             this.dustColor = fogDustColor(this.precipitation.regionalDustColor(), DustStorms.dustColor(biome, this.biomeLibrary));
 
         this.previousDust = this.currentDust;
         this.currentDust += (dustTarget - this.currentDust) * DUST_EASE_PER_TICK;
+    }
+
+    /**
+     * The dust fog and what it was worked out from, for the diagnostics overlay: what falls at the player as the season
+     * provider says (dust only where nothing does), whether the place is dusty, the storm's strength and how far the
+     * player is out in it
+     */
+    public String diagnostics() {
+        return "Dust fog: %.2f (falling %s, %s, storm %.2f, exposure %.2f%s)".formatted(this.currentDust,
+                this.lastFalling, this.lastDusty ? "dusty" : "not dusty", this.lastStorm, this.lastExposure,
+                this.precipitation.isActive() ? "" : ", particle weather off");
     }
 
     @Override

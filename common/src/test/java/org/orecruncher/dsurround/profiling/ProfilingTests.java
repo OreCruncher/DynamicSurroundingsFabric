@@ -765,17 +765,27 @@ public class ProfilingTests {
                 .filter(e -> e.getEventType().getName().equals("dsurround.Particles"))
                 .toList();
         assertFalse(events.isEmpty());
-        long ticks = 0;
+        // The recording takes its second on a thread of its own, which can come between a tick and its particles, or
+        // between a particle's count and its time: one second then has a particle or three fewer, and the next the
+        // more (the recording's last a few fewer). The counting itself is exact (particlesAreCountedByKindTheModsApartFromAllOthers), so
+        // only that the counts reach the events, each second's within a tick's particles.
+        long ticks = 0, ticked = 0, frames = 0, extracted = 0;
         for (var event : events) {
             assertEquals("ProfilingTests$TestParticle", event.getString("type"));
-            long eventTicks = event.getLong("ticks");
-            assertEquals(3 * eventTicks, event.getLong("ticked"));
-            assertEquals(3 * eventTicks * 20_000, event.getDuration("tickTime").toNanos());
-            assertEquals(3 * event.getLong("frames"), event.getLong("extracted"));
-            assertEquals(3 * event.getLong("frames") * 5_000, event.getDuration("extractTime").toNanos());
-            ticks += eventTicks;
+            long eventTicked = event.getLong("ticked");
+            long eventExtracted = event.getLong("extracted");
+            assertEquals(3 * event.getLong("ticks"), eventTicked, 3);
+            assertEquals(eventTicked * 20_000, event.getDuration("tickTime").toNanos(), 20_000);
+            assertEquals(3 * event.getLong("frames"), eventExtracted, 3);
+            assertEquals(eventExtracted * 5_000, event.getDuration("extractTime").toNanos(), 5_000);
+            ticks += event.getLong("ticks");
+            ticked += eventTicked;
+            frames += event.getLong("frames");
+            extracted += eventExtracted;
         }
         assertTrue(ticks > 0);
+        assertEquals(3 * ticks, ticked, 3, "particles lost between seconds");
+        assertEquals(3 * frames, extracted, 3, "particles lost between seconds");
         // Not recording any more
         assertFalse(ParticleSamples.isRecording());
     }

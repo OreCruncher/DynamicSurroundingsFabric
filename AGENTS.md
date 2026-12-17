@@ -777,8 +777,19 @@ is known of 26.4.
     `renderLevel`, the render thread waited for it), for that camera and partial tick, read from the drops packed once a
     tick (`PackedDrops`) and only those inside the view's edges (`PrecipitationRenderer.Sides`); the `IWorldRender` handler uploads and draws them, or writes them on the
     render thread when the camera differs (a mod drawing the level again) or the build isn't done after
-    `DropMeshes.WAIT_NANOS` (2 ms; a starved thread made frames wait 10-30 ms; timed as "- Waiting for Quads"). The tick discards a build before the drops,
-    or what they left, change. The step may read only
+    `DropMeshes.WAIT_NANOS` (2 ms; a starved thread made frames wait 10-30 ms; timed as "- Waiting for Quads"). The
+    rain, snow and motes are built in shares (`DropMeshes.PARTS`: 3, one fewer for each CPU under five; split by work,
+    a mote counted as its grains, `PrecipitationRenderer.shareStart`) on as many `dsurround-PrecipitationQuads` threads
+    and drawn as one (`MeshDraw`'s array `draw`); a share not done in time is written on the render thread alone, and its
+    thread told to stop (checked every 64 drops; a stopped share is never drawn), or it built on into the next frame,
+    whose start waited for it. The tick discards a build before the drops, or what they left, change, stopping every
+    share first. The CPU draws a mote 4 grains (`DustMotes.CPU_GRAINS`; 16 cost 1.2 ms even in shares, BENCHMARKS.md
+    2026-12-16), written as 1.12.2's line writes them. Dust (puffs and motes) and snow blown out of the cylinder come back in on
+    the far side, as high over the ground there as they were (`PrecipitationField.WRAP_INSIDE`): removed and made anew,
+    up to 78% gathered downwind, and a storm looked into was a quarter to half as thick. Rain lands before it is blown
+    out (53% downwind at most), so it isn't wrapped. Anything that would come back in out of the top or bottom of the
+    cylinder goes, and rain and snow above its top go as dust does: held at the edge, or kept, they made a sheet of
+    flakes overhead as the camera came down (seen in game, 2026-12-16). The step may read only
     the columns and `Wind.Snapshot`; what needs the world it leaves as questions that `finish` answers. Tests use
     `tick`, which is both at once.
   - Drops stop at `LevelColumns.groundHeight`: the `MOTION_BLOCKING` heightmap, raised where a block above it is solid as
