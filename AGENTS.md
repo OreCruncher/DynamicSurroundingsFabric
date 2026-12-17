@@ -216,7 +216,7 @@ is known of 26.4.
   thinning timed a block at a time, those builds kept apart as the timing makes them dearer; none timed when another
   mod builds chunks (Sodium)); unzip
   it and read it with the JDK's `jfr` (`jfr print --json --events ...`), or summarize it with
-  `python scripts/jfr-summary.py <zip or jfr>` (frames; timers: mean and end of the running averages, share of the frame, and peak (CPU peaks a JVM pause could explain left out: a GC pause inside a timed draw reads as its spike); for a
+  `python scripts/jfr-summary.py <zip or jfr>` (frames; timers: mean and end of the running averages, share of the frame (weighed by the seconds each measured in, of the recording's: `bench-summary.py` weighs its means the same way, so a timer drawn for a moment isn't read as every frame's), and peak (CPU peaks a JVM pause could explain left out: a GC pause inside a timed draw reads as its spike); for a
   timer measured rarely, once a second or less, trust the end, not the mean; handler percentiles per tick (ticks a GC pause or other JVM stop landed in left out) and what
   running them in parallel would gain at best, `--dispatch-us`/`--worth-ms` for its cost and threshold, dependencies
   in `FIRST_HANDLERS`/`HANDLER_CHAINS`; random block effects' rate a block by distance against what

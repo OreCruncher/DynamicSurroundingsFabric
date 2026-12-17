@@ -672,12 +672,12 @@ def paused_in(pauses, at, peak, window_ms=2000.0):
 def frame_times(jfr, recording):
     """
     Prints the frames (dsurround.Frames, a second's each), and gives the mean time drawing a frame took on the GPU and
-    CPU, for the render timers' shares, and the mean frame's length; zeros for a recording from before frames were
-    recorded
+    CPU, for the render timers' shares, the mean frame's length and how many seconds there were; zeros for a recording
+    from before frames were recorded
     """
     seconds = [f for _, f, _ in events(jfr, recording, ["dsurround.Frames"], 1)]
     if not seconds:
-        return 0.0, 0.0, 0.0
+        return 0.0, 0.0, 0.0, 0
     count = sum(int(number(f.get("frames"))) for f in seconds)
     # Each second's mean weighed by its frames: the recording's mean frame
     mean = sum(number(f.get("mean")) * int(number(f.get("frames"))) for f in seconds) / count
@@ -690,7 +690,7 @@ def frame_times(jfr, recording):
     print(f"  a second's 95th percentile: median {percentile(p95s, 0.5):.2f}, worst {p95s[-1]:.2f}; "
           f"longest frame {max(number(f.get('max')) for f in seconds):.2f}")
     print(f"  drawing a frame (the world and the screen over it), mean: GPU {gpu:.3f}, CPU {cpu:.3f}")
-    return gpu, cpu, mean
+    return gpu, cpu, mean, len(seconds)
 
 
 def main():
@@ -741,7 +741,7 @@ def main():
             for row in unusual:
                 print(f"    {row.get('name', '?').strip(chr(34))}: {row.get('state', '?').strip(chr(34))}")
 
-    frame_gpu, frame_cpu, frame_ms = frame_times(jfr, recording)
+    frame_gpu, frame_cpu, frame_ms, frame_seconds = frame_times(jfr, recording)
 
     timers = defaultdict(list)
     for _, fields, _ in events(jfr, recording, ["dsurround.RenderTimer"], 1):
@@ -750,6 +750,9 @@ def main():
         # Each average is a running one, written once a second. Their mean covers the whole recording, but carries a
         # slow start for a timer that measures rarely (once a second or less), whose average takes minutes to
         # forget it; the last is the running average at the end, the last few seconds for a timer measured every frame
+        # A timer writes only in a second it measured: one drawn for a moment (a few leaves blown off as a recording
+        # began) has a second or two of events, whose mean is its cost while drawn, not a frame's over the recording.
+        # secs says how many it has; the shares, and bench-summary.py, weigh the means by it (the recording's seconds)
         # A CPU peak is the longest of the last second or two, as the clock on the wall has it: a JVM pause landing
         # while it was timed is in it. A peak a pause in its window could make half of or more is left out; one shorter
         # than the pause can't have had it land in it. The GPU's aren't stopped by the JVM
@@ -757,10 +760,10 @@ def main():
         print("\n== Render timers (ms; mean of the periodic averages, the running average at the end, highest peak; "
               "cpu peak leaves out those a JVM pause could make half of, and paused says how many; "
               "count: how many there were to draw a frame, mean, where the effect counts; gpu %, cpu %: the means' share "
-              "of drawing a frame, where the recording has the frames; * timed once a tick, not a frame: its ms are a tick's, "
+              "of drawing a frame over the whole recording, where it has the frames (the means weighed by secs); secs: the seconds it measured in, of the recording's; * timed once a tick, not a frame: its ms are a tick's, "
               "its shares those of its time a frame, 20 ticks a second spread over the frames)")
         print(f"  {'effect':28} {'gpu mean':>8} {'gpu end':>8} {'gpu peak':>9} "
-              f"{'cpu mean':>8} {'cpu end':>8} {'cpu peak':>9} {'paused':>6} {'count':>8} {'gpu %':>6} {'cpu %':>6}")
+              f"{'cpu mean':>8} {'cpu end':>8} {'cpu peak':>9} {'paused':>6} {'count':>8} {'gpu %':>6} {'cpu %':>6} {'secs':>5}")
         share = lambda part, whole: f"{100 * part / whole:6.1f}" if whole else f"{'-':>6}"
         for effect, rows in timers.items():
             rows.sort(key=lambda r: started(r.get("startTime", "")))
@@ -779,9 +782,12 @@ def main():
             counts = [number(r["count"]) for r in rows if r.get("count") and r["count"] not in ("N/A", "NaN")]
             count = f"{sum(counts) / len(counts):8.0f}" if counts else f"{'-':>8}"
             label = effect + " *" if per_tick else effect
+            # Its seconds' share of the recording's, for a frame's cost over the whole of it
+            seen = min(1.0, len(rows) / frame_seconds) if frame_seconds else 1.0
             print(f"  {label:28} {mean('gpuAverage'):8.3f} {last('gpuAverage'):8.3f} {peak('gpuPeak'):9.3f} "
                   f"{mean('cpuAverage'):8.3f} {last('cpuAverage'):8.3f} {max(kept, default=0.0):9.3f} {paused:6} {count} "
-                  f"{frame_share(mean('gpuAverage'), frame_gpu)} {frame_share(mean('cpuAverage'), frame_cpu)}")
+                  f"{frame_share(mean('gpuAverage') * seen, frame_gpu)} {frame_share(mean('cpuAverage') * seen, frame_cpu)} "
+                  f"{len(rows):5}")
 
     aurora_coverage(jfr, recording, timers.get("Aurora"))
     realistic_aurora(jfr, recording, timers.get("Aurora (realistic)"))

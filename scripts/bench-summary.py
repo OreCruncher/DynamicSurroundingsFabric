@@ -11,7 +11,8 @@ and enhanced sound processing where a recording has it (scripts/bench/sound.json
     python scripts/bench-summary.py <results folder>          (default: the newest, from bench-results/latest.txt)
     python scripts/bench-summary.py <folder> --spread          also each label's lowest and highest run
 
-A timer or handler a run doesn't have counts as 0 there (the effect wasn't drawn, the handler did nothing).
+A timer or handler a run doesn't have counts as 0 there (the effect wasn't drawn, the handler did nothing), and a timer
+counts only for the seconds it measured in: drawn for a moment, its cost is spread over the recording.
 """
 
 import argparse
@@ -27,8 +28,11 @@ DRAWING = re.compile(r"drawing a frame .*mean: GPU ([\d.]+), CPU ([\d.]+)")
 FPS = re.compile(r"^\s+(\d+) fps; frame mean ([\d.]+)")
 # The worst second's 95th percentile and the longest frame: hitches, such as every section in view rebuilt at once
 PEAKS = re.compile(r"95th percentile: median [\d.]+, worst ([\d.]+); longest frame ([\d.]+)")
-# A render timer row: name, then gpu mean, gpu end, gpu peak, cpu mean, ...
-TIMER = re.compile(r"^  (\S.*?)\s+([\d.]+)\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s+[\d.]+\s+[\d.]+\s+\d+\s+\S+\s+\S+\s+\S+$")
+# A render timer row: name, then gpu mean, gpu end, gpu peak, cpu mean, ..., the seconds it measured in (none before
+# jfr-summary.py gave them)
+TIMER = re.compile(r"^  (\S.*?)\s+([\d.]+)\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s+[\d.]+\s+[\d.]+\s+\d+\s+\S+\s+\S+\s+\S+(?:\s+(\d+))?$")
+# The recording's seconds of frames
+SECONDS = re.compile(r"^== Frames \((\d+) seconds")
 # A handler row: name, ran %, p50, p95, p99, max, mean a tick, share
 HANDLER = re.compile(r"^  (\S.*?)\s+\d+%\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s+[\d.]+%$")
 # Enhanced sounds: a row of work (a second, mean, peak, ms a second), the sources and the traces
@@ -46,6 +50,8 @@ def summarize(recording):
     numbers = {"frame": {}, "timers": {}, "handlers": {}, "sound": {}}
     section = None
     for line in text.splitlines():
+        if m := SECONDS.match(line):
+            numbers["seconds"] = int(m.group(1))
         if line.startswith("== "):
             section = "timers" if line.startswith("== Render timers") else \
                 "handlers" if line.startswith("== Client tick handlers") else \
@@ -60,7 +66,10 @@ def summarize(recording):
             numbers["frame"]["gpu"] = float(m.group(1))
             numbers["frame"]["cpu"] = float(m.group(2))
         elif section == "timers" and (m := TIMER.match(line)) and m.group(1) != "effect":
-            numbers["timers"][m.group(1).strip()] = (float(m.group(2)), float(m.group(3)))
+            # A frame's cost over the whole recording: a timer that measured in only some of its seconds (drawn for a
+            # moment) is weighed by them, or one second's cost would read as every frame's
+            seen = min(1.0, int(m.group(4)) / numbers["seconds"]) if m.group(4) and numbers.get("seconds") else 1.0
+            numbers["timers"][m.group(1).strip()] = (float(m.group(2)) * seen, float(m.group(3)) * seen)
         elif section == "sound" and (m := SOUND_ROW.match(line)):
             # A second, mean, ms a second, peak (none for uploads)
             numbers["sound"][m.group(1)] = (float(m.group(2)), float(m.group(3)), float(m.group(5)),
