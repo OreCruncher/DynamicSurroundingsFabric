@@ -43,8 +43,11 @@ public abstract class SliderControl extends AbstractSliderButton {
 
     /**
      * Moves the slider to the given value (snapped to the step and clamped), applying it as dragging there would.
+     * Not named {@code setValue}: 26.3's {@code AbstractSliderButton} has a {@code setValue(double)} of its own, taking
+     * the bar's fraction, which its mouse and keys call; ours by that name overrode it, so a click read the mouse's
+     * fraction as a volume and showed Off.
      */
-    public void setValue(double value) {
+    public void moveTo(double value) {
         this.value = getRatio(value, this.min, this.max, this.step);
         this.applyValue();
         this.updateMessage();

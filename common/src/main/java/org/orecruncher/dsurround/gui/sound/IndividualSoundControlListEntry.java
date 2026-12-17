@@ -216,7 +216,7 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
         // Through the controls, so they show it. The slider writes the entry; the cycle button's setValue doesn't
         this.actionButton.setValue(action);
         this.config.action = action;
-        this.volume.setValue(volume);
+        this.volume.moveTo(volume);
         this.updateResetButton();
     }
 
