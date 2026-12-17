@@ -127,7 +127,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
     /**
      * Draws the frost once the level's main pass is closed, tested in the shader against a copy of the depth the pass
      * left, which is the only time one can be made. The particles are drawn before it; the breath writes no depth (it
-     * is drawn soft, see FrostBreathParticle), so it doesn't cut holes in the frost, though a particle that does write
+     * is drawn in the mist's layer, see FrostBreathParticle), so it doesn't cut holes in the frost, though a particle that does write
      * depth (vanilla's smoke) still can.
      */
     private void render() {

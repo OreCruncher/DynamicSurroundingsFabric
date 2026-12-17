@@ -60,6 +60,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-12-15: dust as motes against puffs (`dust-motes.json`)](#results-2026-12-15-dust-as-motes-against-puffs-dust-motesjson)
 - [Results, 2026-12-15: wind blown debris (`wind-debris.json`)](#results-2026-12-15-wind-blown-debris-wind-debrisjson)
 - [Results, 2026-12-16: the CPU fallback's quads in shares (`quads-split.json`)](#results-2026-12-16-the-cpu-fallbacks-quads-in-shares-quads-splitjson)
+- [Results, 2026-12-17: frost breath drawn plain](#results-2026-12-17-frost-breath-drawn-plain)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -2496,6 +2497,28 @@ On 4 CPUs (`runClientBenchPotatoCpu`, two shares), one share against two, stoppi
 - The shares pay on 4 CPUs too (snow at 32, 348 fps to 464), but for rain at range 32, even within the spread. The
   game's own threads don't show it: the other handlers' ticks are the same in both.
 - Results: `quads-split-20261216-082314` (one share), `-083715` (two).
+
+## Results, 2026-12-17: frost breath drawn plain
+
+The player's frost breath (`FrostBreathParticle`) was drawn in the soft mist layer and asked for the scene's depth
+copy as it ticked, so with Improved Transparency off a breath alone had the whole frame's depth copied each frame
+(`Scene Depth`), as on 1.12.2 (its 72d8ddb1). It is now drawn plain: vanilla's particle shader in the mist's layer
+(`SoftParticles.WATERFALL_MIST_FALLBACK`: depth tested, none written, drawn after the other particles, so the frost on
+a window behind it still shows), and asks for no copy. A probe, not kept: a snow platform at y 200 over snowy plains,
+noon, clear, waterfalls off in both runs (out of view, their mist kept the copy up: a first try near water had
+`Scene Depth` 0.03 ms with breath off too), breath on against off in one launch. NeoForge, OpenGL, 1920x1080, RX 7600,
+3 repeats of 30 s; the soft build was HEAD (b88e607d), the plain one the change, launched back to back.
+
+| build | breath-on GPU / CPU | breath-off GPU / CPU | on over off, GPU | Scene Depth | Particles: Mist |
+|---|---|---|---|---|---|
+| soft | 0.375 / 0.339 | 0.342 / 0.294 | +0.033 | 0.028 | 0.012 |
+| plain | 0.352 / 0.313 | 0.333 / 0.293 | +0.019 | — | 0.008 |
+
+- The copy is gone, and the drawing itself is cheaper without the soft shader. Clouds moved by 0.01-0.02 ms between
+  runs in both builds the other way (0.017 against 0.030 in the soft launch, 0.033 against 0.022 in the plain): set
+  aside, breath cost about 0.046 GPU ms a frame soft and 0.008 plain.
+- Breath is now cut off where it meets a block rather than fading, as vanilla's cloud particle is.
+- Results: `breath-probe-26-20261217-114209` (soft), `-114826` (plain); the near-water try `-105858`.
 
 ## Rerunning
 
