@@ -830,7 +830,12 @@ is known of 26.4.
     dimension; sky light). The sea level is the server's (sent in `CommonPlayerSpawnInfo` since 1.21.2), and below it
     by 8 blocks is underground (`BiomeScanner`), so a `seaLevel` rule is needed only where a dimension's noise settings
     give one that doesn't fit its ground. Up to 1.21.1 the client always had 63, and a low-lying modded dimension
-    played cave sounds everywhere (#118).
+    played cave sounds everywhere (#118). `sunAngle` (degrees, noon 0, midnight 180) holds the sun for a dimension whose
+    sun never moves, for every effect of ours: they all read it through `DayCycle.getCelestialAngle` (the day cycle, so
+    the `diurnal.*` variables and the clock, fog, frost, heat haze, clouds, halos, rainbows, the aurora), which asks
+    `DayCycle.fixedSunAngle` (set by `DimensionOracle`) first. The Twilight Forest never sets the game's sun angle,
+    whose default is noon, and draws a dark starry sky with no sun or moon: it is held at 180 (1.12.2's fixed 81 read
+    as sunset forever). Nothing of the game's reads it.
   - `/dsweather` holds the storm strength, the wind's speed and direction, a ground fog thickness, and the clouds'
     coverage and thickness (`clouds 0-100 [thickness]`) for testing;
     disconnecting clears them.

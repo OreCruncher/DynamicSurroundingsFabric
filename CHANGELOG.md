@@ -69,6 +69,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * Storm wind didn't blow in a biome another mod hands the world, or in a modded dimension's biome that isn't tagged with its dimension
   * The music manager showed its now playing toast for songs not heard, with the Music or Master slider at 0; it now shows once the song can be heard, as the game's own toast does
   * The volume slider in the individual sound settings jumped to Off when clicked and crept when dragged
+  * The Twilight Forest played its biomes' day sounds forever under its night sky; it is night there now (a dimension's `sunAngle` in `dimensions.json`)
 * **Visuals**
   * Beach waves skipped or doubled up along the shore as a storm built or eased
   * A wisp, dust devil or other world actor that failed was ticked again every tick, and the actors after it stood still; it is now dropped

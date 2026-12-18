@@ -5,7 +5,9 @@ package org.orecruncher.dsurround.runtime.oracle.impl;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.config.DimensionInfo;
+import org.orecruncher.dsurround.lib.time.DayCycle;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
 import org.orecruncher.dsurround.eventing.IClientLevelLoad;
 import org.orecruncher.dsurround.lib.function.CachingSupplier;
@@ -28,6 +30,9 @@ public final class DimensionOracle implements IDimensionOracle {
         // changes or if there is a resource reload.
         IClientLevelLoad.EVENT.register(_ -> this.dimensionInfo.clear(), HandlerPriority.HIGH);
         IReloadEvent.EVENT.register((_, _) -> this.dimensionInfo.clear(), HandlerPriority.HIGH);
+
+        // Every effect reads the sun through DayCycle; a dimension's sunAngle holds it there, in the client's level
+        DayCycle.fixedSunAngle = level -> level == GameUtils.getMC().level ? this.dimensionInfo.get().sunAngle() : null;
     }
 
     public Identifier name() {
@@ -89,5 +94,10 @@ public final class DimensionOracle implements IDimensionOracle {
     @Override
     public float heatHaze() {
         return this.dimensionInfo.get().heatHaze();
+    }
+
+    @Override
+    public @Nullable Float sunAngle() {
+        return this.dimensionInfo.get().sunAngle();
     }
 }

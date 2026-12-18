@@ -5,6 +5,7 @@ package org.orecruncher.dsurround.runtime.oracle;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 public interface IDimensionOracle {
     /**
@@ -73,4 +74,10 @@ public interface IDimensionOracle {
      * How strong the heat haze is everywhere here, 0 to 1 (the Nether's air wavers); 0 for none
      */
     float heatHaze();
+
+    /**
+     * Where the sun always is here for the mod's effects, in degrees, noon 0 (sunAngle in dimensions.json), for a
+     * dimension whose sun never moves; null where the game's sun angle says
+     */
+    @Nullable Float sunAngle();
 }
