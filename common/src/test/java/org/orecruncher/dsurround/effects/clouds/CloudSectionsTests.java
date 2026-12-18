@@ -189,6 +189,41 @@ public class CloudSectionsTests {
     }
 
     @Test
+    void buildsTheQueueOverFrames() {
+        var cover = CloudCover.of(0.6F, 0F, AFTERNOON, 0.7F, 0.6F);
+        var field = new CloudField();
+        field.update(cover, 0, 0, RADIUS, 0, 1F, 0F, 0, 0, 1);
+        var sections = new CloudSections();
+        sections.update(field);
+        long tick = 100;
+        int spread = 0;
+        for (int round = 0; round < 60; round++) {
+            // A few ticks of change, as the handler finds them (every 3), the grid moving now and then
+            for (int t = 0; t < 3; t++, tick++)
+                field.update(cover, round / 7, -round / 11, RADIUS, tick * (20D / 3000D), 1F, 0F, tick, (int) (tick % 20), 20);
+            sections.queue(field);
+            int queued = sections.pending();
+            // Half of the time given, then a tick of change with the grid perhaps moved, before the rest; now and
+            // then the next queue comes before this one is done
+            int built = sections.drain(field, 0.5F);
+            assertTrue(built <= (queued + 1) / 2 + 1, built + " of " + queued + " at half the time");
+            if (queued > 3)
+                spread++;
+            field.update(cover, (round + 1) / 7, -round / 11, RADIUS, tick * (20D / 3000D), 1F, 0F, tick, (int) (tick % 20), 20);
+            tick++;
+            if (round % 5 == 4)
+                continue;
+            sections.drain(field, 1F);
+            assertEquals(0, sections.pending());
+            // What changed since it was queued, and the move, the next queue brings in
+            sections.queue(field);
+            sections.drain(field, 1F);
+            assertMatches(field, sections);
+        }
+        assertTrue(spread > 10, "the queues had something to spread: " + spread);
+    }
+
+    @Test
     void startsAgainWhenTheFieldDoes() {
         var field = new CloudField();
         field.update(new CloudCover(1F, 0F, 8F, 8F, 0F, 0F), 0, 0, RADIUS, 0, 1F, 0F, 0, 0, 1);

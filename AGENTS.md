@@ -818,8 +818,11 @@ is known of 26.4.
     rebuild copies and uploads only the sections built; packed once a third is free), as `POSITION_TEX_COLOR`. Each
     slot's used part is drawn as a run of its own in one `multiDrawIndexed` (OpenGL has it); without a multi-draw
     (Vulkan on AMD's driver) every slot is drawn whole in one draw, the room zeros that draw nothing, as a draw a slot
-    cost 0.2 ms of CPU. In a storm most cells change each turn, so a
-    rebuild builds over half the sections (timer `- Sections`, under `Clouds`, which times building and drawing).
+    cost 0.2 ms of CPU. In a storm most cells change each turn, so the changed sections found every `SECTION_TICKS`
+    are over half of them: they are queued nearest the camera first and built over the next `SPREAD_TICKS`, a share
+    each frame (`CloudSections.queue`/`drain`, the share counted from the queuing frame's partial tick), and a pack
+    reuses a spare buffer (allocating one each time was its 1-3 ms). Only a new grid is built at once. Timer
+    `- Sections`, under `Clouds`, which times building and drawing.
     1.21.1's Cloud Distance option
     (`weatherOptions.cloudDistance`) isn't here: vanilla's is.
   - Per dimension (`dimensions.json`): `particleWeather`, `simulateWind`, `groundFog` and `dynamicClouds`, guessed when

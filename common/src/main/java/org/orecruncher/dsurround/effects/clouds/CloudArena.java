@@ -5,8 +5,9 @@ package org.orecruncher.dsurround.effects.clouds;
 
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import org.lwjgl.BufferUtils;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import org.jetbrains.annotations.Nullable;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
@@ -74,6 +75,11 @@ final class CloudArena {
 
     private ByteBuffer buffer = allocate(16 * 1024);
     private long address = MemoryUtil.memAddress(this.buffer);
+    // What the slots are packed into, kept to be used again, as the buffer is after: allocating a new one each time
+    // (megabytes, zeroed by Java) was most of a pack's 1-3 ms; and how far into it was written when it was last used
+    @Nullable
+    private ByteBuffer spare;
+    private int spareEnd;
     // The vertices handed out to slots, used or not; those in use; those in free slots
     private int end;
     private int live;
@@ -175,6 +181,8 @@ final class CloudArena {
         MemoryUtil.memCopy(this.address, to, (long) this.buffer.capacity());
         this.buffer = bigger;
         this.address = to;
+        // The spare is the old size: one of the new size is made at the next pack
+        this.spare = null;
         this.moved();
     }
 
@@ -186,7 +194,12 @@ final class CloudArena {
     void packIfSparse(Iterable<Slot> slots) {
         if (!this.isSparse())
             return;
-        var packed = allocate(this.buffer.capacity() / VERTEX_BYTES);
+        var packed = this.spare;
+        int stale = this.spareEnd;
+        if (packed == null || packed.capacity() != this.buffer.capacity()) {
+            packed = allocate(this.buffer.capacity() / VERTEX_BYTES);
+            stale = 0;
+        }
         long to = MemoryUtil.memAddress(packed);
         this.used.clear();
         this.runsChanged = true;
@@ -196,11 +209,19 @@ final class CloudArena {
                 continue;
             MemoryUtil.memCopy(this.address + (long) slot.offset * VERTEX_BYTES, to + (long) at * VERTEX_BYTES,
                     (long) slot.used * VERTEX_BYTES);
+            // The room it doesn't use is zeros, whatever the spare held there
+            if (at < stale)
+                MemoryUtil.memSet(to + (long) (at + slot.used) * VERTEX_BYTES, 0, (long) (SIZES[slot.size] - slot.used) * VERTEX_BYTES);
             slot.offset = at;
             if (slot.used > 0)
                 this.used.put(at, slot.used);
             at += SIZES[slot.size];
         }
+        // Past the slots, zeros, as room is taken from there
+        if (stale > at)
+            MemoryUtil.memSet(to + (long) at * VERTEX_BYTES, 0, (long) (stale - at) * VERTEX_BYTES);
+        this.spare = this.buffer;
+        this.spareEnd = this.end;
         this.buffer = packed;
         this.address = to;
         this.end = at;

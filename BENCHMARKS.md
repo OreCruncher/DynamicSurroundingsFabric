@@ -2561,13 +2561,47 @@ GPU / CPU ms, the two repeats:
 | overcast | 0.110, 0.099 / 0.034, 0.029 | 0.074, 0.071 / 0.027, 0.021 | 0.164, 0.145 / 0.040, 0.027 | 0.139, 0.132 / 0.207, 0.195 | 0.156, 0.156 / 0.040, 0.032 |
 | towers | 0.075, 0.076 / 0.020, 0.020 | 0.055, 0.058 / 0.019, 0.022 | 0.113, 0.105 / 0.028, 0.027 | 0.106, 0.111 / 0.148, 0.144 | 0.113, 0.117 / 0.029, 0.028 |
 
-- OpenGL: a third off the clouds' GPU time in a storm. The frames gained more than that (overcast 1006 to 1204 fps),
-  more than the clouds can account for: the session's drift.
+- OpenGL: this pair overstates it. The padded draw ran first, and in every pair that evening the second launch read
+  faster, GPU timers too (the frames gained far more than the clouds could give, overcast 1006 to 1204 fps). Run again
+  the next morning the other way round, runs, padded, runs (`clouds-probe-20261218-045353`, `-050325`, `-051300`),
+  Clouds GPU / CPU ms:
+
+  | scene | runs | padded | runs again |
+  |---|---|---|---|
+  | fair | 0.022 / 0.017 | 0.024 / 0.013 | 0.019 / 0.017 |
+  | overcast | 0.073 / 0.028 | 0.091 / 0.024 | 0.073 / 0.029 |
+  | towers | 0.053 / 0.020 | 0.061 / 0.015 | 0.057 / 0.021 |
+
+  The two runs launches agree, so the runs take about a fifth off the clouds' GPU time in a storm (0.018 ms overcast),
+  a tenth in towers and nothing in fair weather, for about 0.005 ms more CPU. The frame's GPU follows it (overcast
+  0.479 and 0.483 against 0.506 ms).
 - AMD's Vulkan driver has no multi-draw (`multiDrawDirectSeparate` and `Interleaved` both false). A draw a slot (about
   400 a part, three passes) took 0.15-0.2 ms of CPU for 0.01-0.025 of GPU, so without a multi-draw every slot is drawn
   whole, as before. The interleaved path (Vulkan's `VK_EXT_multi_draw`) is untried: no card here has it.
 - Results: OpenGL `clouds-probe-20261217-173010` (padded), `-173946` (runs); Vulkan `-180343` (padded), `-181314` (a
   draw a slot), `-182607` (the fallback).
+
+### Built over frames
+
+Each rebuild still built every changed section at once, over half of them in a storm, 1-5 ms in one frame. Now the
+sections found changed every 3 ticks are queued, nearest the camera first, and built over the next 2 ticks, a share
+each frame. A temporary log of every frame over 1 ms then showed what was left: the frame queuing them built up to half
+(the share counted from the tick, not the frame's partial tick: fixed), and packs, 1-3.4 ms each, many a minute, most of
+it allocating a new buffer of the arena's size (megabytes, zeroed by Java) each time: packs now go back and forth
+between the buffer and a kept spare. Same scenes, HEAD (407a7092) then the change, back to back; worst `- Sections`
+frame each second, median, p90 and max over the recording's seconds, ms:
+
+| scene | before | after |
+|---|---|---|
+| fair | 0.38 / 0.67 / 1.05, 0.38 / 3.28 / 4.38 | 0.08 / 0.11 / 0.17, 0.10 / 0.35 / 0.67 |
+| overcast | 2.00 / 5.08 / 8.56, 1.20 / 3.79 / 6.20 | 0.20 / 1.36 / 2.70, 0.12 / 0.49 / 0.75 |
+| towers | 1.25 / 1.66 / 32.9, 0.80 / 1.25 / 1.46 | 0.11 / 0.19 / 1.34, 0.11 / 0.17 / 1.00 |
+
+- `- Sections` per frame on average is unchanged (0.015, 0.008 overcast): the same work, spread.
+- The second launch of a pair read faster all evening, frames and GPU timers too (Clouds GPU 0.105 to 0.075 here, with
+  nothing changed on the GPU side), so the frame rates of these pairs aren't the change's.
+- Results: `clouds-probe-20261217-224130` (before), `-225102` (after); the first try `-214510`/`-215444`, with the
+  share's fix `-220841`.
 
 ## Rerunning
 
