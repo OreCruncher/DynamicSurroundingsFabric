@@ -159,7 +159,11 @@ public enum KnownMod {
     /**
      * Particular Reforged: small effects of its own, among them bushes tumbling across dry sandy biomes
      */
-    PARTICULAR(true, "particular");
+    PARTICULAR(true, "particular"),
+    /**
+     * Vampirism (NeoForge): its vampires, players among them, don't breathe, so they show no breath
+     */
+    VAMPIRISM(true, "vampirism");
 
     private final boolean showInDiagnostics;
     private final List<String> ids;

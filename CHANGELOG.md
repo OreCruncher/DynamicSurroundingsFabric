@@ -77,6 +77,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * Village wells, and other shafts where still water sits over flowing water, made froth deep under the water, where it floated against the walls
   * Biome fog colors weren't shown: the fog in swamps, bogs, frozen oceans, deserts and badlands is tinted again, blended over the biomes around the player
   * Damp spots from the rain could hang past the edge of their block, darkening the water by a shore or floating past a ledge
+  * A Vampirism vampire breathed frost in the cold and bubbles under water; vampires don't breathe
 * **Commands and diagnostics**
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines
   * Under a Turkish locale, the music manager's commands and the overlay's sound type titles went wrong (names were cased in the player's language)
