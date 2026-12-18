@@ -161,6 +161,10 @@ public enum KnownMod {
      */
     PARTICULAR(true, "particular"),
     /**
+     * AmbientSounds (CreativeMD's): biome loops of its own, so the mod's biome tracks stand aside where it plays
+     */
+    AMBIENT_SOUNDS(true, "ambientsounds"),
+    /**
      * Vampirism (NeoForge): its vampires, players among them, don't breathe, so they show no breath
      */
     VAMPIRISM(true, "vampirism");

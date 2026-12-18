@@ -145,7 +145,13 @@ public enum FeatureConflict {
     /**
      * A seasons mod provides the seasons
      */
-    SIMULATED_SEASONS("Simulated seasons", Overriding.NEVER, SERENE_SEASONS, ECLIPTIC_SEASONS);
+    SIMULATED_SEASONS("Simulated seasons", Overriding.NEVER, SERENE_SEASONS, ECLIPTIC_SEASONS),
+    /**
+     * AmbientSounds plays biome loops of its own (forests, plains, oceans, wind, caves, underwater), so the mod's
+     * background loops stand aside, the calls (birds and other animals) staying: in the dimensions it plays in only,
+     * as the handler asks of {@code AmbientSoundsCompat} (where it is silent, ours play). From the 1.12.2 line.
+     */
+    BIOME_TRACKS("Biome tracks (the biomes' background loops)", AMBIENT_SOUNDS);
 
     /**
      * Whether a player can have a feature not stand aside with its mod installed
@@ -245,6 +251,7 @@ public enum FeatureConflict {
             case WEATHER_FOG -> List.of("fogOptions.enableWeatherFog");
             case FOG_EFFECTS -> List.of("fogOptions.enableFogEffects");
             case SIMULATED_SEASONS -> List.of("seasonOptions.simulated.enableSimulatedSeasons");
+            case BIOME_TRACKS -> List.of("soundOptions.enableBiomeTracks");
             // Tumbleweeds have no setting of their own: the wind debris one also turns the rest of the debris on
             case RAIN_RIPPLES, DAMP_SPOTS, WAKE_RINGS, BURNING_MOB_LIGHT, SOFT_PARTICLES, TUMBLEWEEDS -> List.of();
         };
