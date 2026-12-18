@@ -82,6 +82,11 @@ public final class PerformanceOverlay extends AbstractOverlay {
     private final List<String> values = new ArrayList<>();
     private int labelWidth;
     private int valueWidth;
+    private final DiagnosticsOverlay diagnostics;
+
+    public PerformanceOverlay(DiagnosticsOverlay diagnostics) {
+        this.diagnostics = diagnostics;
+    }
 
     /**
      * Shows or hides it, for this session
@@ -173,7 +178,9 @@ public final class PerformanceOverlay extends AbstractOverlay {
 
     @Override
     public void render(GuiGraphicsExtractor context, float partialTick) {
-        if (!shown || this.rows.isEmpty() || !GameUtils.isInGame() || GameUtils.getMC().getDebugOverlay().showDebugScreen())
+        // Stands aside for the F3 screen and the mod's diagnostics overlay, whose text takes the same edge
+        if (!shown || this.rows.isEmpty() || !GameUtils.isInGame() || GameUtils.getMC().getDebugOverlay().showDebugScreen()
+                || this.diagnostics.isShowingText())
             return;
         var font = GameUtils.getTextRenderer();
         int lineHeight = font.lineHeight + 2;

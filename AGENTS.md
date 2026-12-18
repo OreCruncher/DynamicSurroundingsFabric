@@ -177,7 +177,8 @@ is known of 26.4.
   `/dsperf overlay on|off` (`gui/overlay/PerformanceOverlay`, session only; rows in `PerformanceGauge`, tested): the
   frame, GPU and CPU (blue labels, a line under them), the mod's total, each top-level timer, and each tick handler's
   `TimerEMA` (`Handlers.forEachTickTime`; where beach foam, rings and footprints show, drawn in vanilla's particle
-  layers); a timer gone stale stays 5 s grayed with its last value, out of the total. The hint, an over-budget report
+  layers); a timer gone stale stays 5 s grayed with its last value, out of the total. Hidden while the diagnostics
+  overlay's text shows (`DiagnosticsOverlay.isShowingText`), as both take the left edge. The hint, an over-budget report
   and the follow-up link the docs page (`PerformanceAdvisor.HELP_URL`, DynamicSurroundingsDocs
   `troubleshooting/performance.rst`; `/dsperf help` too): a change to the chat or the overlay goes on that page.
 - Profiling: `/dsprofile [scene] [seconds]` records a JFR file, zipped, to `config/dsurround/profiles` with the mod's
