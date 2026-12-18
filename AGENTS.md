@@ -814,7 +814,11 @@ is known of 26.4.
     the same clouds: they drift with `runtime/weather/UpperWind` and change shape by the game time alone (never a
     session's ticks or the player's wind), and each cell's cover follows the biome under it. Quads are kept in 4x4-cell
     `CloudSections`, rebuilt only where cells changed (at most every `SECTION_TICKS`), positions from an anchor cell so
-    they survive the grid moving; uploaded as they are (`POSITION_TEX_COLOR`). 1.21.1's Cloud Distance option
+    they survive the grid moving, each section in slots of its own (`CloudArena`, a settled and a changing one: a
+    rebuild copies and uploads only the sections built, the room in a slot zeros that draw nothing, so each part is
+    one draw; packed once a third is free), as `POSITION_TEX_COLOR`. In a storm most cells change each turn, so a
+    rebuild builds over half the sections (timer `- Sections`, under `Clouds`, which times building and drawing).
+    1.21.1's Cloud Distance option
     (`weatherOptions.cloudDistance`) isn't here: vanilla's is.
   - Per dimension (`dimensions.json`): `particleWeather`, `simulateWind`, `groundFog` and `dynamicClouds`, guessed when
     absent (`DimensionInfo.drawsOwnWeather`/`drawsOwnClouds`: NeoForge's custom weather and clouds renderers for the

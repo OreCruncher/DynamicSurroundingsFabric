@@ -51,6 +51,7 @@ public final class RenderTimers {
             FrostRenderer.RENDER_TIMER,
             LightningRenderer.RENDER_TIMER,
             CloudRenderer.RENDER_TIMER,
+            CloudRenderer.SECTIONS_TIMER,
             CloudRenderer.FIELD_TIMER,
             SoftParticles.DEPTH_TIMER,
             PointLights.RENDER_TIMER,

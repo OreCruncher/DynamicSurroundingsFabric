@@ -256,13 +256,27 @@ public class CloudHandler extends AbstractClientHandler {
         int color = this.preparedColor;
         Vec3 camera = this.preparedCamera;
         float partialTick = this.preparedPartialTick;
+        CloudRenderer.RENDER_TIMER.begin();
+        try {
+            this.draw(level, color, camera, partialTick);
+        } finally {
+            CloudRenderer.RENDER_TIMER.end();
+        }
+    }
+
+    private void draw(ClientLevel level, int color, Vec3 camera, float partialTick) {
         double camX = camera.x, camY = camera.y, camZ = camera.z;
 
         // The quads of the cells that changed, every few ticks: a change's fade is timed from when it happened, so
-        // one built a tick or two late only shows it a little way in
-        if (this.ticks - this.sectionsBuilt >= SECTION_TICKS || this.sections.sections() == 0) {
-            if (this.sections.update(this.field))
-                this.sectionsBuilt = this.ticks;
+        // one built a tick or two late only shows it a little way in. Timed every frame, so its time is a frame's
+        CloudRenderer.SECTIONS_TIMER.begin();
+        try {
+            if (this.ticks - this.sectionsBuilt >= SECTION_TICKS || this.sections.sections() == 0) {
+                if (this.sections.update(this.field))
+                    this.sectionsBuilt = this.ticks;
+            }
+        } finally {
+            CloudRenderer.SECTIONS_TIMER.end();
         }
 
         this.upperWind.drift(level.getGameTime() + partialTick, this.drawnDrift);

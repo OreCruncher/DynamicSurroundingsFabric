@@ -2520,6 +2520,36 @@ noon, clear, waterfalls off in both runs (out of view, their mist kept the copy 
 - Breath is now cut off where it meets a block rather than fading, as vanilla's cloud particle is.
 - Results: `breath-probe-26-20261217-114209` (soft), `-114826` (plain); the near-water try `-105858`.
 
+## Results, 2026-12-17: the clouds' sections uploaded in slots
+
+The field's tick (`- Field *`, 0.2 ms a tick in every scene) isn't what made storms uneven: the rebuild of the cells'
+quads is. A new timer, `- Sections` under `Clouds` (now building and drawing), and a log, not kept, showed it. In a
+storm most cells change by a block each 20-tick turn, and again as the fade ends, so every rebuild (every
+`SECTION_TICKS`, 3) built about 340 of the 625 sections, up to about 590: 2.3 ms, 6.8 at worst (11 seen), then laid
+every section's vertices out again (0.4-1 ms for about 140k vertices) and uploaded the whole 3.4 MB. A frame in 200 at
+1200 fps, so the averages hid it; at 60 fps it is a hitch several times a second.
+
+Now each section keeps its vertices in slots of its own (`CloudArena`), so a rebuild copies and uploads only the
+sections it built, and the mesh writes vertices straight into memory. What a slot doesn't use is zeros (quads with no
+area), so each part is still one draw: in a storm the settled part draws about 1.4 times the vertices it holds (room
+in slots and free slots; packed once a third is free, every 6-7 s in a storm). `clouds.json`'s dynamic runs,
+NeoForge, OpenGL, 1920x1080, RX 7600, 2 repeats of 60 s; the old code with the new timers, then the new, launched
+back to back. Worst frame each second is the `- Sections` timer's peak, over each recording's seconds:
+
+| scene | build | frame GPU / CPU | Clouds GPU / CPU | - Sections CPU | worst frame each second, median / p90 / max |
+|---|---|---|---|---|---|
+| overcast | before | 0.578 / 0.552 | 0.089 / 0.042 | 0.025 | 3.6, 2.8 / 8.3, 5.0 / 9.4, 8.0 |
+| overcast | after | 0.532 / 0.487 | 0.094 / 0.026 | 0.009 | 2.1, 0.7 / 5.3, 4.6 / 5.9, 5.8 |
+| towers | before | 0.554 / 0.548 | 0.074 / 0.030 | 0.013 | 2.0, 1.4 / 2.3, 2.1 / 2.8, 14.2 |
+| towers | after | 0.512 / 0.500 | 0.057 / 0.021 | 0.005 | 0.8, 0.9 / 1.0, 1.2 / 1.4, 3.3 |
+
+- The building itself (`CloudMesh`, the cells and their sides) is most of what is left: a section is still built
+  whole for one cell changed. Spreading builds over frames is the next step, if storms still hitch.
+- The padding's GPU cost is within the runs' spread: an earlier version drawing 1.5 and 4.8 times the vertices (half
+  octave slots, holes reused only by their own size) showed +0.01-0.015 ms against before.
+- Results: `clouds-probe-20261217-150234` (before), `-151206` (after); the first A/B `-143805`/`-144739`; the timers
+  alone `-135829`; the log `-141038`.
+
 ## Rerunning
 
 - Run every scenario from a clean tree, the machine otherwise idle, and note the commit. On 26.3 `sound.json` once

@@ -89,7 +89,14 @@ public final class CloudRenderer {
      */
     public static final List<ModShader> SHADERS = List.of(DEPTH, SETTLED, CHANGING);
 
+    /**
+     * Building the quads of the cells that changed and drawing them (see CloudHandler, which times both)
+     */
     public static final RenderTimer RENDER_TIMER = new RenderTimer("Clouds");
+    /**
+     * Of that, building the quads again: every frame, nothing on most, as cells change every few ticks
+     */
+    public static final RenderTimer SECTIONS_TIMER = new RenderTimer("- Sections");
     /**
      * How long working out the clouds again takes, on the CPU: every tick, a share of the cells at a time, on the tick
      * rather than while drawing, so it is timed apart (see CloudHandler)
@@ -99,16 +106,55 @@ public final class CloudRenderer {
     // How many cells before the grid's edge the clouds fade out over, wherever the fog is
     private static final int EDGE_FADE_CELLS = 3;
 
-    @Nullable
-    private static GpuBuffer settled;
-    @Nullable
-    private static GpuBuffer changing;
+    private static final Part SETTLED_PART = new Part("settled");
+    private static final Part CHANGING_PART = new Part("changing");
     // One buffer rewritten each frame, not a MappableRingBuffer: rotating that one sets a fence, which held the GPU idle
     // for 2 ms a frame after the aurora on 1.21.11 (AMD)
     @Nullable
     private static GpuBuffer cloudInfo;
-    // The sections' version the buffers were uploaded from
-    private static int uploadedVersion = -1;
+
+    /**
+     * A part's vertex buffer, kept as its {@link CloudArena} is: only what changed is uploaded
+     */
+    private static final class Part implements CloudArena.Gpu {
+        private final String name;
+        @Nullable
+        GpuBuffer buffer;
+        // The arena's generation the buffer is up to date with
+        int generation = -1;
+
+        Part(String name) {
+            this.name = name;
+        }
+
+        void sync(CloudArena arena) {
+            this.generation = arena.sync(this, this.generation);
+        }
+
+        @Override
+        public boolean ensure(int bytes) {
+            if (this.buffer != null && this.buffer.size() >= bytes)
+                return false;
+            if (this.buffer != null)
+                this.buffer.close();
+            this.buffer = RenderSystem.getDevice().createBuffer(() -> "Dynamic Surroundings clouds, " + this.name,
+                    GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, bytes);
+            return true;
+        }
+
+        @Override
+        public void write(int offset, ByteBuffer data) {
+            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(this.buffer.slice(offset, data.remaining()), data);
+        }
+
+        void release() {
+            if (this.buffer != null) {
+                this.buffer.close();
+                this.buffer = null;
+            }
+            this.generation = -1;
+        }
+    }
 
     private CloudRenderer() {
     }
@@ -151,23 +197,18 @@ public final class CloudRenderer {
             return false;
         if (sections.settledVertices() + sections.changingVertices() == 0)
             return true;
-        RENDER_TIMER.begin();
-        try {
-            return SETTLED.run(() -> draw(sections, offsetX, offsetY, offsetZ, red, green, blue, now, edge, lights), () -> {});
-        } finally {
-            RENDER_TIMER.end();
-        }
+        return SETTLED.run(() -> draw(sections, offsetX, offsetY, offsetZ, red, green, blue, now, edge, lights), () -> {});
     }
 
     private static void draw(CloudSections sections, float offsetX, float offsetY, float offsetZ, float red, float green,
                              float blue, double now, float edge, CloudLights lights) {
-        if (uploadedVersion != sections.version()) {
-            settled = upload(settled, sections.settled(), sections.settledVertices(), "settled");
-            changing = upload(changing, sections.changing(), sections.changingVertices(), "changing");
-            uploadedVersion = sections.version();
-        }
-        int settledQuads = sections.settledVertices() / 4;
-        int changingQuads = sections.changingVertices() / 4;
+        SETTLED_PART.sync(sections.settled());
+        CHANGING_PART.sync(sections.changing());
+        // Every slot is drawn, what they don't use being quads with no area
+        int settledQuads = sections.settled().extent() / 4;
+        int changingQuads = sections.changing().extent() / 4;
+        var settled = SETTLED_PART.buffer;
+        var changing = CHANGING_PART.buffer;
 
         if (cloudInfo == null)
             cloudInfo = RenderSystem.getDevice().createBuffer(() -> "Dynamic Surroundings clouds UBO", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, CLOUD_INFO_SIZE);
@@ -217,46 +258,18 @@ public final class CloudRenderer {
                 pass.drawIndexed(6 * changingQuads, 1, 0, 0, 0);
             }
         }
-        RENDER_TIMER.count(settledQuads + changingQuads);
-    }
-
-    /**
-     * Uploads vertices laid out as POSITION_TEX_COLOR to a vertex buffer, made or grown as needed; none leaves the
-     * buffer as it was, as it isn't drawn
-     */
-    @Nullable
-    private static GpuBuffer upload(@Nullable GpuBuffer buffer, ByteBuffer vertices, int count, String part) {
-        if (count == 0)
-            return buffer;
-        int bytes = count * CloudSections.VERTEX_BYTES;
-        var device = RenderSystem.getDevice();
-        if (buffer == null || buffer.size() < bytes) {
-            if (buffer != null)
-                buffer.close();
-            // Room to grow, so clouds building up don't make a new buffer every few ticks
-            buffer = device.createBuffer(() -> "Dynamic Surroundings clouds, " + part, GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
-                    bytes + bytes / 2);
-        }
-        device.createCommandEncoder().writeToBuffer(buffer.slice(), vertices.duplicate().limit(vertices.position() + bytes));
-        return buffer;
+        RENDER_TIMER.count((sections.settledVertices() + sections.changingVertices()) / 4);
     }
 
     /**
      * Lets go of the vertex buffers, as when leaving a world
      */
     public static void release() {
-        if (settled != null) {
-            settled.close();
-            settled = null;
-        }
-        if (changing != null) {
-            changing.close();
-            changing = null;
-        }
+        SETTLED_PART.release();
+        CHANGING_PART.release();
         if (cloudInfo != null) {
             cloudInfo.close();
             cloudInfo = null;
         }
-        uploadedVersion = -1;
     }
 }

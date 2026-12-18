@@ -46,6 +46,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * The scene's depth is copied only while mist, steam, flames or lights are about to use it, not every frame: up to 0.2 ms of GPU time a frame at 4K
     * Frost breath is drawn plain, so a breath alone no longer has it copied
   * With "Rain, snow and dust on the GPU" off, the weather is built on up to three threads, and a build that falls behind no longer holds up the next frame: snow at the farthest range took 1.9 ms of each frame, now 0.8
+  * Dynamic clouds upload only the parts of the sky that changed: in a storm the frame they were rebuilt on took 3-8 ms more, a few times a second, now about 1-5
 * **Commands and diagnostics**
   * `/dsconflicts` also lists the effects an error turned off this session and the errors logged where a feature carried on, so "why isn't this working?" doesn't need the log
   * The diagnostics overlay's sound lines name a sound's volume group (Biomes, Animals...) beside its game slider: `ambient/biomes`
