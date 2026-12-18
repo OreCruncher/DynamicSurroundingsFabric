@@ -21,6 +21,8 @@ import com.mojang.renderpearl.api.pipeline.UniformType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.effects.ModShader;
@@ -28,6 +30,7 @@ import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.lib.Library;
 
 import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -127,8 +130,72 @@ public final class CloudRenderer {
             this.name = name;
         }
 
+        // Its slots' used parts, as draws: each from index 0 of the quads' index buffer, at its slot's first vertex.
+        // Kept both ways a multi-draw takes them, made again when the runs change
+        private int runsVersion = -1;
+        private int draws;
+        private IntBuffer indexCounts = BufferUtils.createIntBuffer(0);
+        private IntBuffer vertexOffsets = BufferUtils.createIntBuffer(0);
+        private PointerBuffer firstIndexOffsets = BufferUtils.createPointerBuffer(0);
+        // firstIndex, indexCount, vertexOffset for each draw (VkMultiDrawIndexedInfoEXT)
+        private IntBuffer interleaved = BufferUtils.createIntBuffer(0);
+
+        // Vertices up to the last slot, drawn at once where there is no multi-draw
+        private int extent;
+
         void sync(CloudArena arena) {
             this.generation = arena.sync(this, this.generation);
+            this.extent = arena.extent();
+            if (arena.runsVersion() == this.runsVersion)
+                return;
+            this.runsVersion = arena.runsVersion();
+            var firsts = arena.firsts();
+            var counts = arena.counts();
+            int n = firsts.remaining();
+            if (this.indexCounts.capacity() < n) {
+                int room = n + n / 2;
+                this.indexCounts = BufferUtils.createIntBuffer(room);
+                this.vertexOffsets = BufferUtils.createIntBuffer(room);
+                // Zeros: every draw starts at the index buffer's start
+                this.firstIndexOffsets = BufferUtils.createPointerBuffer(room);
+                this.interleaved = BufferUtils.createIntBuffer(room * 3);
+            }
+            this.indexCounts.clear();
+            this.vertexOffsets.clear();
+            this.interleaved.clear();
+            for (int i = 0; i < n; i++) {
+                int first = firsts.get(firsts.position() + i);
+                int indexCount = counts.get(counts.position() + i) / 4 * 6;
+                this.indexCounts.put(indexCount);
+                this.vertexOffsets.put(first);
+                this.interleaved.put(0).put(indexCount).put(first);
+            }
+            this.indexCounts.flip();
+            this.vertexOffsets.flip();
+            this.interleaved.flip();
+            this.firstIndexOffsets.clear().limit(n);
+            this.draws = n;
+        }
+
+        /**
+         * Draws each slot's used part in one call where the device has a multi-draw, OpenGL's or Vulkan's. Otherwise
+         * every slot whole in one draw, the room being quads of no area: a draw a slot cost 0.2 ms of CPU a frame
+         * (Vulkan on AMD has no multi-draw)
+         */
+        void draw(RenderPass pass) {
+            var info = RenderSystem.getDevice().getDeviceInfo();
+            if (info.features().multiDrawDirectSeparate()) {
+                pass.multiDrawIndexed(this.firstIndexOffsets, this.indexCounts, this.vertexOffsets, this.draws);
+            } else if (info.features().multiDrawDirectInterleaved()) {
+                int most = Math.max(1, info.limits().maxMultiDrawDirectInterleavedDrawCount());
+                for (int from = 0; from < this.draws; from += most) {
+                    int n = Math.min(most, this.draws - from);
+                    var part = this.interleaved.duplicate().position(from * 3).limit((from + n) * 3);
+                    pass.multiDrawIndexed(part.slice(), 1, 0, n);
+                }
+            } else {
+                pass.drawIndexed(this.extent / 4 * 6, 1, 0, 0, 0);
+            }
         }
 
         @Override
@@ -153,6 +220,7 @@ public final class CloudRenderer {
                 this.buffer = null;
             }
             this.generation = -1;
+            this.runsVersion = -1;
         }
     }
 
@@ -204,9 +272,9 @@ public final class CloudRenderer {
                              float blue, double now, float edge, CloudLights lights) {
         SETTLED_PART.sync(sections.settled());
         CHANGING_PART.sync(sections.changing());
-        // Every slot is drawn, what they don't use being quads with no area
-        int settledQuads = sections.settled().extent() / 4;
-        int changingQuads = sections.changing().extent() / 4;
+        // Each slot's used part, as a draw of its own
+        int settledQuads = sections.settledVertices() / 4;
+        int changingQuads = sections.changingVertices() / 4;
         var settled = SETTLED_PART.buffer;
         var changing = CHANGING_PART.buffer;
 
@@ -234,7 +302,13 @@ public final class CloudRenderer {
         var target = minecraft.gameRenderer.mainRenderTarget();
         var transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
         var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-        var indexBuffer = indices.getBuffer(6 * Math.max(settledQuads, changingQuads));
+        // As many as the largest slot holds, as every draw starts at the index buffer's start; with no multi-draw,
+        // every slot is drawn at once
+        var features = RenderSystem.getDevice().getDeviceInfo().features();
+        boolean runs = features.multiDrawDirectSeparate() || features.multiDrawDirectInterleaved();
+        int most = runs ? Math.max(sections.settled().longestRun(), sections.changing().longestRun())
+                : Math.max(sections.settled().extent(), sections.changing().extent());
+        var indexBuffer = indices.getBuffer(6 * most / 4);
 
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
                 .createRenderPass(() -> "Dynamic Surroundings clouds", target.getColorTextureView(), Optional.empty(),
@@ -247,15 +321,15 @@ public final class CloudRenderer {
                 // Their depth, then their color where they are nearest
                 pass.setVertexBuffer(0, settled.slice());
                 pass.setPipeline(RenderSystem.getCompiledPipeline(DEPTH.pipeline()));
-                pass.drawIndexed(6 * settledQuads, 1, 0, 0, 0);
+                SETTLED_PART.draw(pass);
                 pass.setPipeline(RenderSystem.getCompiledPipeline(SETTLED.pipeline()));
-                pass.drawIndexed(6 * settledQuads, 1, 0, 0, 0);
+                SETTLED_PART.draw(pass);
             }
             if (changingQuads > 0 && changing != null) {
                 // Over them, fading, writing no depth
                 pass.setVertexBuffer(0, changing.slice());
                 pass.setPipeline(RenderSystem.getCompiledPipeline(CHANGING.pipeline()));
-                pass.drawIndexed(6 * changingQuads, 1, 0, 0, 0);
+                CHANGING_PART.draw(pass);
             }
         }
         RENDER_TIMER.count((sections.settledVertices() + sections.changingVertices()) / 4);

@@ -815,8 +815,10 @@ is known of 26.4.
     session's ticks or the player's wind), and each cell's cover follows the biome under it. Quads are kept in 4x4-cell
     `CloudSections`, rebuilt only where cells changed (at most every `SECTION_TICKS`), positions from an anchor cell so
     they survive the grid moving, each section in slots of its own (`CloudArena`, a settled and a changing one: a
-    rebuild copies and uploads only the sections built, the room in a slot zeros that draw nothing, so each part is
-    one draw; packed once a third is free), as `POSITION_TEX_COLOR`. In a storm most cells change each turn, so a
+    rebuild copies and uploads only the sections built; packed once a third is free), as `POSITION_TEX_COLOR`. Each
+    slot's used part is drawn as a run of its own in one `multiDrawIndexed` (OpenGL has it); without a multi-draw
+    (Vulkan on AMD's driver) every slot is drawn whole in one draw, the room zeros that draw nothing, as a draw a slot
+    cost 0.2 ms of CPU. In a storm most cells change each turn, so a
     rebuild builds over half the sections (timer `- Sections`, under `Clouds`, which times building and drawing).
     1.21.1's Cloud Distance option
     (`weatherOptions.cloudDistance`) isn't here: vanilla's is.

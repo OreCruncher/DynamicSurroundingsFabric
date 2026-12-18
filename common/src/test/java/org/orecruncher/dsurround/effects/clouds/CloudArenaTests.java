@@ -96,6 +96,22 @@ public class CloudArenaTests {
                 for (int b = 0; b < VB; b += 4)
                     assertEquals(0, contents.getInt(v * VB + b), "room is zeros");
         assertEquals(live, arena.live());
+        // The runs drawn are the slots' used parts, each once
+        var expected = new java.util.TreeMap<Integer, Integer>();
+        int longest = 0;
+        for (var slot : slots)
+            if (slot.size >= 0 && slot.used > 0) {
+                expected.put(slot.offset, slot.used);
+                longest = Math.max(longest, slot.used);
+            }
+        var runs = new java.util.TreeMap<Integer, Integer>();
+        var firsts = arena.firsts().duplicate();
+        var counts = arena.counts().duplicate();
+        assertEquals(firsts.remaining(), counts.remaining());
+        while (firsts.hasRemaining())
+            assertNull(runs.put(firsts.get(), counts.get()), "a run twice");
+        assertEquals(expected, runs, "the runs drawn");
+        assertEquals(longest, arena.longestRun());
     }
 
     @Test

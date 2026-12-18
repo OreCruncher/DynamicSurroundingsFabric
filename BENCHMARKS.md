@@ -2550,6 +2550,25 @@ back to back. Worst frame each second is the `- Sections` timer's peak, over eac
 - Results: `clouds-probe-20261217-150234` (before), `-151206` (after); the first A/B `-143805`/`-144739`; the timers
   alone `-135829`; the log `-141038`.
 
+### Drawn as runs
+
+On 1.12.2 the padding doubled the clouds' GPU time in a storm, so there each slot's used part is drawn as a run of its
+own. Here too, with `RenderPass.multiDrawIndexed`, the padded draw (284b1e1d) against the runs, back to back, Clouds
+GPU / CPU ms, the two repeats:
+
+| scene | OpenGL padded | OpenGL runs | Vulkan padded | Vulkan, a draw a slot | Vulkan, padded fallback |
+|---|---|---|---|---|---|
+| overcast | 0.110, 0.099 / 0.034, 0.029 | 0.074, 0.071 / 0.027, 0.021 | 0.164, 0.145 / 0.040, 0.027 | 0.139, 0.132 / 0.207, 0.195 | 0.156, 0.156 / 0.040, 0.032 |
+| towers | 0.075, 0.076 / 0.020, 0.020 | 0.055, 0.058 / 0.019, 0.022 | 0.113, 0.105 / 0.028, 0.027 | 0.106, 0.111 / 0.148, 0.144 | 0.113, 0.117 / 0.029, 0.028 |
+
+- OpenGL: a third off the clouds' GPU time in a storm. The frames gained more than that (overcast 1006 to 1204 fps),
+  more than the clouds can account for: the session's drift.
+- AMD's Vulkan driver has no multi-draw (`multiDrawDirectSeparate` and `Interleaved` both false). A draw a slot (about
+  400 a part, three passes) took 0.15-0.2 ms of CPU for 0.01-0.025 of GPU, so without a multi-draw every slot is drawn
+  whole, as before. The interleaved path (Vulkan's `VK_EXT_multi_draw`) is untried: no card here has it.
+- Results: OpenGL `clouds-probe-20261217-173010` (padded), `-173946` (runs); Vulkan `-180343` (padded), `-181314` (a
+  draw a slot), `-182607` (the fallback).
+
 ## Rerunning
 
 - Run every scenario from a clean tree, the machine otherwise idle, and note the commit. On 26.3 `sound.json` once

@@ -3,12 +3,15 @@
 
 package org.orecruncher.dsurround.effects.clouds;
 
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import org.lwjgl.BufferUtils;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 
 /**
  * One part of the clouds' vertices (settled or changing) for every section, each section in a slot of its own, kept
@@ -17,9 +20,11 @@ import java.nio.ByteOrder;
  * storm, several times a second).
  * <p>
  * Slots come in sizes a quarter of an octave apart, from four quads, and a section keeps its slot while what it holds
- * fits and isn't much smaller: what is drawn is about a fifth more than what is used, the room drawing nothing. What a slot doesn't use, and a free slot, is zeros: four vertices at one place, a quad with no area, which
- * draws nothing. So the whole buffer up to {@link #extent} is drawn at once. Freed slots are reused by size (or a
- * little bigger); once a third of the buffer is free, the slots are packed together again.
+ * fits and isn't much smaller. What a slot doesn't use, and a free slot, is zeros. Each slot's used part is drawn as a
+ * run of its own, all in one call where the device has a multi-draw ({@link #firsts}, {@link #counts}): drawing the
+ * whole buffer with the room as quads of no area doubled the clouds' GPU time in a storm on 1.12.2's OpenGL (its
+ * BENCHMARKS.md, 2026-12-17). Freed slots are reused by size (or a little bigger); once a third of the buffer is free,
+ * the slots are packed together again.
  * <p>
  * {@link #sync} brings a GPU buffer up to date: only the ranges written since, or all of it when the slots moved (the
  * buffer grew or was packed) or the GPU buffer is new. Render thread only.
@@ -78,6 +83,14 @@ final class CloudArena {
     private int generation;
     // Ranges written since the last sync: offset in the high half, length in the low, in vertices
     private final LongArrayList pending = new LongArrayList();
+    // The slots in use, by where they start: how many vertices each holds; and the runs drawn, made again from it
+    // when it changes
+    private final Int2IntOpenHashMap used = new Int2IntOpenHashMap();
+    private boolean runsChanged = true;
+    private int runsVersion;
+    private int longestRun;
+    private IntBuffer firsts = BufferUtils.createIntBuffer(256);
+    private IntBuffer counts = BufferUtils.createIntBuffer(256);
 
     CloudArena() {
         for (int k = 0; k < SIZES.length; k++)
@@ -107,6 +120,8 @@ final class CloudArena {
         this.mark(slot.offset, Math.max(slot.used, vertices));
         this.live += vertices - slot.used;
         slot.used = vertices;
+        this.used.put(slot.offset, vertices);
+        this.runsChanged = true;
     }
 
     /**
@@ -120,6 +135,8 @@ final class CloudArena {
             this.mark(slot.offset, slot.used);
         }
         this.live -= slot.used;
+        this.used.remove(slot.offset);
+        this.runsChanged = true;
         this.freeSlots[slot.size].add(slot.offset);
         this.free += SIZES[slot.size];
         slot.size = -1;
@@ -171,6 +188,8 @@ final class CloudArena {
             return;
         var packed = allocate(this.buffer.capacity() / VERTEX_BYTES);
         long to = MemoryUtil.memAddress(packed);
+        this.used.clear();
+        this.runsChanged = true;
         int at = 0;
         for (var slot : slots) {
             if (slot.size < 0)
@@ -178,6 +197,8 @@ final class CloudArena {
             MemoryUtil.memCopy(this.address + (long) slot.offset * VERTEX_BYTES, to + (long) at * VERTEX_BYTES,
                     (long) slot.used * VERTEX_BYTES);
             slot.offset = at;
+            if (slot.used > 0)
+                this.used.put(at, slot.used);
             at += SIZES[slot.size];
         }
         this.buffer = packed;
@@ -201,6 +222,8 @@ final class CloudArena {
      */
     void reset() {
         MemoryUtil.memSet(this.address, 0, (long) this.end * VERTEX_BYTES);
+        this.used.clear();
+        this.runsChanged = true;
         this.end = 0;
         this.live = 0;
         this.free = 0;
@@ -262,7 +285,63 @@ final class CloudArena {
     }
 
     /**
-     * How many vertices to draw: every slot, free or not, up to the last
+     * Where each slot in use starts, in vertices, with {@link #counts}: read from its position to its limit; not to be
+     * kept past the next change
+     */
+    IntBuffer firsts() {
+        this.runs();
+        return this.firsts;
+    }
+
+    /**
+     * How many vertices each slot in use holds, in {@link #firsts}' order
+     */
+    IntBuffer counts() {
+        this.runs();
+        return this.counts;
+    }
+
+    /**
+     * Goes up each time the runs change
+     */
+    int runsVersion() {
+        this.runs();
+        return this.runsVersion;
+    }
+
+    /**
+     * The most vertices one slot holds
+     */
+    int longestRun() {
+        this.runs();
+        return this.longestRun;
+    }
+
+    private void runs() {
+        if (!this.runsChanged)
+            return;
+        this.runsChanged = false;
+        this.runsVersion++;
+        int n = this.used.size();
+        if (this.firsts.capacity() < n) {
+            this.firsts = BufferUtils.createIntBuffer(n + n / 2);
+            this.counts = BufferUtils.createIntBuffer(n + n / 2);
+        }
+        this.firsts.clear();
+        this.counts.clear();
+        int longest = 0;
+        for (var e : this.used.int2IntEntrySet()) {
+            this.firsts.put(e.getIntKey());
+            this.counts.put(e.getIntValue());
+            longest = Math.max(longest, e.getIntValue());
+        }
+        this.firsts.flip();
+        this.counts.flip();
+        this.longestRun = longest;
+    }
+
+    /**
+     * How many vertices the slots take up, free or not, up to the last
      */
     int extent() {
         return this.end;
