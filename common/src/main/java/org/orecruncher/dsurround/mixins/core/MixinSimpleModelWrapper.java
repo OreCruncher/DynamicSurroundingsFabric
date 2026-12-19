@@ -19,7 +19,7 @@ public class MixinSimpleModelWrapper {
      * A leaf block's quads as its season draws them, thinned in winter, while a chunk is built: vanilla's mesher and
      * Fabric API's renderer both read them here
      */
-    @ModifyReturnValue(method = "getQuads", at = @At("RETURN"))
+    @ModifyReturnValue(method = "getQuads(Lnet/minecraft/core/Direction;)Ljava/util/List;", at = @At("RETURN"))
     private List<BakedQuad> dsurround$thinnedLeaves(List<BakedQuad> quads) {
         return ThinnedLeaves.quads(quads);
     }

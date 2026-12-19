@@ -22,7 +22,7 @@ public class MixinFallingParticlesLeavesBlock {
      * The chance a display tick drops a leaf: more as the trees thin in autumn, fewer from bare ones, and far more in
      * a strong wind (see {@link LeafFall})
      */
-    @ModifyExpressionValue(method = "makeFallingLeavesParticles", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/block/FallingParticlesLeavesBlock;leafParticleChance:F"))
+    @ModifyExpressionValue(method = "makeFallingLeavesParticles(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V", at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/block/FallingParticlesLeavesBlock;leafParticleChance:F"))
     private float dsurround$leafChance(float chance, @Local(argsOnly = true) BlockPos pos) {
         try {
             float factor = SeasonalTints.leafFall((Block) (Object) this, pos);
