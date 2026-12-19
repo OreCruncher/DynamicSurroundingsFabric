@@ -79,8 +79,8 @@ public final class FrameTimes {
 
     static void start() {
         RECORDED.clear();
-        // Read on the render thread only once recording is seen, so the first frame after starts afresh
-        lastBegin = 0;
+        // lastBegin is left alone: with nothing timing frames, begin() keeps it at 0, so the first frame after starts
+        // afresh; with the advisor watching, it is the frame under way, which reset lost from the advisor's second
         recording = true;
     }
 

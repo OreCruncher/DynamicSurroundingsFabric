@@ -838,7 +838,8 @@ is known of 26.4.
     played cave sounds everywhere (#118). `sunAngle` (degrees, noon 0, midnight 180) holds the sun for a dimension whose
     sun never moves, for every effect of ours: they all read it through `DayCycle.getCelestialAngle` (the day cycle, so
     the `diurnal.*` variables and the clock, fog, frost, heat haze, clouds, halos, rainbows, the aurora), which asks
-    `DayCycle.fixedSunAngle` (set by `DimensionOracle`) first. The Twilight Forest never sets the game's sun angle,
+    `DayCycle.fixedSunAngle` (set by `DimensionOracle`) first; the clock's hours and minutes come from it too
+    (`MinecraftClock.timeOfDay`), its days from the game's time. The Twilight Forest never sets the game's sun angle,
     whose default is noon, and draws a dark starry sky with no sun or moon: it is held at 180 (1.12.2's fixed 81 read
     as sunset forever). Nothing of the game's reads it.
   - `/dsweather` holds the storm strength, the wind's speed and direction, a ground fog thickness, and the clouds'

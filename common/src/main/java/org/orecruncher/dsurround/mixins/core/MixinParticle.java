@@ -56,6 +56,10 @@ public abstract class MixinParticle implements IWindBlown, ISettles {
     @Shadow
     protected boolean removed;
     @Shadow
+    protected int age;
+    @Shadow
+    protected int lifetime;
+    @Shadow
     @Final
     protected ClientLevel level;
 
@@ -85,7 +89,9 @@ public abstract class MixinParticle implements IWindBlown, ISettles {
 
     /**
      * Removed having landed, or been stopped by a wall (moving, the game's tick zeroes the speed it was stopped in): not
-     * at the end of its life in the air
+     * at the end of its life in the air. Its life is over when the game's falling particles have counted their lifetime
+     * below 0, or other particles their age past it; without that, one that had no speed along one axis (a mod's leaf
+     * that neither swirls nor drifts) was taken as stopped by a wall as it ran out, and hung in the air as debris.
      */
     @Inject(method = "remove()V", at = @At("HEAD"), require = 0)
     private void dsurround$landed(CallbackInfo ci) {
@@ -94,7 +100,7 @@ public abstract class MixinParticle implements IWindBlown, ISettles {
         try {
             if (this.onGround)
                 this.dsurround$handOff(DebrisMotion.State.GROUNDED, this.y);
-            else if (this.xd == 0D || this.zd == 0D)
+            else if ((this.xd == 0D || this.zd == 0D) && this.lifetime >= 0 && this.age <= this.lifetime)
                 // Against a wall it slides down it
                 this.dsurround$handOff(DebrisMotion.State.AIRBORNE, this.y);
         } catch (Throwable t) {

@@ -122,9 +122,6 @@ public final class SeasonCalendar {
     }
 
     /**
-     * Where the day falls in the year, in sub-seasons from the start of early spring, 0 up to 12: the day's middle
-     */
-    /**
      * The position from a season cycle counted in ticks from the start of early spring (Serene Seasons'), at the middle
      * of the day it is in
      */

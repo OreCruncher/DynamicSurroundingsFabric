@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.lib.compat;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.logging.FailSafes;
 import org.orecruncher.dsurround.lib.platform.KnownMod;
 
 import java.lang.reflect.Field;
@@ -62,7 +63,7 @@ public final class AmbientSoundsCompat {
                     dimensionVolumeField.getDouble(dimension));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             failed = true;
-            Library.LOGGER.warn("Unable to ask AmbientSounds where it plays; the biome tracks will play: %s", e);
+            turnOff("Unable to ask AmbientSounds where it plays", e);
             return false;
         }
     }
@@ -72,6 +73,15 @@ public final class AmbientSoundsCompat {
      */
     static boolean plays(@Nullable String name, boolean mute, double volume) {
         return !SILENT.equals(name) && !mute && volume > 0D;
+    }
+
+    /**
+     * Logs why, once (it stays off), and lists it in {@code /dsconflicts}
+     */
+    private static void turnOff(String what, Throwable e) {
+        var message = "%s; the biome tracks will play: %s".formatted(what, e);
+        Library.LOGGER.warn("%s", message);
+        FailSafes.turnedOff(AmbientSoundsCompat.class, message);
     }
 
     private static void resolve() {
@@ -89,7 +99,7 @@ public final class AmbientSoundsCompat {
             dimensionVolumeField = dimension.getField("volumeSetting");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             failed = true;
-            Library.LOGGER.warn("Unable to reach AmbientSounds' engine; the biome tracks will play: %s", e);
+            turnOff("Unable to reach AmbientSounds' engine", e);
         }
     }
 }

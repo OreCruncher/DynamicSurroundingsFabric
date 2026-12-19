@@ -27,6 +27,7 @@ import org.orecruncher.dsurround.processing.Handlers;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -194,7 +195,7 @@ public final class PerformanceAdvisor {
      */
     static Component hint(PerformanceWindow.Assessment assessment, PerformanceWindow.EffectCost effect) {
         var message = Component.translatable("dsurround.command.dsperf.hint", effect.name(),
-                String.format("%.1f", effect.cost()), String.format("%.1f", assessment.frameMs()));
+                String.format(Locale.ROOT, "%.1f", effect.cost()), String.format(Locale.ROOT, "%.1f", assessment.frameMs()));
         return message.append(" ").append(button("dsurround.command.dsperf.show", "/dsperf"))
                 .append(" ").append(button("dsurround.command.dsperf.stop_hints", "/dsperf hints false"))
                 .append(" ").append(helpLink());

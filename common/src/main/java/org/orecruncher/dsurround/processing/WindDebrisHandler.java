@@ -88,6 +88,8 @@ public class WindDebrisHandler extends AbstractClientHandler {
     private final List<Tumbleweed> tumbleweeds = new ArrayList<>();
     // The next piece to have its exposure read
     private int exposureNext;
+    // The level the pieces and the hand-offs waiting are in
+    private @Nullable ClientLevel level;
 
     public WindDebrisHandler(IWeatherSimulation weather, ITagLibrary tags, Configuration config, IModLog logger) {
         super("Wind Debris", config, logger);
@@ -99,6 +101,11 @@ public class WindDebrisHandler extends AbstractClientHandler {
     public void process(final Player player) {
         if (!(player.level() instanceof ClientLevel level))
             return;
+        if (level != this.level) {
+            // Another dimension: what the last one's particles handed over is of no use here
+            this.forget();
+            this.level = level;
+        }
         WindDebris.drainRipples(ripple -> WaterRippleHandler.createRing(level, ripple[0], ripple[1], ripple[2],
                 RIPPLE_SIZE, WaterRippleHandler.FLOATING_RING_LIGHTEN).ifPresent(GameUtils.getParticleManager()::add));
         // A leaf with no room for it is gone where it landed, as the game's are
@@ -360,8 +367,23 @@ public class WindDebrisHandler extends AbstractClientHandler {
 
     @Override
     public void onDisconnect() {
+        this.forget();
+        this.level = null;
+    }
+
+    /**
+     * Drops the pieces and everything the particles handed over and hasn't been taken yet (the ripples, the falling
+     * leaves, the tumbleweeds broken apart, the vortex's scraps): kept, the next level's first tick made them there, at
+     * the last level's places
+     */
+    private void forget() {
         this.pieces.clear();
         this.tumbleweeds.clear();
+        this.exposureNext = 0;
+        WindDebris.drainRipples(ripple -> {});
+        WindDebris.drainHandoffs(leaf -> {});
+        Tumbleweed.drainBreakups(breakup -> {});
+        VortexDebris.drainThrown(scrap -> {});
     }
 
     @Override

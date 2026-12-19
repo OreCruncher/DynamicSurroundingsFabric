@@ -37,6 +37,7 @@ import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
+import org.orecruncher.dsurround.lib.logging.FailSafes;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.runtime.oracle.IDimensionOracle;
 import org.orecruncher.dsurround.runtime.weather.DustStorms;
@@ -290,8 +291,10 @@ public class WorldActorHandler extends AbstractClientHandler {
         } catch (VirtualMachineError fatal) {
             throw fatal;
         } catch (Throwable t) {
-            if (this.failedKinds.add(actor.kind()))
+            if (this.failedKinds.add(actor.kind())) {
                 this.logger.error(t, "A world actor (%s) failed and was dropped (logged once a kind)", actor.kind());
+                FailSafes.logged("A world actor (%s) failed and was dropped: %s".formatted(actor.kind(), t));
+            }
             return false;
         }
     }

@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.logging.FailSafes;
 import org.orecruncher.dsurround.lib.platform.KnownMod;
 
 import java.lang.reflect.Method;
@@ -47,7 +48,7 @@ public final class VampirismCompat {
             return isVampireFaction(method.invoke(helper, entity));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             getFaction = null;
-            Library.LOGGER.warn("Unable to ask Vampirism whether an entity is a vampire; vampires will breathe: %s", e);
+            turnOff("Unable to ask Vampirism whether an entity is a vampire", e);
             return false;
         }
     }
@@ -59,6 +60,15 @@ public final class VampirismCompat {
         return faction instanceof Holder<?> holder && holder.is(VAMPIRE_FACTION);
     }
 
+    /**
+     * Logs why, once (it stays off), and lists it in {@code /dsconflicts}
+     */
+    private static void turnOff(String what, Throwable e) {
+        var message = "%s; vampires will breathe: %s".formatted(what, e);
+        Library.LOGGER.warn("%s", message);
+        FailSafes.turnedOff(VampirismCompat.class, message);
+    }
+
     private static void resolve() {
         resolved = true;
         try {
@@ -68,7 +78,7 @@ public final class VampirismCompat {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             helper = null;
             getFaction = null;
-            Library.LOGGER.warn("Unable to reach Vampirism's Faction API; vampires will breathe: %s", e);
+            turnOff("Unable to reach Vampirism's Faction API", e);
         }
     }
 }
