@@ -251,9 +251,9 @@ public enum FeatureConflict {
             case WEATHER_FOG -> List.of("fogOptions.enableWeatherFog");
             case FOG_EFFECTS -> List.of("fogOptions.enableFogEffects");
             case SIMULATED_SEASONS -> List.of("seasonOptions.simulated.enableSimulatedSeasons");
-            case BIOME_TRACKS -> List.of("soundOptions.enableBiomeTracks");
-            // Tumbleweeds have no setting of their own: the wind debris one also turns the rest of the debris on
-            case RAIN_RIPPLES, DAMP_SPOTS, WAKE_RINGS, BURNING_MOB_LIGHT, SOFT_PARTICLES, TUMBLEWEEDS -> List.of();
+            // Tumbleweeds have no setting of their own: the wind debris one also turns the rest of the debris on. The
+            // biome tracks' setting isn't marked off: they still play wherever AmbientSounds is silent
+            case RAIN_RIPPLES, DAMP_SPOTS, WAKE_RINGS, BURNING_MOB_LIGHT, SOFT_PARTICLES, TUMBLEWEEDS, BIOME_TRACKS -> List.of();
         };
     }
 

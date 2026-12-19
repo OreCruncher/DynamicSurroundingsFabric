@@ -30,7 +30,8 @@ public class FeatureConflictTests {
     @Test
     void biomeTracksStandAsideForAmbientSoundsOnly() {
         assertEquals(List.of(KnownMod.AMBIENT_SOUNDS), FeatureConflict.BIOME_TRACKS.mods());
-        assertEquals(List.of("soundOptions.enableBiomeTracks"), FeatureConflict.BIOME_TRACKS.settings());
+        // Its setting isn't marked off: the tracks still play where AmbientSounds is silent
+        assertEquals(List.of(), FeatureConflict.BIOME_TRACKS.settings());
         assertEquals(Optional.of(KnownMod.AMBIENT_SOUNDS),
                 FeatureConflict.BIOME_TRACKS.blockingMod(Set.of(KnownMod.AMBIENT_SOUNDS)::contains));
         assertEquals(Optional.empty(), FeatureConflict.BIOME_TRACKS.blockingMod(Set.of(KnownMod.SIMPLE_WEATHER)::contains));

@@ -567,7 +567,8 @@ is known of 26.4.
   turns the scanned biomes' loops off (`generateBiomeSounds`), the calls and the PLAYER and VILLAGE sounds staying;
   they stand aside for AmbientSounds (`FeatureConflict.BIOME_TRACKS`) in the dimensions it plays in only:
   `lib/compat/AmbientSoundsCompat` asks its engine's `getDimension(level)` by reflection each scan (its `silent`
-  fallback, a `mute` dimension, a dimension or its own volume at 0, no engine: silent, ours play). From 1.12.2. Footsteps also gather untagged steps (`sound/FootstepSounds`): every block's step sound (gathered in `SoundLibrary.reload`),
+  fallback, a `mute` dimension, a dimension or its own volume at 0, no engine: silent, ours play); its setting has no
+  `[Off]` mark (`settings()` leaves it out), as they still play there. From 1.12.2. Footsteps also gather untagged steps (`sound/FootstepSounds`): every block's step sound (gathered in `SoundLibrary.reload`),
   `entity.*.step`, sounds a `sounds.json` gives `"ds_volume_category": "footsteps"`, and the accents
   `StepAccentGenerator` marks (armor accents play equip sounds). Each has a slider on the game's Music & Sounds page
   (`MixinSoundOptionsScreen`). No `SoundSource` constant: the class tweaker's `extend-enum` works on Fabric only, as
