@@ -80,4 +80,9 @@ public interface IDimensionOracle {
      * dimension whose sun never moves; null where the game's sun angle says
      */
     @Nullable Float sunAngle();
+
+    /**
+     * Whether the sun's halo and sun dogs show here (halos in dimensions.json): not under a sky with no sun drawn
+     */
+    boolean halos();
 }

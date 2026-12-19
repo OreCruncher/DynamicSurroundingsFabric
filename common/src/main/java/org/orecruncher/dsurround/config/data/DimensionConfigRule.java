@@ -24,7 +24,8 @@ public record DimensionConfigRule(
         Optional<Boolean> dynamicClouds,
         Optional<Boolean> worldActors,
         Optional<Float> heatHaze,
-        Optional<Float> sunAngle) {
+        Optional<Float> sunAngle,
+        Optional<Boolean> halos) {
 
     public static final Codec<DimensionConfigRule> CODEC = RecordCodecBuilder.create((instance) -> instance.group(
                     Identifier.CODEC.fieldOf("dimId").forGetter(DimensionConfigRule::dimensionId),
@@ -40,7 +41,8 @@ public record DimensionConfigRule(
                 Codec.BOOL.optionalFieldOf("dynamicClouds").forGetter(DimensionConfigRule::dynamicClouds),
                 Codec.BOOL.optionalFieldOf("worldActors").forGetter(DimensionConfigRule::worldActors),
                 Codec.floatRange(0F, 1F).optionalFieldOf("heatHaze").forGetter(DimensionConfigRule::heatHaze),
-                Codec.floatRange(0F, 360F).optionalFieldOf("sunAngle").forGetter(DimensionConfigRule::sunAngle))
+                Codec.floatRange(0F, 360F).optionalFieldOf("sunAngle").forGetter(DimensionConfigRule::sunAngle),
+                Codec.BOOL.optionalFieldOf("halos").forGetter(DimensionConfigRule::halos))
                 .apply(instance, DimensionConfigRule::new));
 
     @Override
@@ -60,6 +62,7 @@ public record DimensionConfigRule(
         this.worldActors.ifPresent(v -> builder.append(" worldActors: ").append(v));
         this.heatHaze.ifPresent(v -> builder.append(" heatHaze: ").append(v));
         this.sunAngle.ifPresent(v -> builder.append(" sunAngle: ").append(v));
+        this.halos.ifPresent(v -> builder.append(" halos: ").append(v));
         return builder.toString();
     }
 

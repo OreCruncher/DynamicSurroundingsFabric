@@ -841,7 +841,9 @@ is known of 26.4.
     `DayCycle.fixedSunAngle` (set by `DimensionOracle`) first; the clock's hours and minutes come from it too
     (`MinecraftClock.timeOfDay`), its days from the game's time. The Twilight Forest never sets the game's sun angle,
     whose default is noon, and draws a dark starry sky with no sun or moon: it is held at 180 (1.12.2's fixed 81 read
-    as sunset forever). Nothing of the game's reads it.
+    as sunset forever). Nothing of the game's reads it. `halos: false` turns the sun's halo and sun dogs off in a
+    dimension whose sky has no sun drawn (the Twilight Forest's; held at midnight the diagnostics said "sun down", but
+    a mod's sun angle could put it up), as on 1.12.2.
   - `/dsweather` holds the storm strength, the wind's speed and direction, a ground fog thickness, and the clouds'
     coverage and thickness (`clouds 0-100 [thickness]`) for testing;
     disconnecting clears them.

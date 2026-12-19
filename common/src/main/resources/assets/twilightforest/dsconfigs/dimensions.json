@@ -2,6 +2,7 @@
   {
     "dimId": "twilightforest:twilight_forest",
     "seaLevel": 0,
-    "sunAngle": 180
+    "sunAngle": 180,
+    "halos": false
   }
 ]

@@ -100,4 +100,9 @@ public final class DimensionOracle implements IDimensionOracle {
     public @Nullable Float sunAngle() {
         return this.dimensionInfo.get().sunAngle();
     }
+
+    @Override
+    public boolean halos() {
+        return this.dimensionInfo.get().halos();
+    }
 }
