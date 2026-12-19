@@ -5,6 +5,8 @@ package org.orecruncher.dsurround.effects.precipitation;
 
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
 import org.orecruncher.dsurround.lib.random.Randomizer;
 import org.orecruncher.dsurround.testing.ShaderSources;
@@ -20,6 +22,12 @@ import static org.junit.jupiter.api.Assertions.*;
  * what every GPU allows; and the quads' thread packs everything when the GPU makes it.
  */
 public class GpuMarksTests {
+
+    // The shaders' pipelines name the mod's ids, which reach the game's registries
+    static {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
 
     private static final double CAMERA_X = 1000.25, CAMERA_Y = 70.5, CAMERA_Z = -2000.75;
 

@@ -35,7 +35,7 @@ public enum OptionalHook {
             site("core.MixinSkyRenderer", "dsurround$tintSkyColor")),
     SUNSET_TINT("Dust storm sunrise and sunset color",
             site("core.MixinSkyRenderer", "dsurround$tintSunsetColor")),
-    FOG_TINT("Dust storm fog color",
+    FOG_TINT("Biome and dust storm fog color",
             site("core.MixinFogRenderer", "dsurround$tintFogColor")),
     EXTENDED_VIEW_FOG("Fog with mods that draw terrain past the render distance",
             site("core.MixinFogRenderer", "dsurround$finishFog")),
@@ -68,6 +68,10 @@ public enum OptionalHook {
             site("core.MixinParticleEngine", "dsurround$markWindBlown"),
             site("core.MixinParticle", "dsurround$driftX"),
             site("core.MixinParticle", "dsurround$driftZ")),
+    LEAVES_SETTLE("Falling leaves settling and floating",
+            site("core.MixinParticleEngine", "dsurround$markSettles"),
+            site("core.MixinParticle", "dsurround$landed"),
+            site("core.MixinParticle", "dsurround$onWater")),
     PARTICLE_COSTS("Particles' times in /dsprofile recordings",
             site("core.MixinParticleGroup", "dsurround$timeTick"),
             site("core.MixinQuadParticleGroup", "dsurround$timeExtract"),
@@ -92,8 +96,10 @@ public enum OptionalHook {
             site("core.MixinGameRenderer", "dsurround$levelProjection")),
     GLOBALS_AT_START("Global shader values before the first frame",
             site("core.MixinGameRenderer", "dsurround$globalsAtStart")),
-    FRAME_TIMES("Frame times in profile recordings",
-            site("core.MixinMinecraftClient", "dsurround$timeFrame"));
+    FRAME_TIMES("Frame times in profile recordings and for /dsperf",
+            site("core.MixinMinecraftClient", "dsurround$timeFrame")),
+    DISPLAY_TICK_SAMPLES("Random block effects from the game's own display tick samples",
+            site("core.MixinClientLevel", "dsurround$displayTick"));
 
     /**
      * Whether a hook applied

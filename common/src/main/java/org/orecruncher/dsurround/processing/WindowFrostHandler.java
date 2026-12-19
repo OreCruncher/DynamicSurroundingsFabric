@@ -34,6 +34,7 @@ import org.orecruncher.dsurround.eventing.ILightUpdate;
 import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
 import org.orecruncher.dsurround.lib.time.DayCycle;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
@@ -88,7 +89,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
      * Whether frost is drawn on windows
      */
     public boolean isActive() {
-        return this.config.weatherOptions.enableWindowFrost && FrostRenderer.isAvailable() && GameUtils.isInGame();
+        return this.config.weatherOptions.enableWindowFrost && !FeatureConflict.WINDOW_FROST.isBlocked() && FrostRenderer.isAvailable() && GameUtils.isInGame();
     }
 
     @Override
@@ -126,7 +127,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
     /**
      * Draws the frost once the level's main pass is closed, tested in the shader against a copy of the depth the pass
      * left, which is the only time one can be made. The particles are drawn before it; the breath writes no depth (it
-     * is drawn soft, see FrostBreathParticle), so it doesn't cut holes in the frost, though a particle that does write
+     * is drawn in the mist's layer, see FrostBreathParticle), so it doesn't cut holes in the frost, though a particle that does write
      * depth (vanilla's smoke) still can.
      */
     private void render() {
@@ -226,6 +227,8 @@ public class WindowFrostHandler extends AbstractClientHandler {
         String text;
         if (!this.config.weatherOptions.enableWindowFrost)
             text = "Window frost: off";
+        else if (FeatureConflict.WINDOW_FROST.isBlocked())
+            text = "Window frost: off (%s installed)".formatted(FeatureConflict.WINDOW_FROST.blockingMod().orElseThrow().installedId().orElseThrow());
         else if (!FrostRenderer.isAvailable())
             text = "Window frost: off (shader unavailable, failed, or a shader pack in use)";
         else

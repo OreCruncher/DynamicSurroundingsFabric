@@ -265,6 +265,27 @@ public class ConfigDataTests {
                 json(resource("/assets/twilightforest/dsconfigs/dimensions.json"))).getOrThrow();
         var rule = rules.stream().filter(r -> r.dimensionId().toString().equals("twilightforest:twilight_forest")).findFirst().orElseThrow();
         assertEquals(Optional.of(0), rule.seaLevel());
+        // Its sun angle is never set, so it read as noon forever under a dark, starry sky with no sun: held at midnight
+        assertEquals(Optional.of(180F), rule.sunAngle());
+        // And no sun for a halo to ring
+        assertEquals(Optional.of(false), rule.halos());
+    }
+
+    @Test
+    void aDimensionsHalosAreOnUnlessTurnedOff() {
+        var off = parse(DimensionConfigRule.CODEC, "{\"dimId\": \"minecraft:overworld\", \"halos\": false}").getOrThrow();
+        assertEquals(Optional.of(false), off.halos());
+        assertTrue(off.toString().contains("halos: false"), off.toString());
+        assertTrue(parse(DimensionConfigRule.CODEC, "{\"dimId\": \"minecraft:overworld\"}").getOrThrow().halos().isEmpty());
+    }
+
+    @Test
+    void aDimensionsSunAngleIsInDegrees() {
+        var midnight = parse(DimensionConfigRule.CODEC, "{\"dimId\": \"minecraft:overworld\", \"sunAngle\": 180}").getOrThrow();
+        assertEquals(Optional.of(180F), midnight.sunAngle());
+        assertTrue(midnight.toString().contains("sunAngle: 180"), midnight.toString());
+        assertTrue(parse(DimensionConfigRule.CODEC, "{\"dimId\": \"minecraft:overworld\", \"sunAngle\": 400}").isError());
+        assertTrue(parse(DimensionConfigRule.CODEC, "{\"dimId\": \"minecraft:overworld\"}").getOrThrow().sunAngle().isEmpty());
     }
 
     @Test

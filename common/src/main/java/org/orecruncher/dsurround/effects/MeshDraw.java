@@ -62,13 +62,50 @@ public final class MeshDraw implements AutoCloseable {
         this.draw(quads.vertices(), vertexCount / 4 * 6, pipeline, target, transforms, bind);
     }
 
+    /**
+     * Draws the quads of several writers as one, in the order given: built in parts on several threads (the weather's,
+     * see DropMeshes). Uploaded one after another into the one buffer and drawn with a single call.
+     */
+    public void draw(QuadWriter[] parts, RenderPipeline pipeline, RenderTarget target, Consumer<RenderPass> bind) {
+        if (parts.length == 1) {
+            this.draw(parts[0], pipeline, target, bind);
+            return;
+        }
+        long bytes = 0;
+        int vertexCount = 0;
+        for (var quads : parts) {
+            if (pipeline.getVertexFormatBinding(0) != quads.format().vertexFormat)
+                throw new IllegalArgumentException(String.format("%s quads written as %s, which %s doesn't take", this.name, quads.format(), pipeline.getLocation()));
+            vertexCount += quads.vertexCount();
+            bytes += quads.vertices().remaining();
+        }
+        if (vertexCount == 0)
+            return;
+        var buffer = this.reserve(bytes);
+        var encoder = RenderSystem.getDevice().createCommandEncoder();
+        long offset = 0;
+        for (var quads : parts) {
+            var vertices = quads.vertices();
+            int length = vertices.remaining();
+            if (length > 0) {
+                encoder.writeToBuffer(buffer.slice(offset, length), vertices);
+                offset += length;
+            }
+        }
+        this.draw(buffer, vertexCount / 4 * 6, pipeline, target, cameraTransforms(), bind);
+    }
+
     private static GpuBufferSlice cameraTransforms() {
         return RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
     }
 
     private void draw(ByteBuffer vertices, int indexCount, RenderPipeline pipeline, RenderTarget target,
                       GpuBufferSlice transforms, Consumer<RenderPass> bind) {
-        var buffer = this.upload(vertices);
+        this.draw(this.upload(vertices), indexCount, pipeline, target, transforms, bind);
+    }
+
+    private void draw(GpuBuffer buffer, int indexCount, RenderPipeline pipeline, RenderTarget target,
+                      GpuBufferSlice transforms, Consumer<RenderPass> bind) {
         var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         var indexBuffer = indices.getBuffer(indexCount);
 
@@ -85,18 +122,25 @@ public final class MeshDraw implements AutoCloseable {
     }
 
     private GpuBuffer upload(ByteBuffer vertices) {
-        var device = RenderSystem.getDevice();
-        if (this.vertexBuffer == null || this.vertexBuffer.size() < vertices.remaining()) {
+        var buffer = this.reserve(vertices.remaining());
+        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(0, vertices.remaining()), vertices);
+        return buffer;
+    }
+
+    // The vertex buffer, made or grown to hold at least the bytes given
+    private GpuBuffer reserve(long bytes) {
+        var buffer = this.vertexBuffer;
+        if (buffer == null || buffer.size() < bytes) {
             // Room to grow, so a storm building up doesn't make a new buffer every frame
-            long size = vertices.remaining();
-            if (this.vertexBuffer != null) {
-                size = Math.max(size, this.vertexBuffer.size() * 3 / 2);
-                this.vertexBuffer.close();
+            long size = bytes;
+            if (buffer != null) {
+                size = Math.max(size, buffer.size() * 3 / 2);
+                buffer.close();
             }
-            this.vertexBuffer = device.createBuffer(() -> "Dynamic Surroundings " + this.name + " vertices", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, size);
+            buffer = RenderSystem.getDevice().createBuffer(() -> "Dynamic Surroundings " + this.name + " vertices", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, size);
+            this.vertexBuffer = buffer;
         }
-        device.createCommandEncoder().writeToBuffer(this.vertexBuffer.slice(0, vertices.remaining()), vertices);
-        return this.vertexBuffer;
+        return buffer;
     }
 
     @Override

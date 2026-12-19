@@ -50,6 +50,8 @@ public final class Wind {
     static final int GUST_TICKS_RANGE = 30;
     static final int MIN_GUST_GAP = 60;
     static final int GUST_GAP_RANGE = 200;
+    // How much closer together gusts come in a full windstorm
+    static final float WINDSTORM_GUSTINESS = 0.5F;
     /**
      * How fast a gust's front travels, in blocks a tick
      */
@@ -79,6 +81,8 @@ public final class Wind {
     private int gustTicks;
     private float gustPower;
     private int untilGust = MIN_GUST_GAP;
+    // A dry windstorm's wind, as a share of a full storm's; 0 for none
+    private float windstorm;
 
     /**
      * The steady wind, x and z
@@ -142,6 +146,13 @@ public final class Wind {
         return COMPASS_POINTS[Math.floorMod(Math.round(bearing / 45F), 8)];
     }
 
+    /**
+     * Whether a dry windstorm is blowing (see {@link Windstorms})
+     */
+    public boolean isWindstorm() {
+        return this.windstorm > 0F;
+    }
+
     public boolean isGusting() {
         return this.gustTicks > 0;
     }
@@ -155,6 +166,20 @@ public final class Wind {
      * @param day         the day number, which sets the direction the wind starts from
      */
     public void tick(float rainLevel, boolean thundering, boolean dusty, long day, RandomSource random) {
+        this.tick(rainLevel, thundering, dusty, 0F, day, random);
+    }
+
+    /**
+     * Moves the wind on a tick.
+     *
+     * @param rainLevel   the storm's strength, 0 to 1; a light breeze without rain
+     * @param thundering  whether it is a thunderstorm
+     * @param dusty       whether the storm is raising dust where the camera is
+     * @param windstorm   a dry windstorm's wind, as a share of a full storm's (see {@link Windstorms}); 0 for none
+     * @param day         the day number, which sets the direction the wind starts from
+     */
+    public void tick(float rainLevel, boolean thundering, boolean dusty, float windstorm, long day, RandomSource random) {
+        this.windstorm = windstorm;
         if (!Float.isNaN(this.angleSet)) {
             // Held where it was set: neither the day's direction nor wandering
             this.day = day;
@@ -177,6 +202,8 @@ public final class Wind {
                 target *= THUNDER_FACTOR;
             if (dusty)
                 target *= DUST_FACTOR;
+            // A windstorm blows as hard as a storm, rain or not
+            target = Math.max(target, MAX_SPEED * windstorm);
             this.speed += (target - this.speed) * EASE_PER_TICK;
         }
         this.updateVector();
@@ -189,7 +216,9 @@ public final class Wind {
             // Over once its front has crossed the whole area and its tail has passed the far side
             if (++this.gustAge > this.gustTicks + 2F * this.reach / GUST_TRAVEL) {
                 this.gustTicks = 0;
-                this.untilGust = MIN_GUST_GAP + random.nextInt(GUST_GAP_RANGE);
+                // Gusts come closer together in a windstorm
+                var gap = MIN_GUST_GAP + random.nextInt(GUST_GAP_RANGE);
+                this.untilGust = Math.round(gap * (1F - WINDSTORM_GUSTINESS * Math.min(1F, this.windstorm)));
             }
         } else if (--this.untilGust <= 0) {
             this.gustAge = 0;

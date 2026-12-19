@@ -33,6 +33,7 @@ import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.effects.DepthCopy;
 import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.RenderFailSafe;
+import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.lib.compat.IrisCompat;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
@@ -171,6 +172,12 @@ public final class SoftParticles {
 
     // The copy of the scene's depth the shaders read; can't be the depth buffer being drawn to
     private static final DepthCopy DEPTH_COPY = new DepthCopy("Dynamic Surroundings scene depth");
+    /**
+     * The copy made for the next frame's soft particles, and this one's lights and streaks (Improved Transparency's, and
+     * those other effects make for themselves, aren't timed here)
+     */
+    public static final RenderTimer DEPTH_TIMER = new RenderTimer("Scene Depth");
+    private static final DepthDemand DEMAND = new DepthDemand();
     // The copy's own: everything that reads it (mist, flames, point lights, ground fog, dust) would go without if it
     // shared one effect's, and that effect failed
     private static final RenderFailSafe DEPTH_SAFE = new RenderFailSafe("the scene's depth copy", Library.LOGGER);
@@ -296,8 +303,20 @@ public final class SoftParticles {
         return soft(PUFF_SHADER) ? VANILLA_PUFF : WATERFALL_MIST_FALLBACK;
     }
 
+    // Asked for as a particle is drawn, so it wants the depth next frame too
     private static boolean soft(ModShader shader) {
-        return shader.isUsable() && !FeatureConflict.SOFT_PARTICLES.isBlocked();
+        if (!shader.isUsable() || FeatureConflict.SOFT_PARTICLES.isBlocked())
+            return false;
+        keepDepth();
+        return true;
+    }
+
+    /**
+     * A particle drawn in one of the soft layers is about: called each time it ticks, in view or not, so the depth it
+     * reads is there the first frame it comes into view (see {@link DepthDemand})
+     */
+    static void keepDepth() {
+        DEMAND.ask();
     }
 
     /**
@@ -306,13 +325,22 @@ public final class SoftParticles {
      * and streaks, which are drawn apart from the particles. With Improved Transparency on, the copy made before its
      * stages stands ({@link #captureBeforeTransparency}), and goes back to the target for everything of ours drawn from
      * here: mist in the depth would otherwise hide the clouds and weather behind it, in a hole of its shape.
+     * <p>
+     * With it off, the copy is made only while something reads it: soft particles about, or lights or streaks this frame.
+     * It was made every frame, 0.03 to 0.05 ms of GPU at 1080p and 0.12 to 0.23 at 4K.
      */
     public static void renderWorld() {
         var target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        if (!improvedTransparency())
-            captureSceneDepth(target);
-        else if (hasSceneDepth())
-            DEPTH_SAFE.run(() -> DEPTH_COPY.copyTo(target), () -> {});
+        PointLights.gather();
+        if (improvedTransparency()) {
+            if (hasSceneDepth())
+                DEPTH_SAFE.run(() -> DEPTH_COPY.copyTo(target), () -> {});
+        } else if (DEMAND.isWanted(System.nanoTime()) || PointLights.hasLights() || Streaks.hasStreaks()) {
+            DEPTH_TIMER.time(() -> captureSceneDepth(target));
+        } else {
+            // Not an old frame's, for whatever comes next
+            depthCaptured = false;
+        }
         var transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
         PointLights.draw(target);
         Streaks.draw(target, transforms);

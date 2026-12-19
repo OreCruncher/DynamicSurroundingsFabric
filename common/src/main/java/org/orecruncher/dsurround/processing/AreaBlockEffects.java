@@ -11,6 +11,7 @@ import net.minecraft.world.level.ChunkPos;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.IBlockLibrary;
 import org.orecruncher.dsurround.effects.IEffectSystem;
+import org.orecruncher.dsurround.effects.systems.DisplayTickSamples;
 import org.orecruncher.dsurround.effects.systems.RandomBlockEffectSystem;
 import org.orecruncher.dsurround.effects.systems.SkullFlameEffectSystem;
 import org.orecruncher.dsurround.effects.systems.SteamEffectSystem;
@@ -97,6 +98,8 @@ public class AreaBlockEffects extends AbstractClientHandler {
         this.isConnected = false;
         this.locus = null;
         this.effectSystems = null;
+        // Lets go of the level the game's display tick samples were read in
+        DisplayTickSamples.clear();
     }
 
     private void clear(ResourceUtilities resourceUtilities, IReloadEvent.Scope scope) {

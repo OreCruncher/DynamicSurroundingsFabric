@@ -85,18 +85,20 @@ public final class RenderTimer implements ITimer {
     }
 
     /**
-     * Marks the start of what is measured
+     * Marks the start of what is measured. The CPU's clock starts once the timer's own work is done (taking in earlier
+     * frames' results, its start timestamp), as {@link #end} stops it before its own: it costs a few microseconds a
+     * frame, most of what a small timer measured.
      */
     public void begin() {
+        if (this.isSupported()) {
+            this.collect();
+            // Still waiting on this frame's from a few frames ago: the GPU is behind, so this one isn't measured
+            if (!this.pending[this.frame]) {
+                RenderSystem.getDevice().createCommandEncoder().writeTimestamp(this.timestamps, this.frame * 2);
+                this.measuring = true;
+            }
+        }
         this.cpuStart = System.nanoTime();
-        if (!this.isSupported())
-            return;
-        this.collect();
-        // Still waiting on this frame's from a few frames ago: the GPU is behind, so this one isn't measured
-        if (this.pending[this.frame])
-            return;
-        RenderSystem.getDevice().createCommandEncoder().writeTimestamp(this.timestamps, this.frame * 2);
-        this.measuring = true;
     }
 
     /**
@@ -187,6 +189,14 @@ public final class RenderTimer implements ITimer {
             this.supported = this.timestamps != null;
         }
         return this.supported;
+    }
+
+    /**
+     * Whether the GPU's time is measured: false until the first measurement, and where timestamp queries aren't
+     * supported, when only the CPU's is
+     */
+    public boolean isGpuTimed() {
+        return Boolean.TRUE.equals(this.supported);
     }
 
     /**

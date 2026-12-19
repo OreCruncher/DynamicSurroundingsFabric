@@ -16,7 +16,9 @@ import org.orecruncher.dsurround.config.biome.BiomeInfo;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.lib.system.ITickCount;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
+import org.orecruncher.dsurround.lib.compat.AmbientSoundsCompat;
 import org.orecruncher.dsurround.lib.logging.IModLog;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.weather.WindService;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 import org.orecruncher.dsurround.sound.ISoundFactory;
@@ -77,6 +79,15 @@ public final class BiomeSoundHandler extends AbstractClientHandler {
         }
     }
 
+    /**
+     * The biomes' background loops: their own setting, and standing aside where AmbientSounds plays its own (its
+     * silent dimensions keep ours). The calls, and the PLAYER and VILLAGE biomes' sounds, don't ask.
+     */
+    private boolean biomeTracksPlay(Player player) {
+        return this.config.soundOptions.enableBiomeTracks
+                && !(FeatureConflict.BIOME_TRACKS.isBlocked() && AmbientSoundsCompat.playsIn(player.level()));
+    }
+
     @Override
     public void process(final Player player) {
         // Wind sounds rise and fall with the wind, and swell as gusts pass
@@ -107,7 +118,8 @@ public final class BiomeSoundHandler extends AbstractClientHandler {
         // Only gather data if the player is alive. If the player is dead, the biome sounds will cease playing.
         if (player.isAlive()) {
 
-            generateBiomeSounds();
+            if (biomeTracksPlay(player))
+                generateBiomeSounds();
 
             // The following will look at the PLAYER and VILLAGE biomes, two artificial biomes
             // that are used to configure effects.

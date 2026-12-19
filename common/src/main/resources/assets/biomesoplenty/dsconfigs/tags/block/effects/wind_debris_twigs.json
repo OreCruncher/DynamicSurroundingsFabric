@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "biomesoplenty:tundra_shrub",
+      "required": false
+    },
+    {
+      "id": "biomesoplenty:bush",
+      "required": false
+    }
+  ]
+}

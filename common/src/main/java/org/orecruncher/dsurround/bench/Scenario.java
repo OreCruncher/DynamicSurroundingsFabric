@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,8 @@ import java.util.OptionalLong;
  * @param maxFps     the frame rate limit to set for the session, if given (260 is none)
  * @param width      the window's width to set for the session, if given, and {@code height} its height: what a GPU
  *                   draws scales with the pixels, so runs to compare need the same size
+ * @param renderDistance the render distance for the runs, in chunks, if given; the session's own is put back at the end,
+ *                   so a scenario after it isn't drawn farther
  * @param screenshot whether each run takes a screenshot as it starts recording
  * @param volume     the master volume to set for the session, 0 to 1, if given: a sound whose volume works out to 0 isn't
  *                   played at all, so isn't processed either
@@ -46,7 +49,7 @@ import java.util.OptionalLong;
  * @param runs       the runs, in order
  */
 public record Scenario(String name, String world, OptionalLong seed, List<String> setup, int warmup, int record, int repeats,
-                       @Nullable Boolean vsync, @Nullable Boolean improvedTransparency, OptionalInt maxFps, OptionalInt width, OptionalInt height, boolean screenshot, OptionalDouble volume, OptionalDouble musicVolume, Map<String, Scene> scenes, List<Run> runs) {
+                       @Nullable Boolean vsync, @Nullable Boolean improvedTransparency, OptionalInt maxFps, OptionalInt width, OptionalInt height, OptionalInt renderDistance, boolean screenshot, OptionalDouble volume, OptionalDouble musicVolume, Map<String, Scene> scenes, List<Run> runs) {
 
     /**
      * Where a run is recorded.
@@ -67,10 +70,24 @@ public record Scenario(String name, String world, OptionalLong seed, List<String
      * @param offsetX   how far east of the scene's place the player arrives, in blocks, on the ground there (a stage built
      *                  up in the air stands to one side of the place, roofing no scene on the ground there); and
      *                  {@code offsetZ} south
+     * @param dimension the dimension to find the scene in (minecraft:the_nether), the Overworld if not given; under a
+     *                  roof the player stands on the ground nearest a little above the sea level, not on the roof
+     * @param recordCommands commands run part way through the recording, as {@code commands} are, for what a change
+     *                  costs as it happens (a new season's look rebuilding every section in view), in the order of
+     *                  their times
      */
     public record Scene(@Nullable String biome, @Nullable Float yaw, @Nullable Float pitch, List<String> commands,
                         List<String> settledCommands, String profile, List<String> shotCommands, int shotDelay, List<Sounds> sounds, double boatSpeed, double flySpeed,
-                        int offsetX, int offsetZ) {
+                        int offsetX, int offsetZ, @Nullable String dimension, List<Timed> recordCommands) {
+    }
+
+    /**
+     * Commands run a time into the recording.
+     *
+     * @param seconds  seconds from the start of the recording
+     * @param commands the commands, as the player would type them
+     */
+    public record Timed(double seconds, List<String> commands) {
     }
 
     /**
@@ -97,8 +114,15 @@ public record Scenario(String name, String world, OptionalLong seed, List<String
      * @param settings config values for it (dotted paths, as presets have): the setting sets it uses, in order, then its
      *                 own; every other run's are put back first
      * @param caption  what it records, in a few words, shown under the recording's line on screen: its label if not given
+     * @param width    the window's width for it, if given, otherwise the scenario's: a screen pass's cost grows with the
+     *                 pixels, so one scenario can compare 1080p with 4K; and {@code height}
+     * @param renderDistance the render distance for it, in chunks, if given, otherwise the scenario's
+     * @param once     made a single time, before every repeat of the others, whatever its place in the list: a throwaway
+     *                 first run, so that no measured label is the session's first (which reads high: the game settling,
+     *                 longer GC pauses), or one that generates terrain for the runs after it
      */
-    public record Run(String label, String scene, Map<String, JsonElement> settings, String caption) {
+    public record Run(String label, String scene, Map<String, JsonElement> settings, String caption, OptionalInt width,
+                      OptionalInt height, OptionalInt renderDistance, boolean once) {
     }
 
     public static Scenario read(Path file) throws IOException {
@@ -126,7 +150,9 @@ public record Scenario(String name, String world, OptionalLong seed, List<String
                     s.has("boatSpeed") ? s.get("boatSpeed").getAsDouble() : 0D,
                     s.has("flySpeed") ? s.get("flySpeed").getAsDouble() : 0D,
                     s.has("offset") ? s.getAsJsonArray("offset").get(0).getAsInt() : 0,
-                    s.has("offset") ? s.getAsJsonArray("offset").get(1).getAsInt() : 0));
+                    s.has("offset") ? s.getAsJsonArray("offset").get(1).getAsInt() : 0,
+                    s.has("dimension") ? s.get("dimension").getAsString() : null,
+                    timed(s)));
         }
 
         // Named groups of settings, for runs to share ("use"): such as every effect turned off
@@ -162,7 +188,12 @@ public record Scenario(String name, String world, OptionalLong seed, List<String
                     for (var setting : r.getAsJsonObject("settings").entrySet())
                         settings.put(setting.getKey(), setting.getValue());
                 var label = r.has("label") ? r.get("label").getAsString() : scene + "-" + runs.size();
-                runs.add(new Run(label, scene, settings, r.has("caption") ? r.get("caption").getAsString() : label));
+                var runVideo = r.has("video") ? r.getAsJsonObject("video") : new JsonObject();
+                runs.add(new Run(label, scene, settings, r.has("caption") ? r.get("caption").getAsString() : label,
+                        runVideo.has("width") ? OptionalInt.of(runVideo.get("width").getAsInt()) : OptionalInt.empty(),
+                        runVideo.has("height") ? OptionalInt.of(runVideo.get("height").getAsInt()) : OptionalInt.empty(),
+                        runVideo.has("renderDistance") ? OptionalInt.of(runVideo.get("renderDistance").getAsInt()) : OptionalInt.empty(),
+                        r.has("once") && r.get("once").getAsBoolean()));
             }
         }
         if (runs.isEmpty())
@@ -181,6 +212,7 @@ public record Scenario(String name, String world, OptionalLong seed, List<String
                 video.has("maxFps") ? OptionalInt.of(video.get("maxFps").getAsInt()) : OptionalInt.empty(),
                 video.has("width") ? OptionalInt.of(video.get("width").getAsInt()) : OptionalInt.empty(),
                 video.has("height") ? OptionalInt.of(video.get("height").getAsInt()) : OptionalInt.empty(),
+                video.has("renderDistance") ? OptionalInt.of(video.get("renderDistance").getAsInt()) : OptionalInt.empty(),
                 !json.has("screenshots") || json.get("screenshots").getAsBoolean(),
                 json.has("volume") ? OptionalDouble.of(json.get("volume").getAsDouble()) : OptionalDouble.empty(),
                 json.has("musicVolume") ? OptionalDouble.of(json.get("musicVolume").getAsDouble()) : OptionalDouble.empty(),
@@ -188,17 +220,33 @@ public record Scenario(String name, String world, OptionalLong seed, List<String
     }
 
     /**
-     * Every run in the order they are made: the runs, repeated, every other time reversed
+     * Every run in the order they are made: those made once, in their order, then the others, repeated, every other
+     * time reversed
      */
     public List<Run> order() {
         var order = new ArrayList<Run>();
+        for (var run : this.runs)
+            if (run.once())
+                order.add(run);
+        var repeated = this.runs.stream().filter(r -> !r.once()).toList();
         for (int i = 0; i < this.repeats; i++) {
-            var pass = new ArrayList<>(this.runs);
+            var pass = new ArrayList<>(repeated);
             if (i % 2 == 1)
                 Collections.reverse(pass);
             order.addAll(pass);
         }
         return order;
+    }
+
+    private static List<Timed> timed(JsonObject scene) {
+        var list = new ArrayList<Timed>();
+        if (scene.has("recordCommands"))
+            for (var element : scene.getAsJsonArray("recordCommands")) {
+                var t = element.getAsJsonObject();
+                list.add(new Timed(Math.max(0D, t.get("at").getAsDouble()), strings(t, "commands")));
+            }
+        list.sort(Comparator.comparingDouble(Timed::seconds));
+        return list;
     }
 
     private static List<Sounds> sounds(JsonObject scene) {

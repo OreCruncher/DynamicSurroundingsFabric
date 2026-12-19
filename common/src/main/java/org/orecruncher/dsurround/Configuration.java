@@ -7,6 +7,7 @@ import org.orecruncher.dsurround.config.AuroraQuality;
 import org.orecruncher.dsurround.config.AuroraStyle;
 import org.orecruncher.dsurround.config.ClockStyle;
 import org.orecruncher.dsurround.config.CompassStyle;
+import org.orecruncher.dsurround.config.DustStyle;
 import org.orecruncher.dsurround.config.FootprintStyle;
 import org.orecruncher.dsurround.config.GroundFogQuality;
 import org.orecruncher.dsurround.config.LightLevelColors;
@@ -23,11 +24,16 @@ import org.orecruncher.dsurround.lib.config.DoubleSlider;
 import org.orecruncher.dsurround.lib.config.Experimental;
 import org.orecruncher.dsurround.lib.config.IntegerRange;
 import org.orecruncher.dsurround.lib.config.MovedFrom;
+import org.orecruncher.dsurround.lib.config.NotAllZero;
 import org.orecruncher.dsurround.lib.config.Property;
 import org.orecruncher.dsurround.lib.config.RestartRequired;
 import org.orecruncher.dsurround.lib.config.Slider;
 import org.orecruncher.dsurround.lib.config.TextStyle;
+import org.orecruncher.dsurround.lib.config.ToggleList;
 import org.orecruncher.dsurround.lib.config.TranslationRoot;
+import org.orecruncher.dsurround.lib.platform.ConflictOverrideChoices;
+
+import java.util.List;
 
 @ConfigPlacement(folderName = Constants.MOD_ID, fileName = Constants.MOD_ID)
 @TranslationRoot(Constants.MOD_ID + ".config")
@@ -37,6 +43,10 @@ public class Configuration extends ConfigurationData {
     @Property
     @Comment("General configuration options for the mod")
     public final GeneralOptions generalOptions = new GeneralOptions();
+
+    @Property
+    @Comment("Features of the mod's that stand aside while another mod doing the same is installed")
+    public final CompatibilityOptions compatibilityOptions = new CompatibilityOptions();
 
     @Property
     @Comment("Configuration options for modifying Minecraft's Sound System behavior")
@@ -99,6 +109,10 @@ public class Configuration extends ConfigurationData {
     public final WeatherOptions weatherOptions = new WeatherOptions();
 
     @Property
+    @Comment("Configuration options for seasons: what follows the season with any seasons mod, and the mod's own simulated seasons")
+    public final SeasonOptions seasonOptions = new SeasonOptions();
+
+    @Property
     @Comment("Configuration options for fog effects")
     public final FogOptions fogOptions = new FogOptions();
 
@@ -138,6 +152,23 @@ public class Configuration extends ConfigurationData {
         @MovedFrom("logging.registerCommands")
         @Comment("Enable/disable registration of client side commands")
         public boolean registerCommands = true;
+
+        @Property
+        @Comment("A chat hint when one of the mod's effects takes a large share of each frame while the game runs slowly, at most once for each effect each time the game starts. /dsperf shows the advice at any time")
+        public boolean performanceHints = true;
+    }
+
+    public static class CompatibilityOptions {
+
+        @Property
+        @ToggleList(ConflictOverrideChoices.class)
+        @Comment("""
+                Features that don't stand aside for a mod doing the same, by the names /dsconflicts gives:
+                beach_waves, rain_ripples, waterfall_mist and so on; their own settings decide whether they are on.
+                Use when the other mod's own is turned off.
+                footstep_effects and off_thread_sound_discard follow a change after a restart; enhanced_sounds,
+                client_commands, soft_particles and simulated_seasons always stand aside.""")
+        public List<String> useOursAnyway = List.of();
     }
 
     public static class Diagnostics {
@@ -208,6 +239,17 @@ public class Configuration extends ConfigurationData {
         public boolean simplifiedSharedAirspace = false;
 
         @Property
+        @Slider(min = 50, max = 400)
+        @Comment("How long reverb rings on after a sound, in percent: 100 is the mod's own, higher gives longer echoes in caves and large rooms")
+        // Scales every reverb's decay time (Efx), taken up as it changes
+        public int reverbTailLength = 100;
+
+        @Property
+        @Slider(min = 50, max = 400)
+        @Comment("How loud reverb is against the sound itself, in percent: 100 is the mod's own")
+        public int reverbLevel = 100;
+
+        @Property
         @IntegerRange(min = 16, max = 64)
         @RestartRequired
         @Comment("The number of rays to project around a sound location to calculate reverb effect")
@@ -245,6 +287,10 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Enables sound remapping when sounds are played")
         public boolean remapSounds = true;
+
+        @Property
+        @Comment("Play the biomes' background loops (forests, plains, oceans, rivers, wind, caves, underwater); the calls of birds and other animals play either way. Off by itself where AmbientSounds plays its own")
+        public boolean enableBiomeTracks = true;
 
         @Property
         @Slider(min = 0, max = 100)
@@ -329,7 +375,6 @@ public class Configuration extends ConfigurationData {
         public WaterRippleStyle waterRippleStyle = WaterRippleStyle.PIXELATED_CIRCLE;
 
         @Property
-        @Experimental
         @Comment("Enable/disable waves lapping on the shores of oceans and large lakes, bigger in a storm")
         public boolean enableBeachWaves = true;
     }
@@ -496,6 +541,10 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Smoke, ash, leaves and spores, from the game and other mods, drift with the wind out in the open")
         public boolean windBlowsParticles = true;
+
+        @Property
+        @Comment("Falling leaves (cherry, pale oak, poplar and tinted leaves) settle where they land and fade, rather than vanishing, float on water, and are picked up again by a strong wind")
+        public boolean leavesSettle = true;
     }
 
     public static class TargetPortraitOptions {
@@ -574,6 +623,15 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Frost forms on the outside of glass windows when it is cold")
         public boolean enableWindowFrost = true;
+
+        @Property
+        @Comment("A strong wind picks up bits of the plants around: petals, leaf litter, blades of grass and twigs of dead bushes, tumbling them along the ground and carrying them through the air. They settle when the wind drops, and float on water")
+        public boolean enableWindDebris = true;
+
+        @Property
+        @Slider(min = 25, max = 100)
+        @Comment("How much debris the wind picks up, and the most about at once, as a percent of the most")
+        public int windDebrisDensity = 100;
 
         @Property
         @Comment("Storms: how strong they get, how they surge, and how they sound")
@@ -664,6 +722,10 @@ public class Configuration extends ConfigurationData {
         public boolean enableDustStorms = true;
 
         @Property
+        @Comment("How dust storms look: PUFFS, large faint puffs, or MOTES, fine grains in shades of the dust's color filling the air and blowing with the wind, more of them as the storm grows")
+        public DustStyle dustStyle = DustStyle.MOTES;
+
+        @Property
         @MovedFrom("weatherOptions.enableAfterRainDrips")
         @Comment("Water drips from leaves and overhanging edges for a while after the rain stops")
         public boolean enableAfterRainDrips = true;
@@ -685,7 +747,6 @@ public class Configuration extends ConfigurationData {
 
     public static class Sky {
         @Property
-        @Experimental
         @MovedFrom("weatherOptions.enableDynamicClouds")
         @Comment("Clouds that change with the weather: scattered puffs that build up through fair afternoons, a low dark deck in a storm, towering in a thunderstorm. Drawn in place of vanilla's clouds")
         public boolean enableDynamicClouds = true;
@@ -715,6 +776,74 @@ public class Configuration extends ConfigurationData {
         public int haloChance = 25;
     }
 
+    public static class SeasonOptions {
+        @Property
+        @Comment("Trees thin out as their leaves fall in late autumn, bare through winter and in leaf again by spring, with simulated seasons, Serene Seasons or Ecliptic Seasons. With Fancy leaves only")
+        public boolean seasonalLeafThinning = true;
+
+        @Property
+        @Comment("More leaves fall from the trees as they thin in autumn, and few from bare ones in winter, with simulated seasons, Serene Seasons or Ecliptic Seasons")
+        public boolean seasonalFallingLeaves = true;
+
+        @Property
+        @Comment("Dry windstorms blow through on some autumn and early spring days, as strong as a storm's wind with no rain; with no seasons, on a few days of any time of year")
+        public boolean enableWindstorms = true;
+
+        @Property
+        @Comment("The mod's own seasons, for when no seasons mod is installed: the year, how long each season lasts, and what changes with it only there")
+        public final SimulatedSeasonOptions simulated = new SimulatedSeasonOptions();
+    }
+
+    public static class SimulatedSeasonOptions {
+        @Property
+        @Comment("Enable/disable simulated seasons: a year of four seasons, three parts each, that looks different as it goes. Purely visual, and off while a seasons mod is installed")
+        public boolean enableSimulatedSeasons = false;
+
+        @Property
+        @IntegerRange(min = 0, max = 30)
+        @NotAllZero(value = "seasonDays", message = "dsurround.config.seasonOptions.error.allSeasonsZero")
+        @Comment("How many days each part of spring lasts (early, mid and late spring): 0 skips spring")
+        public int springDays = 8;
+
+        @Property
+        @IntegerRange(min = 0, max = 30)
+        @NotAllZero(value = "seasonDays", message = "dsurround.config.seasonOptions.error.allSeasonsZero")
+        @Comment("How many days each part of summer lasts: 0 skips summer")
+        public int summerDays = 8;
+
+        @Property
+        @IntegerRange(min = 0, max = 30)
+        @NotAllZero(value = "seasonDays", message = "dsurround.config.seasonOptions.error.allSeasonsZero")
+        @Comment("How many days each part of autumn lasts: 0 skips autumn")
+        public int autumnDays = 8;
+
+        @Property
+        @IntegerRange(min = 0, max = 30)
+        @NotAllZero(value = "seasonDays", message = "dsurround.config.seasonOptions.error.allSeasonsZero")
+        @Comment("How many days each part of winter lasts: 0 skips winter. With every season at 0, the year stands still in mid spring")
+        public int winterDays = 8;
+
+        /**
+         * Each season's days a sub-season, spring to winter, each 0 to 30
+         */
+        public int[] seasonDays() {
+            return new int[]{Math.clamp(this.springDays, 0, 30), Math.clamp(this.summerDays, 0, 30),
+                    Math.clamp(this.autumnDays, 0, 30), Math.clamp(this.winterDays, 0, 30)};
+        }
+
+        @Property
+        @Comment("The season warms and cools the world: snow instead of rain in winter where it is cool enough, frost and breath when it is cold")
+        public boolean seasonalTemperature = true;
+
+        @Property
+        @Comment("Leaves turn yellow, orange and red in autumn, tree by tree, brown in winter and fresh green in spring")
+        public boolean seasonalLeafColors = true;
+
+        @Property
+        @Comment("Grass yellows and browns through autumn, dulls to straw in winter and greens again in spring; leaf litter takes on the trees' autumn colors")
+        public boolean seasonalGrassColors = true;
+    }
+
     public static class FogOptions {
         @Property
         @Comment("Enable/disable fog effects")
@@ -736,7 +865,6 @@ public class Configuration extends ConfigurationData {
         // switch over as it is, and that NONE as off (the quality's other values leave it on). Declared before the
         // quality, whose NONE (no longer one of its values) is put back to the default on load
         @Property
-        @Experimental
         @MovedFrom(value = {"weatherOptions.enableGroundFog", "weatherOptions.groundFogQuality"},
                 values = {"true=true", "false=false", "NONE=false"})
         @Comment("Mist lying low over the ground in swamps and eerie biomes, drifting with the wind")
@@ -745,7 +873,16 @@ public class Configuration extends ConfigurationData {
         @Property
         @MovedFrom("weatherOptions.groundFogQuality")
         @Comment("How finely the ground fog is drawn. Fast costs least; Fabulous costs several times Fancy")
-        public GroundFogQuality groundFogQuality = GroundFogQuality.FANCY;
+        public GroundFogQuality groundFogQuality = GroundFogQuality.FAST;
+
+        @Property
+        @Comment("The air wavering with heat over lava and magma, and where it is hot: the Nether, deserts in the sun")
+        public boolean enableHeatHaze = true;
+
+        @Property
+        @Slider(min = 10, max = 200)
+        @Comment("How strongly the heat haze bends what is seen through it, in percent")
+        public int heatHazeStrength = 40;
     }
 
     public static class AuroraOptions {

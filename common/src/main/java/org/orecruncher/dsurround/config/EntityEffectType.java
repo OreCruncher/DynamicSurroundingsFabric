@@ -88,8 +88,9 @@ public enum EntityEffectType {
         BURNING.setConfigProvider(() -> config.enableBurningEffect);
         HEALTH_POPOFF.setConfigProvider(() -> config.enableDamagePopoffs);
         FOOTPRINTS.setConfigProvider(() -> config.enableFootprints);
-        WATER_SPLASH.setConfigProvider(() -> config.enableSplashRings);
-        WATER_BOB.setConfigProvider(() -> config.enableBobbingRings);
+        // Off for a mod ringing the water itself
+        WATER_SPLASH.setConfigProvider(() -> config.enableSplashRings && !FeatureConflict.ENTITY_WATER_RINGS.isBlocked());
+        WATER_BOB.setConfigProvider(() -> config.enableBobbingRings && !FeatureConflict.ENTITY_WATER_RINGS.isBlocked());
 
         if (FeatureConflict.FOOTSTEP_EFFECTS.isBlocked())
             BRUSH_STEP.setConfigProvider(() -> false);

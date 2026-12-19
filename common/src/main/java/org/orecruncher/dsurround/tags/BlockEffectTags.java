@@ -40,6 +40,13 @@ public class BlockEffectTags {
     public static final TagKey<Block> DUST_SOURCES = of("dust_sources");
     // Dry plants a dust devil lifts and whirls about with it
     public static final TagKey<Block> DUST_DEVIL_DEBRIS = of("dust_devil_debris");
+    // What the wind picks up, by how it moves (see DebrisKind): flowers' petals, leaf litter, grass blades, the twigs of
+    // dry bushes
+    public static final TagKey<Block> WIND_DEBRIS_PETALS = of("wind_debris_petals");
+    public static final TagKey<Block> WIND_DEBRIS_LITTER = of("wind_debris_litter");
+    public static final TagKey<Block> WIND_DEBRIS_BLADES = of("wind_debris_blades");
+    public static final TagKey<Block> WIND_DEBRIS_TWIGS = of("wind_debris_twigs");
+    public static final TagKey<Block> TUMBLEWEEDS = of("tumbleweeds");
     // Sea plants a waterspout tears up from shallow water
     public static final TagKey<Block> WATERSPOUT_DEBRIS = of("waterspout_debris");
     // Snow and ice a snowspout starts on and whirls up as powder
@@ -49,6 +56,8 @@ public class BlockEffectTags {
     // Canopies ground fog lies under, not on: leaves, huge mushrooms' caps, giant flowers' heads. The fog looks down
     // through them, and the air beneath, for the ground
     public static final TagKey<Block> FOG_CANOPY = of("fog_canopy");
+    // Leaves that keep their color all year under simulated seasons: conifers, and trees of warm places
+    public static final TagKey<Block> EVERGREEN_LEAVES = of("evergreen_leaves");
     // What overhead doesn't make a roof (see Roofs): not at all (leaves, fences, walls), or only not for being inside
     // (glass: a roof for the weather, but the biome is still heard)
     public static final TagKey<Block> NOT_ROOFS = of("not_roofs");

@@ -10,7 +10,7 @@
 // on the bench world's day, as in dust-devils.json, and a little up, as they are tall. See README.md.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",

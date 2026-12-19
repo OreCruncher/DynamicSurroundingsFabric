@@ -23,7 +23,8 @@ import java.util.Locale;
 
 /**
  * The one wind of the scene. Particle rain, snow and dust are carried by it, and other effects lean with it through
- * {@link SceneWind}. It blows with the storm, a light breeze between storms, and harder in a dust storm; it ticks
+ * {@link SceneWind}. It blows with the storm, a light breeze between storms, harder in a dust storm, and as hard as
+ * a storm in a windstorm ({@link Windstorms}: autumn and early spring, or now and then with no seasons); it ticks
  * whether or not particle rain is on, so the other effects have it either way.
  */
 public final class WindService {
@@ -34,11 +35,14 @@ public final class WindService {
     private final ISeasonalInformation seasons;
     private final IBiomeLibrary biomeLibrary;
     private final Configuration.WeatherOptions options;
+    private final Configuration.SeasonOptions seasonOptions;
     private final IDimensionOracle dimensionInformation;
     private final Wind wind = new Wind();
 
     public WindService(IWeatherSimulation weatherSimulation, ISeasonalInformation seasons, IBiomeLibrary biomeLibrary,
-                       Configuration.WeatherOptions options, IDimensionOracle dimensionInformation) {
+                       Configuration.WeatherOptions options, Configuration.SeasonOptions seasonOptions,
+                       IDimensionOracle dimensionInformation) {
+        this.seasonOptions = seasonOptions;
         this.dimensionInformation = dimensionInformation;
         this.weatherSimulation = weatherSimulation;
         this.seasons = seasons;
@@ -102,7 +106,8 @@ public final class WindService {
      */
     static String diagnosticText(Wind wind) {
         return String.format(Locale.ROOT, "Wind: %.2f toward %s (%.0f)%s%s", wind.speed(), Wind.compassPoint(wind.bearing()),
-                wind.bearing(), wind.isGusting() ? " gusting" : "", wind.isSet() ? " (set)" : "");
+                wind.bearing(), wind.isGusting() ? " gusting" : "", wind.isSet() ? " (set)" : "")
+                + (wind.isWindstorm() ? " windstorm" : "");
     }
 
     private void tick(Minecraft client) {
@@ -124,7 +129,11 @@ public final class WindService {
                 && DustStorms.enabled(this.options)
                 && DustStorms.isDusty(this.seasons.getPrecipitationAt(at), level.getBiome(at).value(), this.biomeLibrary);
         this.wind.setReach(this.options.precipitation.precipitationRange);
-        this.wind.tick(rainLevel, level.isThundering(), dusty, level.getDefaultClockTime() / SharedConstants.TICKS_PER_GAME_DAY, RANDOM);
+        var clock = level.getDefaultClockTime();
+        var windstorm = this.seasonOptions.enableWindstorms
+                ? Windstorms.strength(clock, Windstorms.chance(this.seasons.hasSeasons(), this.seasons.isSpring(),
+                        this.seasons.isAutumn(), this.seasons.isEarly() ? 0 : this.seasons.isMiddle() ? 1 : 2)) : 0F;
+        this.wind.tick(rainLevel, level.isThundering(), dusty, windstorm, clock / SharedConstants.TICKS_PER_GAME_DAY, RANDOM);
         SceneWind.update(this.wind, pos.x, pos.z);
     }
 }

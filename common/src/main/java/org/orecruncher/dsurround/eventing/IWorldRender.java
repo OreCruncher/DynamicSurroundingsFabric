@@ -28,8 +28,10 @@ public interface IWorldRender {
     EventPhase GROUND_FOG = EventPhase.of("world.ground_fog");
     EventPhase WEATHER = EventPhase.of("world.weather");
     EventPhase LIGHTNING = EventPhase.of("world.lightning");
+    /** Last: the heat haze redraws the scene as it stands, bent, so everything before it wavers with the rest */
+    EventPhase HEAT_HAZE = EventPhase.of("world.heat_haze");
 
-    EventPhases PHASES = EventPhase.phaseOrderingOf(PARTICLE_LIGHTS, WINDOW_FROST, CLOUDS, GROUND_FOG, WEATHER, EventPhase.DEFAULT, LIGHTNING);
+    EventPhases PHASES = EventPhase.phaseOrderingOf(PARTICLE_LIGHTS, WINDOW_FROST, CLOUDS, GROUND_FOG, WEATHER, EventPhase.DEFAULT, LIGHTNING, HEAT_HAZE);
 
     IPhasedEvent<IWorldRender> EVENT = EventingFactory.createPhasedEvent(PHASES, IWorldRenderInvoker::create);
 

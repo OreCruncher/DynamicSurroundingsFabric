@@ -45,6 +45,16 @@ public class Handlers {
         init();
     }
 
+    /**
+     * Each handler's time a client tick, ms, its running average, by name, in the order they tick: for the
+     * performance overlay and advisor. Every effect's handler shows here, including those whose drawing can't be
+     * timed apart from vanilla's (beach foam, rings and wakes, footprints, drawn in the game's particle layers).
+     */
+    public void forEachTickTime(BiConsumer<String, Double> consumer) {
+        for (var handler : this.effectHandlers)
+            consumer.accept(handler.getHandlerName(), handler.getTimer().getMSecs());
+    }
+
     protected static Player getPlayer() {
         return GameUtils.getPlayer().orElseThrow();
     }
@@ -67,6 +77,7 @@ public class Handlers {
         this.register(BoatRingHandler.class);
         this.register(ShoreWaveHandler.class);
         this.register(WorldActorHandler.class);
+        this.register(WindDebrisHandler.class);
         this.register(FogHandler.class);
         this.register(AuroraHandler.class);
         this.register(RainbowHandler.class);
@@ -75,7 +86,9 @@ public class Handlers {
         this.register(LightningHandler.class);
         this.register(GroundFogHandler.class);
         this.register(CloudHandler.class);
+        this.register(HeatHazeHandler.class);
         this.register(WindowFrostHandler.class);
+        this.register(SeasonalTintHandler.class);
 
         IClientTickEnd.EVENT.register(this::tick);
         IClientConnect.EVENT.register(this::onConnect);
@@ -192,6 +205,7 @@ public class Handlers {
             .registerSingleton(BoatRingHandler.class)
             .registerSingleton(ShoreWaveHandler.class)
             .registerSingleton(WorldActorHandler.class)
+            .registerSingleton(WindDebrisHandler.class)
             .registerSingleton(HolisticFogRangeCalculator.class)
             .registerSingleton(FogHandler.class)
             .registerSingleton(AuroraHandler.class)

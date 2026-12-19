@@ -26,6 +26,10 @@ import org.orecruncher.dsurround.runtime.audio.FixedFilter;
  * <p>
  * Every OpenAL call is checked; an error throws an IllegalStateException naming the step (see
  * {@link AudioUtilities#validate}).
+ * <p>
+ * The player's Reverb Tail Length and Reverb Level (percent) scale every reverb's decay time and gain, for players
+ * used to Sound Physics' or Sound Filters' longer tails; at 100 both leave the reverbs as they are. The processor
+ * sets them ({@link #setShape}); each context takes them up on its next upload, on its own thread.
  */
 public final class Efx {
 
@@ -49,22 +53,40 @@ public final class Efx {
             new Reverb(4.142F, 0.4F * 0.85F * GLOBAL_REVERB_MULTIPLIER, 0.89F)
     };
 
+    // The EAX reverb's limits on decay time and gain (OpenAL's AL_EAXREVERB_MIN/MAX_*)
+    static final float MIN_DECAY_TIME = 0.1F;
+    static final float MAX_DECAY_TIME = 20F;
+    static final float MAX_GAIN = 1F;
+
+    /**
+     * The player's Reverb Tail Length and Reverb Level, as factors (1 leaves the reverbs as they are)
+     */
+    private record Shape(float tail, float level) {
+    }
+
+    private static volatile Shape shape = new Shape(1F, 1F);
+
     // The context the effects were made in, which every upload must be made in
     private final long context;
     private final int sends;
     // The send that carries each reverb, or -1 if none does
     private final int[] sendOfReverb = new int[SENDS];
     private final int[] auxSlots;
+    private final int[] reverbEffects;
     private final int[] sendFilters;
     private final int directFilter;
     // For fixed filters (the direct path's low-pass serves those too)
     private final int highPassFilter;
     private final int bandPassFilter;
+    // The shape the reverbs were last set to
+    private Shape applied;
 
     private Efx(int sends) {
         this.context = ALC10.alcGetCurrentContext();
         this.sends = sends;
+        this.applied = shape;
         this.auxSlots = new int[sends];
+        this.reverbEffects = new int[sends];
         this.sendFilters = new int[sends];
         for (int reverb = 0; reverb < SENDS; reverb++)
             this.sendOfReverb[reverb] = sendOfReverb(reverb, sends);
@@ -77,12 +99,13 @@ public final class Efx {
 
             int reverbEffect = EXTEfx.alGenEffects();
             AudioUtilities.validate("Efx generate reverb");
+            this.reverbEffects[i] = reverbEffect;
             // Setting the type resets every parameter to its default; only these differ
             EXTEfx.alEffecti(reverbEffect, EXTEfx.AL_EFFECT_TYPE, EXTEfx.AL_EFFECT_EAXREVERB);
-            var reverb = REVERBS[reverbOfSend(i, sends)];
-            EXTEfx.alEffectf(reverbEffect, EXTEfx.AL_EAXREVERB_DECAY_TIME, reverb.decayTime());
-            EXTEfx.alEffectf(reverbEffect, EXTEfx.AL_EAXREVERB_GAIN, reverb.gain());
-            EXTEfx.alEffectf(reverbEffect, EXTEfx.AL_EAXREVERB_GAINHF, reverb.gainHF());
+            int reverbIndex = reverbOfSend(i, sends);
+            EXTEfx.alEffectf(reverbEffect, EXTEfx.AL_EAXREVERB_DECAY_TIME, decayTime(reverbIndex, this.applied.tail()));
+            EXTEfx.alEffectf(reverbEffect, EXTEfx.AL_EAXREVERB_GAIN, gain(reverbIndex, this.applied.level()));
+            EXTEfx.alEffectf(reverbEffect, EXTEfx.AL_EAXREVERB_GAINHF, REVERBS[reverbIndex].gainHF());
             AudioUtilities.validate("Efx configure reverb");
 
             // The slot keeps its own copy of the effect's settings
@@ -104,6 +127,57 @@ public final class Efx {
      */
     public static Efx create(int sends) {
         return new Efx(Math.max(0, Math.min(sends, SENDS)));
+    }
+
+    /**
+     * Sets the player's Reverb Tail Length and Reverb Level, as factors, for every context's reverbs: each takes them up
+     * on its next upload. Any thread.
+     */
+    public static void setShape(float tail, float level) {
+        var current = shape;
+        if (current.tail() != tail || current.level() != level)
+            shape = new Shape(tail, level);
+    }
+
+    /**
+     * A reverb's decay time, scaled by the player's tail length, within the EAX reverb's limits. At a scale of 1 it is
+     * the decay time as made (no limit reached).
+     */
+    static float decayTime(int reverbIndex, float tailScale) {
+        float decay = REVERBS[reverbIndex].decayTime();
+        if (tailScale == 1F)
+            return decay;
+        return Math.max(MIN_DECAY_TIME, Math.min(decay * tailScale, MAX_DECAY_TIME));
+    }
+
+    /**
+     * A reverb's gain, scaled by the player's level, at most the EAX reverb's (1: the longest but one reaches it at
+     * about 336%)
+     */
+    static float gain(int reverbIndex, float levelScale) {
+        float gain = REVERBS[reverbIndex].gain();
+        if (levelScale == 1F)
+            return gain;
+        return Math.max(0F, Math.min(gain * levelScale, MAX_GAIN));
+    }
+
+    /**
+     * Sets the reverbs' decay times and gains to the player's tail length and level if they changed since, each loaded
+     * into its slot again (the slot keeps a copy). Reverb ringing as it changes may be cut off once.
+     */
+    private void followShape() {
+        var target = shape;
+        if (target == this.applied)
+            return;
+        this.applied = target;
+        for (int i = 0; i < this.sends; i++) {
+            int reverbIndex = reverbOfSend(i, this.sends);
+            int effect = this.reverbEffects[i];
+            EXTEfx.alEffectf(effect, EXTEfx.AL_EAXREVERB_DECAY_TIME, decayTime(reverbIndex, target.tail()));
+            EXTEfx.alEffectf(effect, EXTEfx.AL_EAXREVERB_GAIN, gain(reverbIndex, target.level()));
+            EXTEfx.alAuxiliaryEffectSloti(this.auxSlots[i], EXTEfx.AL_EFFECTSLOT_EFFECT, effect);
+        }
+        AudioUtilities.validate("Efx set reverb tail and level");
     }
 
     /**
@@ -204,6 +278,7 @@ public final class Efx {
      */
     public void uploadIfChanged(int sourceId, LowPassData[] reverbs, LowPassData direct) {
         assert this.isCurrent() : "Efx used outside the OpenAL context it was made in";
+        this.followShape();
         for (int reverb = 0; reverb < SENDS; reverb++) {
             // Taken even when unused, so it doesn't stay pending
             int send = this.sendOfReverb[reverb];

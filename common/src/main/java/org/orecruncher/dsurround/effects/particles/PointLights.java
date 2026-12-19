@@ -190,14 +190,21 @@ public final class PointLights {
     }
 
     /**
+     * Adds the lights gathered elsewhere during the frame (see {@link #addSource}), now that it is known which are
+     * wanted. Called before {@link #draw}, and before the scene's depth is copied, which is only done for lights if
+     * there are any.
+     */
+    static void gather() {
+        for (int i = 0; i < SOURCES.size(); i++)
+            SOURCES.get(i).run();
+    }
+
+    /**
      * Draws the lights recorded since the last call into {@code target}, then forgets them. Called outside any render
      * pass, after the scene's depth has been captured, with the camera's transforms set as the particles are drawn with
      * them (see SoftParticles.renderWorld).
      */
     public static void draw(RenderTarget target) {
-        // Lights gathered elsewhere during the frame, to be added now that it is known which are wanted
-        for (int i = 0; i < SOURCES.size(); i++)
-            SOURCES.get(i).run();
         int n = count;
         count = 0;
         if (n == 0 || System.nanoTime() - lastAdded > STALE_NANOS || !isAvailable() || !SoftParticles.hasSceneDepth())

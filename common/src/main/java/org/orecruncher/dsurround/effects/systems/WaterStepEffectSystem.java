@@ -66,7 +66,7 @@ public class WaterStepEffectSystem extends AbstractEffectSystem {
 
     @Override
     public boolean isEnabled() {
-        return this.config.waterfallOptions.enableWaterfalls && this.config.waterfallOptions.enableFroth;
+        return this.config.waterfallOptions.enableWaterfalls && WaterfallEffect.frothOn();
     }
 
     @Override

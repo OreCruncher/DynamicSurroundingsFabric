@@ -29,7 +29,7 @@ steps have time limits.
 ```jsonc
 {
   "world": "bench",            // folder in saves; made if missing (creative, cheats on)
-  "seed": 20261030,            // seed to make it with
+  "seed": 20261208,            // seed to make it with
   "setup": ["gamerule advance_time false"],   // commands once the world is open
   "warmup": 15,                // seconds after the terrain is drawn, before recording
   "record": 60,                // seconds recorded a run
@@ -56,7 +56,9 @@ steps have time limits.
 - **Settings** are dotted config paths, as presets use. Before each run, every path any run sets is put back to what it
   was when the session started, so runs don't leak into each other, and again at the end; settings needing a restart are
   refused up front. A session killed partway leaves `bench-results/settings-to-restore.json`, and the next one puts those
-  back first.
+  back first. `/dsweather` holds (the storm's strength, wind, ground fog, heat haze, clouds, frost, rainbow) are let go
+  before each run and at the end too, so a scene that holds one sets it in its own commands; another scene's no longer
+  carries into it.
 - **Commands** are typed as the player would: the server's (`time`, `weather`, `gamerule`, `summon`) run on the
   built-in server with full permission, as the player and where they stand; the mod's (`dsweather ...`) on the client.
   1.21.11's gamerules are snake case (`advance_time`, `advance_weather`, `spawn_mobs`). A server command that fails
@@ -69,6 +71,24 @@ steps have time limits.
 - **Shot commands**: a scene's `"shotCommands"` run just before its screenshot, as `commands` are, and `"shotDelay"`
   is how many ticks the shot then waits for what they start to show (2 at least): `["dsweather lightning"]` with a delay
   of 6 to 10 catches a strike in the shot.
+- **Timed commands**: a scene's `"recordCommands"`, `[{"at": 10, "commands": ["dsseason late_autumn"]}]`, run that
+  many seconds into the recording, as `commands` are, for what a change costs as it happens: a new season rebuilds
+  every section in view (`seasons-mesh.json`). The manifest lists when each ran. A hitch shows in `bench-summary.py`'s
+  "p95 worst" (the worst second's 95th percentile) and "longest" frame columns.
+- **Window size a run**: a run's `"video": {"width": 3840, "height": 2160}` sets the window for it alone, and the
+  scenario's size comes back for the runs after it, so one scenario compares 1080p with 4K (`screen-passes.json`). A
+  screen smaller than the window may hold it back: the recording's width and height (`jfr-summary.py`'s "Recorded on")
+  say what it got.
+- **Made once**: a run with `"once": true` is made a single time, before every repeat of the others, wherever it is in
+  the list. The session's first run reads high (the game settling, longer GC pauses), and with A B, B A it is always
+  the first label's first repeat: give a scenario that compares frame spikes a throwaway first run
+  (`seasons-mesh.json`'s `prime`, which also generates its flight's terrain). A once-run's recording is in the results
+  like any other; leave its label out of comparisons.
+- **Render distance**: `"renderDistance"` in the scenario's `"video"`, or in a run's, sets it in chunks for those runs
+  (`seasons-far.json`); the session's own comes back at the end, so the next scenario isn't drawn farther.
+- **Dimension**: a scene's `"dimension": "minecraft:the_nether"` finds it there (`nether-haze.json`); the Overworld if
+  not given. Under a roof, where the heightmap is the roof, the player stands on the ground nearest a little above the
+  sea level (the Nether's lava sea's shores), on a sturdy block with room overhead and no fluid.
 - **Boats**: a scene's `"boatSpeed"` keeps the boats near the player going around them, in blocks a tick, from the
   warm-up on, on the built-in server, as no one is there to row them (`boats.json`).
 - **Offset**: a scene's `"offset": [x, z]` has the player arrive that many blocks east and south of its place, on the

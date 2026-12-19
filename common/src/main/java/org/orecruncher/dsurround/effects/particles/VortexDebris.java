@@ -10,6 +10,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import org.orecruncher.dsurround.effects.actors.VortexPath;
+import org.orecruncher.dsurround.lib.collections.BoundedQueue;
+
+import java.util.function.Consumer;
 
 /**
  * A bit of what a vortex picks up (a fleck of sand, a scrap of dry grass or seagrass), drawn from the block it came from as
@@ -19,6 +22,9 @@ import org.orecruncher.dsurround.effects.actors.VortexPath;
  * The game's block particles are flecks, a quarter of a particle's usual size and a quarter of the block's texture
  * across: right for a grain of sand, but of a plant's texture, mostly see-through, that is a pixel or two or nothing. A
  * scrap of a plant is bigger, and shows more of the texture, so a twig or a few blades can be made out.
+ * <p>
+ * A scrap thrown out is offered to the wind debris ({@link #drainThrown}): taken, it goes on as a piece of debris,
+ * blown downwind to settle and fade, and this one is gone; not taken (debris off, too many), it falls as before.
  */
 public class VortexDebris extends TerrainParticle {
 
@@ -37,6 +43,8 @@ public class VortexDebris extends TerrainParticle {
     // A plant's scrap: how much bigger than a fleck, and how much of the texture across it shows
     private static final float SCRAP_SCALE = 3.5F;
     private static final float SCRAP_TEXTURE = 0.5F;
+    // Scraps thrown out, waiting for the wind debris to take them on (client thread); past this many, no more
+    private static final BoundedQueue<VortexDebris> THROWN = new BoundedQueue<>(64);
 
     private final FunnelOrbit orbit;
     private final float rise;
@@ -46,6 +54,8 @@ public class VortexDebris extends TerrainParticle {
     private final boolean scrap;
     private final float scrapU;
     private final float scrapV;
+    private final BlockState state;
+    private final double groundY;
 
     /**
      * A piece of a block, picked up by a vortex
@@ -72,10 +82,74 @@ public class VortexDebris extends TerrainParticle {
         this.friction = 1F;
         this.xd = this.yd = this.zd = 0D;
         this.scrap = scrap;
-        this.scrapU = random.nextFloat() * (1F - SCRAP_TEXTURE);
-        this.scrapV = random.nextFloat() * (1F - SCRAP_TEXTURE);
+        this.state = state;
+        this.groundY = groundY;
+        // Somewhere the plant's texture has something to show: picked anywhere, a scrap was often see-through
+        var window = scrap ? DebrisLook.window(this.sprite, SCRAP_TEXTURE, 1F, random) : null;
+        this.scrapU = window != null ? window[0] : random.nextFloat() * (1F - SCRAP_TEXTURE);
+        this.scrapV = window != null ? window[1] : random.nextFloat() * (1F - SCRAP_TEXTURE);
         if (scrap)
             this.quadSize *= SCRAP_SCALE;
+    }
+
+    /**
+     * Hands each scrap thrown out since last asked, still about; client thread. One taken on as debris is to be
+     * removed by the taker.
+     */
+    public static void drainThrown(Consumer<VortexDebris> scrap) {
+        THROWN.drain(next -> {
+            if (next.isAlive())
+                scrap.accept(next);
+        });
+    }
+
+    /**
+     * How it looks, for the piece of debris it becomes
+     */
+    public DebrisLook look() {
+        return new DebrisLook(this.sprite, this.scrapU, this.scrapV, SCRAP_TEXTURE, this.rCol, this.gCol, this.bCol);
+    }
+
+    /**
+     * What it is a scrap of
+     */
+    public BlockState state() {
+        return this.state;
+    }
+
+    /**
+     * The ground under the vortex it came from
+     */
+    public double groundY() {
+        return this.groundY;
+    }
+
+    public double x() {
+        return this.x;
+    }
+
+    public double y() {
+        return this.y;
+    }
+
+    public double z() {
+        return this.z;
+    }
+
+    public float xd() {
+        return (float) this.xd;
+    }
+
+    public float yd() {
+        return (float) this.yd;
+    }
+
+    public float zd() {
+        return (float) this.zd;
+    }
+
+    public float size() {
+        return this.quadSize;
     }
 
     @Override
@@ -113,6 +187,8 @@ public class VortexDebris extends TerrainParticle {
                 this.xd = Mth.cos(tangent) * THROW;
                 this.zd = Mth.sin(tangent) * THROW;
                 this.yd = 0D;
+                if (this.scrap)
+                    THROWN.offer(this);
             } else {
                 this.xd = this.orbit.x(this.age + 1) - this.x;
                 this.yd = this.orbit.y() - this.y;

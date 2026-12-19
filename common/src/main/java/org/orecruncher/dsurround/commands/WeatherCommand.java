@@ -31,6 +31,7 @@ class WeatherCommand extends AbstractClientCommand {
     private static final String DIRECTION = "direction";
     private static final String DEGREES_PARAMETER = "degrees";
     private static final String GROUND_FOG = "groundfog";
+    private static final String HAZE = "haze";
     private static final String FROST = "frost";
     private static final String LIGHTNING = "lightning";
     private static final String CLOUDS = "clouds";
@@ -53,6 +54,7 @@ class WeatherCommand extends AbstractClientCommand {
                 .then(subCommand(CLEAR, WeatherCommandHandler::clear))
                 .then(this.windCommand())
                 .then(this.groundFogCommand())
+                .then(this.hazeCommand())
                 .then(this.frostCommand())
                 .then(this.cloudsCommand())
                 .then(this.rainbowCommand())
@@ -81,6 +83,19 @@ class WeatherCommand extends AbstractClientCommand {
                         .executes(ctx -> this.execute(ctx,
                                 () -> WeatherCommandHandler.groundFog(IntegerArgumentType.getInteger(ctx, PERCENT_PARAMETER)))))
                 .then(subCommand(CLEAR, WeatherCommandHandler::groundFogClear));
+    }
+
+    /**
+     * /dsweather haze 0-100 holds the heat haze at that strength everywhere, as a percent of the strongest; clear goes
+     * back to the dimension's and the biomes'
+     */
+    private LiteralArgumentBuilder<ClientCommandRegistrationEvent.ClientCommandSourceStack> hazeCommand() {
+        return ClientCommandRegistrationEvent.literal(HAZE)
+                .executes(ctx -> this.execute(ctx, WeatherCommandHandler::hazeStatus))
+                .then(ClientCommandRegistrationEvent.argument(PERCENT_PARAMETER, IntegerArgumentType.integer(0, 100))
+                        .executes(ctx -> this.execute(ctx,
+                                () -> WeatherCommandHandler.haze(IntegerArgumentType.getInteger(ctx, PERCENT_PARAMETER)))))
+                .then(subCommand(CLEAR, WeatherCommandHandler::hazeClear));
     }
 
     /**

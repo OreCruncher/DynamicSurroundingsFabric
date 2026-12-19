@@ -4,11 +4,13 @@
 package org.orecruncher.dsurround.lib.seasons.compat;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.biome.Biome;
 import org.orecruncher.dsurround.eventing.IClientTickStart;
 import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.lib.function.CachingSupplier;
+import org.orecruncher.dsurround.lib.seasons.SeasonCalendar;
 import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
 import sereneseasons.api.season.ISeasonState;
 import sereneseasons.api.season.Season;
@@ -56,6 +58,20 @@ public class SereneSeasons extends AbstractSeasonProvider {
         }
 
         return Optional.of(this.computed);
+    }
+
+    /**
+     * From how far through its year the cycle is, its year starting at early spring as ours does, at the middle of
+     * the day
+     */
+    @Override
+    public Optional<SeasonCalendar.Place> yearPlace() {
+        var state = this.seasonStateCache.get();
+        int dayTicks = state.getDayDuration();
+        int subSeasonTicks = state.getSubSeasonDuration();
+        if (dayTicks <= 0 || subSeasonTicks <= 0)
+            return Optional.empty();
+        return Optional.of(SeasonCalendar.Place.at(SeasonCalendar.fromCycle(state.getSeasonCycleTicks(), dayTicks, subSeasonTicks)));
     }
 
     public boolean isSpring() {
@@ -119,6 +135,17 @@ public class SereneSeasons extends AbstractSeasonProvider {
             }
         }
         return biome.value().getTemperature(blockPos, this.levelOracle.seaLevel());
+    }
+
+    @Override
+    public float getWetSeason(Holder<Biome> biome) {
+        if (!SeasonHelper.usesTropicalSeasons(biome))
+            return 0F;
+        return switch (this.seasonStateCache.get().getTropicalSeason()) {
+            case MID_WET -> 1F;
+            case EARLY_WET, LATE_WET -> 0.5F;
+            default -> 0F;
+        };
     }
 
     @Override

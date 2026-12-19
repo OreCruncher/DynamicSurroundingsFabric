@@ -8,7 +8,7 @@ import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.platform.KnownMod;
 import org.orecruncher.dsurround.lib.seasons.compat.EclipticSeasons;
 import org.orecruncher.dsurround.lib.seasons.compat.SereneSeasons;
-import org.orecruncher.dsurround.lib.seasons.compat.VanillaSeasons;
+import org.orecruncher.dsurround.lib.seasons.compat.SimulatedSeasons;
 
 public class SeasonManager {
 
@@ -21,7 +21,8 @@ public class SeasonManager {
         } else if (KnownMod.ECLIPTIC_SEASONS.isInstalled()) {
             HANDLER = ContainerManager.resolve(EclipticSeasons.class);
         } else {
-            HANDLER = ContainerManager.resolve(VanillaSeasons.class);
+            // Answers as vanilla does while simulated seasons are off
+            HANDLER = ContainerManager.resolve(SimulatedSeasons.class);
         }
 
         Library.LOGGER.info("Season provider: %s", HANDLER.getProviderName());
@@ -41,6 +42,7 @@ public class SeasonManager {
         var actual = switch (providerName) {
             case "Serene Seasons" -> "serene";
             case "Ecliptic Seasons" -> "ecliptic";
+            // Simulated seasons and vanilla are one provider, without a seasons mod
             default -> "none";
         };
         if (!expected.equals(actual))

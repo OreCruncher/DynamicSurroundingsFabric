@@ -33,9 +33,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(SoundEngine.class)
 public abstract class MixinSoundEngine {
 
-    @Unique
-    private static final boolean dsurround$compatibleSoundDiscardEnvironment = !FeatureConflict.OFF_THREAD_SOUND_DISCARD.isBlocked();
-
     @Final
     @Shadow
     public Library library;
@@ -124,7 +121,7 @@ public abstract class MixinSoundEngine {
         try {
             // Ensure the sound is being played on the client thread. If it isn't cancel
             // the play and emit a message indicating such.
-            if (dsurround$compatibleSoundDiscardEnvironment && MixinHelpers.soundOptions.discardNonClientSoundPlays && !GameUtils.getMC().isSameThread()) {
+            if (MixinHelpers.soundOptions.discardNonClientSoundPlays && !GameUtils.getMC().isSameThread() && !FeatureConflict.OFF_THREAD_SOUND_DISCARD.isBlocked()) {
                 MixinHelpers.LOGGER.warn("Attempt to play sound (%s) from non-client thread; discarding".formatted(instance.getIdentifier()));
                 if (MixinHelpers.soundOptions.logStacktraceWhenDiscarding) {
                     MixinHelpers.LOGGER.warn(StringUtils.generateStackTrace(Thread.currentThread().getStackTrace()));

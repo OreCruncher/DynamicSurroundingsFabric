@@ -20,6 +20,7 @@ import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.config.DustStyle;
 import org.orecruncher.dsurround.config.libraries.IBiomeLibrary;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
@@ -128,6 +129,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
     // The rain and snow, and the dust, when their quads are made on the GPU
     private final GpuDrops gpuDrops = new GpuDrops(GpuDrops.Part.DROPS);
     private final GpuDrops gpuDust = new GpuDrops(GpuDrops.Part.DUST);
+    private final GpuDrops gpuMotes = new GpuDrops(GpuDrops.Part.MOTES);
     // What the drops left, likewise
     private final GpuMarks gpuFlecks = new GpuMarks(GpuMarks.Kind.FLECKS);
     private final GpuMarks gpuStreaks = new GpuMarks(GpuMarks.Kind.STREAKS);
@@ -137,8 +139,9 @@ public class PrecipitationHandler extends AbstractClientHandler {
     private final Executor stepper = Executors.newSingleThreadExecutor(Worker.threadFactory("Precipitation"));
     // The frame's weather quads, built as soon as the frame's camera is set, on a thread of their own: on the step's, a frame
     // that began while a tick's step still ran (at High's range, a step outlasted the terrain about one frame in ten)
-    // waited for the step, then the build, before the weather could be drawn
-    private final Executor builder = Executors.newSingleThreadExecutor(Worker.threadFactory("PrecipitationQuads"));
+    // waited for the step, then the build, before the weather could be drawn. A thread for each share of the rain, snow
+    // and motes (see DropMeshes.PARTS)
+    private final Executor builder = Executors.newFixedThreadPool(DropMeshes.PARTS, Worker.threadFactory("PrecipitationQuads"));
     private final DropMeshes meshes;
     private final IRandomizer stepRandom = Randomizer.create(System.nanoTime());
 
@@ -152,7 +155,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
         this.columns = new LevelColumns(seasonalInformation, biomeLibrary, tagLibrary, config.weatherOptions);
         this.landings = new Landings(tagLibrary, soundLibrary, config.weatherOptions);
         this.snowflakes = new Snowflakes(logger);
-        this.meshes = new DropMeshes(logger, LevelProjection::get);
+        this.meshes = new DropMeshes(logger, LevelProjection::get, () -> GameUtils.getMC().gameRenderer.mainRenderTarget().height);
 
         // A resource pack may bring other snow
         // A tag sync (each server join) can't change the snow texture
@@ -238,6 +241,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
         if (particles != ParticleStatus.MINIMAL)
             this.landings.seedWindows(level, this.columns, pos.x, pos.y, pos.z, rainLevel, this.windService.wind(), this.windowStreaks, random);
         this.landings.dustSound(level, this.field, this.columns, pos.x, pos.z, rainLevel, random);
+        this.field.setDustMotes(this.config.weatherOptions.precipitation.dustStyle == DustStyle.MOTES);
         // Last: once started, the drops being stepped are the step's until the next tick
         this.field.start(this.columns, pos.x, pos.y, pos.z, rainLevel, density(this.config.weatherOptions.precipitation.precipitationDensity, particles),
                 this.windService.wind(), this.stepRandom, this.stepper);
@@ -270,6 +274,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
     private void releaseGpu() {
         this.gpuDrops.close();
         this.gpuDust.close();
+        this.gpuMotes.close();
         this.gpuFlecks.close();
         this.gpuStreaks.close();
         this.gpuSpots.close();
@@ -423,7 +428,11 @@ public class PrecipitationHandler extends AbstractClientHandler {
             var gpu = PrecipitationShaders.GPU_DROPS;
             int before = this.dropsDrawn;
             PrecipitationShaders.GPU_DROPS_TIMER.time(
-                    () -> gpu.run(() -> this.dropsDrawn += this.gpuDrops.draw(this.field, gpu.pipeline(), target, camera, partialTick, style, bind), () -> {}),
+                    () -> gpu.run(() -> {
+                        this.dropsDrawn += this.gpuDrops.draw(this.field, gpu.pipeline(), target, camera, partialTick, style, bind);
+                        // The dust's motes, with the same pipeline, a cluster of grains each
+                        this.dropsDrawn += this.gpuMotes.draw(this.field, gpu.pipeline(), target, camera, partialTick, style, bind);
+                    }, () -> {}),
                     () -> this.dropsDrawn - before);
         } else {
             this.dropsDrawn += this.meshes.draw(DropMeshes.Kind.DROPS, frame,
@@ -450,7 +459,8 @@ public class PrecipitationHandler extends AbstractClientHandler {
 
     private void drawDust(RenderPipeline pipeline, RenderTarget target, DropMeshes.Frame frame, GpuTextureView lightmap,
                           GpuSampler lightmapSampler) {
-        if (this.field.dustCount() == 0)
+        // Puffs only: motes are drawn with the rain
+        if (this.field.dustCount() == this.field.moteCount())
             return;
         var style = frame.style();
         var atlas = GameUtils.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);

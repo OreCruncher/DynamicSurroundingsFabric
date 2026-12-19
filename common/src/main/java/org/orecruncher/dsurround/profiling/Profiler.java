@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import org.jetbrains.annotations.Nullable;
+import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.effects.RenderTimers;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Library;
@@ -209,7 +210,7 @@ public final class Profiler {
             String text = null;
             ProfileHeadline headline = null;
             try {
-                var summary = ProfileSummary.of(file);
+                var summary = ProfileSummary.of(file, RenderTimers.ALL.stream().map(RenderTimer::name).toList());
                 text = summary.text(scene.commandName());
                 headline = summary.headline().orElse(null);
             } catch (IOException | RuntimeException e) {

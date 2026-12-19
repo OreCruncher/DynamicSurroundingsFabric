@@ -286,15 +286,15 @@ public class MovedPropertiesTests {
         // 0.4.8 kept the switch as the quality's NONE: off, at the default quality
         var off = loadModConfig("{\"weatherOptions\": {\"groundFogQuality\": \"NONE\"}}");
         assertFalse(off.fogOptions.enableGroundFog);
-        assertEquals(GroundFogQuality.FANCY, off.fogOptions.groundFogQuality);
+        assertEquals(GroundFogQuality.FAST, off.fogOptions.groundFogQuality);
         var fog = written("dsurround.json").getAsJsonObject("fogOptions");
         assertFalse(fog.get("enableGroundFog").getAsBoolean());
-        assertEquals("FANCY", fog.get("groundFogQuality").getAsString());
+        assertEquals("FAST", fog.get("groundFogQuality").getAsString());
 
         // Any other quality is on, at that quality
-        var fast = loadModConfig("{\"weatherOptions\": {\"groundFogQuality\": \"FAST\"}}");
-        assertTrue(fast.fogOptions.enableGroundFog);
-        assertEquals(GroundFogQuality.FAST, fast.fogOptions.groundFogQuality);
+        var fancy = loadModConfig("{\"weatherOptions\": {\"groundFogQuality\": \"FANCY\"}}");
+        assertTrue(fancy.fogOptions.enableGroundFog);
+        assertEquals(GroundFogQuality.FANCY, fancy.fogOptions.groundFogQuality);
     }
 
     @Test
@@ -302,7 +302,7 @@ public class MovedPropertiesTests {
         // Before 0.4.8 the switch had this name, and from 0.4.9 to 5.2.0 again, in the weather options
         var config = loadModConfig("{\"weatherOptions\": {\"enableGroundFog\": false}}");
         assertFalse(config.fogOptions.enableGroundFog);
-        assertEquals(GroundFogQuality.FANCY, config.fogOptions.groundFogQuality);
+        assertEquals(GroundFogQuality.FAST, config.fogOptions.groundFogQuality);
     }
 
     @Test

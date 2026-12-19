@@ -22,6 +22,8 @@ import java.util.function.Supplier;
  * Messages over a limit are counted ({@link #suppressedCount()}) and dropped. {@link #reset()} starts afresh, for
  * example after a reload. Keys are compared with {@code equals}.
  * <p>
+ * Errors it logs are noted in {@link FailSafes}, for {@code /dsconflicts}; warnings aren't.
+ * <p>
  * Thread-safe. The bookkeeping only runs when there is something to log, so it costs nothing on the normal path.
  *
  * @param <K> what messages are grouped by
@@ -93,6 +95,7 @@ public final class LogThrottle<K> {
         int decision = this.acquire(key);
         if ((decision & LOG) != 0) {
             this.logger.error(cause.get(), format + this.suffix(decision), args);
+            FailSafes.logged(ModLog.format(format, args));
             this.noticeIfLast(decision);
         }
     }
@@ -104,7 +107,9 @@ public final class LogThrottle<K> {
     public void error(K key, Throwable t, Supplier<String> message) {
         int decision = this.acquire(key);
         if ((decision & LOG) != 0) {
-            this.logger.error(t, "%s", message.get() + this.suffix(decision));
+            var text = message.get();
+            this.logger.error(t, "%s", text + this.suffix(decision));
+            FailSafes.logged(text);
             this.noticeIfLast(decision);
         }
     }
@@ -142,6 +147,7 @@ public final class LogThrottle<K> {
         int decision = this.acquire(key);
         if ((decision & LOG) != 0) {
             this.logger.error(t, format + this.suffix(decision), args);
+            FailSafes.logged(ModLog.format(format, args));
             this.noticeIfLast(decision);
         }
     }

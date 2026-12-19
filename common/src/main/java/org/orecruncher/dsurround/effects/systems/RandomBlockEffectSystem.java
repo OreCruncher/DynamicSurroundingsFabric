@@ -9,6 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.orecruncher.dsurround.Constants;
+import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.IBlockLibrary;
 import org.orecruncher.dsurround.sound.VolumeCategories;
@@ -33,7 +34,9 @@ import java.util.function.Predicate;
  * <p>
  * Where it looks is {@link RandomBlockSampler}'s: vanilla's near and far spreads, which can play sounds and start
  * effects, and past them a tail out to the block effect range, which only starts effects (sounds from that far would
- * barely be heard). Effects only start within the configured block effect range and within the particle distance
+ * barely be heard). The near and far samples are the game's own where it hands them over ({@link DisplayTickSamples},
+ * the blocks its display tick read last tick), as reading the same spreads again was nearly all of this system's
+ * cost; where none came, it draws its own. Effects only start within the configured block effect range and within the particle distance
  * of the camera, and follow the Particles option. One map holds them all, so a block starts one effect at a time.
  * <p>
  * While /dsprofile records, what it did is counted by distance ({@link RandomBlockSamples}).
@@ -57,6 +60,8 @@ public class RandomBlockEffectSystem extends AbstractEffectSystem {
     // Counts for the recording, by distance; null while nothing records
     private int[] counts;
     private final int[] countsWhileRecording = new int[RandomBlockSamples.SHELLS * RandomBlockSamples.KINDS];
+    // Whether the last tick's near and far samples were drawn here, not the game's (the diagnostics overlay)
+    private boolean ownSamples;
 
     public RandomBlockEffectSystem(IModLog logger, Configuration config, IBlockLibrary blockLibrary, IAudioPlayer audioPlayer) {
         super(logger, config, "Random");
@@ -96,13 +101,17 @@ public class RandomBlockEffectSystem extends AbstractEffectSystem {
 
         final boolean timed = BlockQuerySamples.isRecording();
         final long began = timed ? System.nanoTime() : 0;
-        int sampled = 2 * RandomBlockSampler.PAIRS;
         final var pos = this.samplePos;
-        for (int i = 0; i < RandomBlockSampler.PAIRS; i++) {
-            RandomBlockSampler.near(this.random, this.center, pos);
-            this.sample(pos, true, RandomBlockSamples.SAMPLES);
-            RandomBlockSampler.far(this.random, this.center, pos);
-            this.sample(pos, true, RandomBlockSamples.SAMPLES);
+        int sampled = DisplayTickSamples.drainInto(this.world, (state, at) -> this.sample(at, state, true, RandomBlockSamples.SAMPLES));
+        this.ownSamples = sampled == 0;
+        if (this.ownSamples) {
+            sampled = 2 * RandomBlockSampler.PAIRS;
+            for (int i = 0; i < RandomBlockSampler.PAIRS; i++) {
+                RandomBlockSampler.near(this.random, this.center, pos);
+                this.sample(pos, null, true, RandomBlockSamples.SAMPLES);
+                RandomBlockSampler.far(this.random, this.center, pos);
+                this.sample(pos, null, true, RandomBlockSamples.SAMPLES);
+            }
         }
 
         // The tail only starts effects
@@ -110,7 +119,7 @@ public class RandomBlockEffectSystem extends AbstractEffectSystem {
             int draws = RandomBlockSampler.tailDraws(this.random, this.effectRange);
             for (int i = 0; i < draws; i++)
                 if (RandomBlockSampler.tail(this.random, this.center, this.effectRange, pos)) {
-                    this.sample(pos, false, RandomBlockSamples.TAIL);
+                    this.sample(pos, null, false, RandomBlockSamples.TAIL);
                     sampled++;
                 }
         }
@@ -126,15 +135,17 @@ public class RandomBlockEffectSystem extends AbstractEffectSystem {
     }
 
     /**
-     * @param kind which count the sample goes in while recording: {@link RandomBlockSamples#SAMPLES} or
-     *             {@link RandomBlockSamples#TAIL}
+     * @param state the block's state where it was already read (the game's display tick), else null to read it
+     * @param kind  which count the sample goes in while recording: {@link RandomBlockSamples#SAMPLES} or
+     *              {@link RandomBlockSamples#TAIL}
      */
-    private void sample(BlockPos pos, boolean withSounds, int kind) {
+    private void sample(BlockPos pos, @Nullable BlockState state, boolean withSounds, int kind) {
         this.count(pos, kind);
         if (this.hasSystemAtPosition(pos))
             return;
 
-        var state = this.world.getBlockState(pos);
+        if (state == null)
+            state = this.world.getBlockState(pos);
         if (Constants.BLOCKS_TO_IGNORE.contains(state.getBlock()))
             return;
 
@@ -188,6 +199,11 @@ public class RandomBlockEffectSystem extends AbstractEffectSystem {
      */
     private static boolean isWithin(BlockPos pos, BlockPos center, int range) {
         return pos.distSqr(center) <= (double) range * range;
+    }
+
+    @Override
+    public String gatherDiagnostics() {
+        return super.gatherDiagnostics() + (this.ownSamples ? ", own samples" : ", the game's display tick samples");
     }
 
     @Override

@@ -16,6 +16,7 @@ import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.effects.particles.ShoreFoam;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 import org.orecruncher.dsurround.tags.FluidTags;
 
@@ -67,6 +68,11 @@ public class ShoreWaveHandler extends AbstractClientHandler {
     private final IWeatherSimulation weather;
     private final ITagLibrary tags;
     private final BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
+    // How far the pulses have gone, in calm ticks, kept within a calm period: a tick moves it on by a calm period over
+    // the period now, so a storm brings the waves sooner without moving where each column is in its cycle. Taken from
+    // the world's time, (tick + delay) mod period jumped each time the storm stepped the period, so a column missed its
+    // wave or took two
+    private double pulseClock;
     // Each column's pulse delay, by slot, with the column it is for (see delay)
     private final int[] delays = new int[SIDE * SIDE];
     private final int[] delayX = new int[SIDE * SIDE];
@@ -82,22 +88,23 @@ public class ShoreWaveHandler extends AbstractClientHandler {
 
     @Override
     public void process(final Player player) {
-        if (!this.config.blockEffects.enableBeachWaves)
+        if (!this.config.blockEffects.enableBeachWaves || FeatureConflict.BEACH_WAVES.isBlocked())
             return;
         var particles = GameUtils.getGameSettings().particles().get();
         if (particles == ParticleStatus.MINIMAL || !(player.level() instanceof ClientLevel level))
             return;
 
         float storm = this.weather.rainLevel(level.getRainLevel(1F));
-        int period = pulseTicks(storm);
-        long tick = level.getGameTime();
+        double from = this.pulseClock;
+        double to = from + CALM_PULSE_TICKS / (double) pulseTicks(storm);
+        this.pulseClock = to >= CALM_PULSE_TICKS ? to - CALM_PULSE_TICKS : to;
         boolean every = particles == ParticleStatus.ALL;
         for (int x = player.getBlockX() - RANGE; x <= player.getBlockX() + RANGE; x++) {
             // Fewer particles: half the columns
             if (!every && (x & 1) != 0)
                 continue;
             for (int z = player.getBlockZ() - RANGE; z <= player.getBlockZ() + RANGE; z++)
-                if (pulses(tick, this.delay(x, z), period))
+                if (pulses(from, to, this.delay(x, z)))
                     this.tryWave(level, x, z, storm);
         }
     }
@@ -191,11 +198,16 @@ public class ShoreWaveHandler extends AbstractClientHandler {
      * @param period the ticks between pulses
      */
     static boolean pulseHere(long tick, int x, int z, int period) {
-        return pulses(tick, pulseDelay(x, z), period);
+        double scale = CALM_PULSE_TICKS / (double) period;
+        return pulses((tick - 1) * scale, tick * scale, pulseDelay(x, z));
     }
 
-    private static boolean pulses(long tick, int delay, int period) {
-        return Math.floorMod(tick + delay, period) == 0;
+    /**
+     * Whether a column's pulse comes as the pulse clock moves on from {@code from} to {@code to} (calm ticks; a tick's
+     * move is under a calm period): it comes once each calm period of the clock, at its delay
+     */
+    static boolean pulses(double from, double to, int delay) {
+        return Math.floor((to + delay) / CALM_PULSE_TICKS) > Math.floor((from + delay) / CALM_PULSE_TICKS);
     }
 
     /**

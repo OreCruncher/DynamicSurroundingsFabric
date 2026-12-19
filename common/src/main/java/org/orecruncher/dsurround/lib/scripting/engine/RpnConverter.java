@@ -69,6 +69,10 @@ record RpnConverter(Environment environment) {
                 // If there was no previous token, or if it was an operator or identifier (function)
                 if (prevToken == null || prevToken.type().isOperator() || prevToken.type() == TokenType.LEFT_PAREN || prevToken.type() == TokenType.COMMA || this.environment.isFunction(prevToken)) {
                     operatorStack.push(token);
+                } else if (prevToken.type() == TokenType.IDENTIFIER) {
+                    // A name called that isn't a function's: named, with the nearest known name
+                    ScriptException.throwException(token, "Unexpected '(': Unable to locate function '%s'%s".formatted(
+                            prevToken.lexeme(), this.environment.suggestion(prevToken.lexeme())));
                 } else {
                     ScriptException.throwException(token, "Unexpected '(' (undefined function/typo?)");
                 }

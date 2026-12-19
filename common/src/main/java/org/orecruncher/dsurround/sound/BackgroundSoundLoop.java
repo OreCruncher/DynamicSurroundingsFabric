@@ -111,7 +111,7 @@ public class BackgroundSoundLoop extends AbstractTickableSoundInstance {
     public @NotNull String toString() {
         var temp = MoreObjects.toStringHelper(this)
                 .addValue(this.getIdentifier().toString())
-                .addValue(this.getSource().getName());
+                .addValue(VolumeCategories.sourceName(this));
 
         // Possible that the sound was not yet assigned.  Seen issues when exiting worlds.
         //noinspection ConstantValue

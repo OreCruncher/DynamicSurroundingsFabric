@@ -10,6 +10,7 @@ import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.phys.AABB;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.effects.WaterRippleHandler;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.effects.particles.WaterFoam;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
@@ -51,7 +52,7 @@ public class BoatRingHandler extends AbstractClientHandler {
 
     @Override
     public void process(final Player player) {
-        if (!this.config.entityEffects.enableBobbingRings || !WaterRippleHandler.doRings()
+        if (!this.config.entityEffects.enableBobbingRings || !WaterRippleHandler.doRings() || FeatureConflict.ENTITY_WATER_RINGS.isBlocked()
                 || GameUtils.getGameSettings().particles().get() == ParticleStatus.MINIMAL)
             return;
         if (!(player.level() instanceof ClientLevel level))
@@ -62,7 +63,7 @@ public class BoatRingHandler extends AbstractClientHandler {
             double dx = boat.getX() - boat.xo, dz = boat.getZ() - boat.zo;
             double speed = Math.sqrt(dx * dx + dz * dz);
             boolean underWay = speed >= MIN_WAKE_SPEED;
-            if (speed >= MIN_FOAM_SPEED) {
+            if (speed >= MIN_FOAM_SPEED && !FeatureConflict.WAKE_RINGS.isBlocked()) {
                 addFoam(level, boat.getX(), boat.getY(), boat.getZ(), dx / speed, dz / speed, speed, 1D);
                 addFoam(level, boat.getX(), boat.getY(), boat.getZ(), dx / speed, dz / speed, speed, -1D);
             }

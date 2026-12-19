@@ -69,7 +69,9 @@ final class WaterfallColumn {
 
     /**
      * Whether fluid at {@code pos} is a step: where flowing fluid drops a single block. It is falling, the fluid above
-     * it (that it spilled from) isn't, and it lands on something. A drop of two or more blocks is a waterfall instead
+     * it (that it spilled from) isn't, it lands on something, and it can spread sideways from there (see
+     * {@link #canSpread}): flowing water under still water in a walled shaft (a village well) is all of the rest, deep
+     * under the surface, and made foam there. A drop of two or more blocks is a waterfall instead
      * (see {@link WaterfallEffectSystem}), which needs falling fluid above where it lands; so the two never overlap.
      * A run of steps down a slope is a step at each one.
      */
@@ -77,7 +79,7 @@ final class WaterfallColumn {
         if (!isFalling(world.getFluidState(pos)))
             return false;
         var above = world.getFluidState(pos.above());
-        return !above.isEmpty() && !isFalling(above) && landsOn(world, pos);
+        return !above.isEmpty() && !isFalling(above) && landsOn(world, pos) && canSpread(world, pos);
     }
 
     /**
