@@ -6,7 +6,9 @@ package org.orecruncher.dsurround.lib.config.compat;
 import me.shedaniel.clothconfig2.api.AbstractConfigListEntry;
 import me.shedaniel.clothconfig2.gui.entries.SubCategoryListEntry;
 import me.shedaniel.clothconfig2.impl.builders.SubCategoryBuilder;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,11 +23,22 @@ import java.util.function.Supplier;
  * changing any setting in a group holding one that needs a restart (Reverb Tail Length beside Reverb Rays, Occlusion
  * Processing) asked to restart Minecraft. Here a group needs a restart only if one of its settings that needs one was
  * changed; a group within it answers the same way.
+ * <p>
+ * And keeps its focus on a child focused again, as vanilla's containers do: Cloth's entries unfocus the child first,
+ * which clears the focus down through it, so a slider in a group within a group took a click but never the drag (each
+ * click ends with the outer group focusing the inner one again).
  */
 final class ExactRestartSubCategory extends SubCategoryListEntry {
 
     private ExactRestartSubCategory(Component name, List<AbstractConfigListEntry> entries) {
         super(name, entries, false);
+    }
+
+    @Override
+    public void setFocused(@Nullable GuiEventListener listener) {
+        if (listener != null && listener == this.getFocused())
+            return;
+        super.setFocused(listener);
     }
 
     @Override
