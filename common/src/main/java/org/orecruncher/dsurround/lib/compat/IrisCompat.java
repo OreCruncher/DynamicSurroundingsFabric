@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.lib.compat;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.logging.FailSafes;
 import org.orecruncher.dsurround.lib.function.ThrottledBooleanSupplier;
 import org.orecruncher.dsurround.lib.platform.KnownMod;
 
@@ -68,12 +69,28 @@ public final class IrisCompat {
         Api.assign(assignment);
     }
 
+    // Whether asking Iris whether a shader pack is in use has failed (said once)
+    private static volatile boolean askFailed;
+
     private static boolean askShaderPackInUse(Object api, Method method) {
         try {
             return (boolean) method.invoke(api);
         } catch (ReflectiveOperationException | RuntimeException e) {
+            if (!askFailed) {
+                askFailed = true;
+                warn("Unable to ask Iris whether a shader pack is in use; taken as none: %s".formatted(e));
+            }
             return false;
         }
+    }
+
+    /**
+     * Logs a way Iris couldn't be reached, and lists it in {@code /dsconflicts} (the effects carry on, maybe not
+     * suiting a shader pack)
+     */
+    private static void warn(String message) {
+        Library.LOGGER.warn("%s", message);
+        FailSafes.logged(message);
     }
 
     /**
@@ -109,12 +126,12 @@ public final class IrisCompat {
                     assign = apiClass.getMethod("assignPipeline", RenderPipeline.class, programClass);
                 } catch (NoSuchMethodException | ClassNotFoundException e) {
                     if (apiObject == null)
-                        Library.LOGGER.warn("Unable to reach the Iris API; effects drawn with shaders may not suit shader packs: %s", e);
+                        warn("Unable to reach the Iris API; effects drawn with shaders may not suit shader packs: %s".formatted(e));
                     else
-                        Library.LOGGER.warn("This Iris can't be told about the mod's pipelines; particles may not show with a shader pack: %s", e);
+                        warn("This Iris can't be told about the mod's pipelines; particles may not show with a shader pack: %s".formatted(e));
                     programClass = null;
                 } catch (ReflectiveOperationException | LinkageError e) {
-                    Library.LOGGER.warn("Unable to reach the Iris API; effects drawn with shaders may not suit shader packs: %s", e);
+                    warn("Unable to reach the Iris API; effects drawn with shaders may not suit shader packs: %s".formatted(e));
                     programClass = null;
                 }
             }
@@ -140,7 +157,7 @@ public final class IrisCompat {
                 ASSIGN_PIPELINE.invoke(API, assignment.pipeline(),
                         Enum.valueOf((Class<? extends Enum>) PROGRAM_CLASS, assignment.program().name()));
             } catch (ReflectiveOperationException | RuntimeException e) {
-                Library.LOGGER.warn("Unable to tell Iris about %s: %s", assignment.pipeline().getLocation(), e);
+                warn("Unable to tell Iris about %s: %s".formatted(assignment.pipeline().getLocation(), e));
             }
         }
     }
