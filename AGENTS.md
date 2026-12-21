@@ -239,6 +239,17 @@ is known of 26.4.
   throws thousands of Throwables a second). A scene (`ProfileScene`) holds its look only from the start of the recording
   (the weather scene, a full thunderstorm), so a bench run's warm-up isn't its recording's scene: compare recordings
   with recordings. JFR's own cost is within the difference between launches (`BENCHMARKS.md`, 2026-11-17).
+- Client leak check, a step before a release (not part of `build`): `./gradlew :fabric:clientLeakCheck` (or
+  `:neoforge:`) runs `scripts/bench/leak-check.json` in `run-bench` with no seasons mod (its own world,
+  `bench-leaks`: the bench world has Serene Seasons' data pack, and opening it without stops at the game's screen
+  asking): a rainy, windy late-autumn forest with simulated seasons, then to the Nether and the End and back twice,
+  then out to the title screen (about 3 minutes; a window opens and closes by itself). `bench/LeakCheck` follows every
+  level with a weak reference: after the trips only the player's client level may be left, after leaving none; the
+  task fails naming any, with a heap dump (`leak-check.hprof`, about 1.2 GB) in the results folder. Vanilla's own holds
+  are allowed (the session's first level, kept by the connection's recipe search; the last one, by the level
+  renderer's sections until the next world, which the bench resets as vanilla would). Its first runs (2026-12-21) found
+  `CloudHandler`'s covers and `LevelOracle` keeping the last level after leaving, and through its connection the
+  first. Run it after touching anything that keeps state across ticks.
 - Bench scenarios (`scripts/bench/README.md`): `./gradlew :fabric:runClientBench -Pscenario=<file>` (or
   `runClientBenchPotatoCpu`) opens or makes a world in `<platform>/run-bench`, records each run's settings in its scene
   (biomes found and remembered in the world's `dsurround-bench.json`; others marked with `/dsbench mark <name>`) with

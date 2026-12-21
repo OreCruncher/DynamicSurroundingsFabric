@@ -11,6 +11,7 @@ import com.google.gson.JsonParser;
 import dev.architectury.event.events.client.ClientTickEvent;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.Screenshot;
 import net.minecraft.util.Mth;
 import net.minecraft.client.gui.screens.Screen;
@@ -139,10 +140,13 @@ public final class ScenarioRunner {
     private @Nullable ConfigPreset baseline;
     // The scene's sounds while a run warms up and records
     private @Nullable BenchSounds sounds;
+    // The leak check, if the scenario asks for one: following every level from the start
+    private final @Nullable LeakCheck leaks;
 
     private ScenarioRunner(Scenario scenario, Path results) {
         this.scenario = scenario;
         this.results = results;
+        this.leaks = scenario.leakCheck() != null ? new LeakCheck() : null;
     }
 
     /**
@@ -221,6 +225,8 @@ public final class ScenarioRunner {
         try {
             if (this.sounds != null)
                 this.sounds.tick();
+            if (this.leaks != null)
+                this.leaks.follow(Minecraft.getInstance().level);
             if (this.boatSpeed > 0D)
                 BenchBoats.tick(server(), this.boatMiddle, this.boatSpeed);
             var flying = Minecraft.getInstance().player;
@@ -348,7 +354,110 @@ public final class ScenarioRunner {
         var order = this.scenario.order();
         for (int i = 0; i < order.size(); i++)
             this.queueRun(i, order.get(i));
+        if (this.leaks != null && this.scenario.leakCheck() != null)
+            this.queueLeakCheck(this.leaks, this.scenario.leakCheck());
         return true;
+    }
+
+    // How long the garbage is collected for before a leak check looks, and the longest the server may take to stop
+    private static final int COLLECT_SECONDS = 5;
+    private static final int SERVER_STOP_SECONDS = 120;
+
+    /**
+     * The leak check, after the runs: to each of its dimensions and back to the overworld, so many times, staying a
+     * while in each; then every client level but the player's should be collectable. Then out to the title screen,
+     * after which every level should be. See {@link LeakCheck}
+     */
+    private void queueLeakCheck(LeakCheck leaks, Scenario.LeakCheckSpec spec) {
+        var home = new double[3];
+        this.step("leak check: start", () -> {
+            this.flySpeed = 0D;
+            this.boatSpeed = 0D;
+            this.stopSounds();
+            var player = Minecraft.getInstance().player;
+            home[0] = player.getX();
+            home[1] = player.getY();
+            home[2] = player.getZ();
+            leaks.followServer(server());
+            leaks.noteSizes("start");
+            return true;
+        }, 0);
+        for (int cycle = 1; cycle <= spec.cycles(); cycle++) {
+            for (var dimension : spec.dimensions()) {
+                this.travel("leak check %d: to %s".formatted(cycle, dimension), leaks, dimension,
+                        () -> new double[]{0.5D, 100D, 0.5D}, spec.stay());
+                this.travel("leak check %d: back to the overworld".formatted(cycle), leaks, OVERWORLD, () -> home,
+                        spec.stay());
+            }
+        }
+        this.collectGarbage("leak check: collect the garbage");
+        this.step("leak check: after the dimension changes", () -> {
+            leaks.checkAfterDimensionChanges();
+            leaks.noteSizes("afterDimensionChanges");
+            return true;
+        }, 0);
+        this.step("leak check: leave the world", () -> {
+            var mc = Minecraft.getInstance();
+            // As the pause menu's button does; run as a task of the game's, outside this tick, as that button is:
+            // leaving waits for the built-in server to stop, drawing frames meanwhile
+            mc.schedule(mc.wrapRunnable(() -> mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE)));
+            return true;
+        }, 0);
+        this.step("leak check: wait for the server to stop", () -> {
+            var mc = Minecraft.getInstance();
+            if (mc.level != null || mc.player != null || mc.getSingleplayerServer() != null)
+                return false;
+            for (var thread : Thread.getAllStackTraces().keySet())
+                if ("Server thread".equals(thread.getName()) && thread.isAlive())
+                    return false;
+            // Vanilla's level renderer keeps the last level's sections (and the level, through their last builds)
+            // until it next draws a level, when LevelExtractor resets its render data; reset here, as it would be
+            // then (see LeakCheck)
+            mc.levelRenderer.resetLevelRenderData();
+            return true;
+        }, SERVER_STOP_SECONDS * TICKS_PER_SECOND);
+        this.collectGarbage("leak check: collect the garbage again");
+        this.step("leak check: after leaving", () -> {
+            leaks.checkAfterLeaving();
+            leaks.noteSizes("afterLeaving");
+            this.manifest.add("leakCheck", leaks.finish(this.results, spec.heapDump()));
+            return true;
+        }, 0);
+    }
+
+    /**
+     * To a dimension, at a place, then a stay there once the player is in it
+     */
+    private void travel(String name, LeakCheck leaks, String dimension, java.util.function.Supplier<double[]> where,
+                        int staySeconds) {
+        var stayed = new int[1];
+        this.step(name, () -> {
+            var at = where.get();
+            this.serverCommand(String.format(Locale.ROOT, "execute in %s run tp @a %.2f %.2f %.2f",
+                    dimension, at[0], at[1], at[2]));
+            return true;
+        }, 0);
+        this.step(name + ": stay", () -> {
+            var mc = Minecraft.getInstance();
+            if (mc.level == null || mc.player == null || mc.player.level() != mc.level || mc.gui.screen() != null
+                    || !mc.level.dimension().identifier().toString().equals(dimension))
+                return false;
+            if (stayed[0] == 0)
+                leaks.followServer(server());
+            return ++stayed[0] >= staySeconds * TICKS_PER_SECOND;
+        }, (ARRIVE_SECONDS + staySeconds) * TICKS_PER_SECOND);
+    }
+
+    /**
+     * Collects the garbage once a second for {@link #COLLECT_SECONDS}
+     */
+    private void collectGarbage(String name) {
+        var ticks = new int[1];
+        this.step(name, () -> {
+            if (ticks[0]++ % TICKS_PER_SECOND == 0)
+                LeakCheck.collect();
+            return ticks[0] >= COLLECT_SECONDS * TICKS_PER_SECOND;
+        }, 0);
     }
 
     /**

@@ -47,9 +47,11 @@ import java.util.OptionalLong;
  * @param musicVolume the music volume to set for the session, 0 to 1, if given (0 for a scenario listened to)
  * @param scenes     the scenes, by name
  * @param runs       the runs, in order
+ * @param leakCheck  the leak check after the runs, if asked for ({@link LeakCheck})
  */
 public record Scenario(String name, String world, OptionalLong seed, List<String> setup, int warmup, int record, int repeats,
-                       @Nullable Boolean vsync, @Nullable Boolean improvedTransparency, OptionalInt maxFps, OptionalInt width, OptionalInt height, OptionalInt renderDistance, boolean screenshot, OptionalDouble volume, OptionalDouble musicVolume, Map<String, Scene> scenes, List<Run> runs) {
+                       @Nullable Boolean vsync, @Nullable Boolean improvedTransparency, OptionalInt maxFps, OptionalInt width, OptionalInt height, OptionalInt renderDistance, boolean screenshot, OptionalDouble volume, OptionalDouble musicVolume, Map<String, Scene> scenes, List<Run> runs,
+                       @Nullable LeakCheckSpec leakCheck) {
 
     /**
      * Where a run is recorded.
@@ -125,6 +127,25 @@ public record Scenario(String name, String world, OptionalLong seed, List<String
                       OptionalInt height, OptionalInt renderDistance, boolean once) {
     }
 
+    /**
+     * The leak check (scripts/bench/leak-check.json, Gradle's clientLeakCheck): the dimensions gone to and back from
+     * the overworld, how many times, how long the player stays in each, and whether a heap dump is written when a level
+     * is left behind
+     */
+    public record LeakCheckSpec(List<String> dimensions, int cycles, int stay, boolean heapDump) {
+
+        static LeakCheckSpec parse(JsonObject json) {
+            var dimensions = json.has("dimensions") ? strings(json, "dimensions")
+                    : List.of("minecraft:the_nether", "minecraft:the_end");
+            if (dimensions.contains("minecraft:overworld"))
+                throw new IllegalArgumentException("leakCheck.dimensions: the overworld is where each trip starts and ends");
+            return new LeakCheckSpec(dimensions,
+                    json.has("cycles") ? Math.max(1, json.get("cycles").getAsInt()) : 2,
+                    json.has("stay") ? Math.max(1, json.get("stay").getAsInt()) : 10,
+                    !json.has("heapDump") || json.get("heapDump").getAsBoolean());
+        }
+    }
+
     public static Scenario read(Path file) throws IOException {
         try (Reader reader = Files.newBufferedReader(file)) {
             var name = file.getFileName().toString().replaceFirst("\\.json$", "");
@@ -196,7 +217,8 @@ public record Scenario(String name, String world, OptionalLong seed, List<String
                         r.has("once") && r.get("once").getAsBoolean()));
             }
         }
-        if (runs.isEmpty())
+        var leakCheck = json.has("leakCheck") ? LeakCheckSpec.parse(json.getAsJsonObject("leakCheck")) : null;
+        if (runs.isEmpty() && leakCheck == null)
             throw new IllegalArgumentException("a scenario needs runs");
 
         var video = json.has("video") ? json.getAsJsonObject("video") : new JsonObject();
@@ -216,7 +238,7 @@ public record Scenario(String name, String world, OptionalLong seed, List<String
                 !json.has("screenshots") || json.get("screenshots").getAsBoolean(),
                 json.has("volume") ? OptionalDouble.of(json.get("volume").getAsDouble()) : OptionalDouble.empty(),
                 json.has("musicVolume") ? OptionalDouble.of(json.get("musicVolume").getAsDouble()) : OptionalDouble.empty(),
-                scenes, runs);
+                scenes, runs, leakCheck);
     }
 
     /**

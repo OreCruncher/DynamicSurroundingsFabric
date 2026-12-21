@@ -137,6 +137,30 @@ public class ScenarioTests {
     }
 
     @Test
+    void aLeakCheckNeedsNoRunsAndHasDefaults() {
+        var scenario = Scenario.parse("leaks", JsonParser.parseString("""
+                {"scenes": {}, "leakCheck": {}}
+                """).getAsJsonObject());
+        assertTrue(scenario.runs().isEmpty());
+        var spec = scenario.leakCheck();
+        assertNotNull(spec);
+        assertEquals(List.of("minecraft:the_nether", "minecraft:the_end"), spec.dimensions());
+        assertEquals(2, spec.cycles());
+        assertEquals(10, spec.stay());
+        assertTrue(spec.heapDump());
+        assertThrows(IllegalArgumentException.class, () -> Scenario.parse("leaks", JsonParser.parseString("""
+                {"leakCheck": {"dimensions": ["minecraft:overworld"]}}
+                """).getAsJsonObject()), "the overworld is where each trip starts and ends");
+    }
+
+    @Test
+    void readsTheLeakCheckScenario() throws Exception {
+        var scenario = Scenario.read(Path.of("../scripts/bench/leak-check.json"));
+        assertNotNull(scenario.leakCheck());
+        assertNull(Scenario.read(Path.of("../scripts/bench/dust-low.json")).leakCheck());
+    }
+
+    @Test
     void aSceneMayBeInAnotherDimension() {
         var scenario = parse("""
                 {"scenes": {"lava": {"biome": "minecraft:basalt_deltas", "dimension": "minecraft:the_nether"}, "plain": {}},

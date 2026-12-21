@@ -89,6 +89,15 @@ steps have time limits.
 - **Dimension**: a scene's `"dimension": "minecraft:the_nether"` finds it there (`nether-haze.json`); the Overworld if
   not given. Under a roof, where the heightmap is the roof, the player stands on the ground nearest a little above the
   sea level (the Nether's lava sea's shores), on a sturdy block with room overhead and no fluid.
+- **Leak check**: `"leakCheck": {"dimensions": ["minecraft:the_nether", "minecraft:the_end"], "cycles": 2, "stay": 10,
+  "heapDump": true}` (each optional; these are the defaults; from the 1.12.2 line's) runs after the runs (a scenario
+  with one needs none): to each dimension and back to the overworld, `cycles` times, `stay` seconds in each, then out to
+  the title screen as the pause menu's button does. The manifest's `leakCheck` names the levels still in memory after
+  the dimension changes (any client level but the player's) and after leaving (any level), `passed`, the counts
+  `lib/Lifetimes` watches at each point (`sizes`), and the heap dump written when a level was left
+  (`leak-check.hprof`, a gigabyte or so; open it in Eclipse MAT or VisualVM and look at the level's paths to the
+  garbage collector's roots). `leak-check.json` is the one `./gradlew :fabric:clientLeakCheck` (or `:neoforge:`)
+  runs, with no seasons mod, and fails on a level left.
 - **Boats**: a scene's `"boatSpeed"` keeps the boats near the player going around them, in blocks a tick, from the
   warm-up on, on the built-in server, as no one is there to row them (`boats.json`).
 - **Offset**: a scene's `"offset": [x, z]` has the player arrive that many blocks east and south of its place, on the

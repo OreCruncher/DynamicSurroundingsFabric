@@ -339,6 +339,7 @@ configure(subprojects.findAll { it.name != 'processor' }) {
 
 // Which seasons mod a platform's development client plays with (lib/seasons): serene, ecliptic or none.
 //  - -Pseasons=<one> for this run;
+//  - else none for clientLeakCheck: its scenario runs simulated seasons, which stand aside for a seasons mod;
 //  - else the seasons line of dev.properties at the root (gitignored; read at each Gradle run and sync, so the IDE's
 //    runs follow it after a reload);
 //  - else Serene Seasons for a bench run, whose scenarios set the season with its command;
@@ -350,6 +351,10 @@ String seasonsModOf(Project p) {
     def choices = ['serene', 'ecliptic', 'none']
     def chosen = p.rootProject.findProperty('seasons')
     def from = '-Pseasons'
+    if (chosen == null && gradle.startParameter.taskNames.any { it.contains('clientLeakCheck') }) {
+        chosen = 'none'
+        from = 'clientLeakCheck'
+    }
     if (chosen == null) {
         def devFile = p.rootProject.file('dev.properties')
         if (devFile.isFile()) {
@@ -424,8 +429,10 @@ def potatoRuns(Project p) {
     def cpuArgs = ["-XX:ActiveProcessorCount=$cpus", '-Xmx2G']
     def fillArgs = ['--width', '3840', '--height', '2160']
     def platform = p.name.capitalize()
-    // The bench runs (scripts/bench/README.md) run a scenario, -Pscenario=<file>, in a run folder of their own
-    def scenario = p.rootProject.findProperty('scenario')
+    // The bench runs (scripts/bench/README.md) run a scenario, -Pscenario=<file>, in a run folder of their own;
+    // clientLeakCheck (below) runs scripts/bench/leak-check.json
+    def leakRun = gradle.startParameter.taskNames.any { it.contains('clientLeakCheck') }
+    def scenario = leakRun ? 'scripts/bench/leak-check.json' : p.rootProject.findProperty('scenario')
     def scenarioPath = scenario ? p.rootProject.file(scenario).absolutePath : ''
     // A modpack run (scripts/modpack-fetch.py fetches one) uses the pack's folder, -Ppack=<slug>, with or without a
     // scenario, and the heap a pack of a hundred mods or more wants
@@ -479,6 +486,38 @@ def potatoRuns(Project p) {
                         .redirectOutput(p.layout.buildDirectory.file("run-affinity-${runName}.log").get().asFile)
                         .start()
             }
+        }
+    }
+
+    // clientLeakCheck, a step before publishing (not part of build), from the 1.12.2 line's: the bench's leak check
+    // scenario (scripts/bench/leak-check.json) in run-bench: a short run, then to the Nether and the End and back twice,
+    // then out to the title screen; fails if a level is left in memory after either (bench/LeakCheck), with a heap dump
+    // in the results folder to show what holds it. A window opens and closes by itself (a few minutes)
+    p.tasks.matching { it.name == 'runClientBench' }.configureEach {
+        doFirst {
+            // So clientLeakCheck never reads an earlier session's results
+            if (leakRun)
+                p.delete(p.file('run-bench/bench-results/latest.txt'))
+        }
+    }
+    p.tasks.register('clientLeakCheck') {
+        group = 'verification'
+        description = 'Runs the bench leak check (dimension changes, leaving the world); fails if a level is left in memory'
+        dependsOn 'runClientBench'
+        doLast {
+            def latest = p.file('run-bench/bench-results/latest.txt')
+            if (!latest.exists())
+                throw new GradleException("The leak check left no results: see ${p.file('run-bench/logs/latest.log')}")
+            def folder = new File(latest.getText('UTF-8').trim())
+            def manifest = new groovy.json.JsonSlurper().parse(new File(folder, 'manifest.json'))
+            if (manifest.error)
+                throw new GradleException("The leak check didn't finish: ${manifest.error} (${folder})")
+            def leak = manifest.leakCheck
+            if (leak == null)
+                throw new GradleException("The leak check didn't run (${folder})")
+            if (!leak.passed)
+                throw new GradleException("Levels left in memory: after the dimension changes ${leak.leftAfterDimensionChanges}, after leaving ${leak.leftAfterLeaving}${leak.heapDump ? '; heap dump ' + leak.heapDump : ''} (${folder})")
+            logger.lifecycle("Leak check passed: ${leak.levelsSeen} levels seen, none left (${folder})")
         }
     }
 
