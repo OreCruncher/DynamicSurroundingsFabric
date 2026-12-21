@@ -57,6 +57,30 @@ public class NameSuggestionTests {
     }
 
     @Test
+    public void aFunctionNamedWithoutItsParenthesesSaysSo() {
+        // It suggested itself: "Unable to locate variable 'math.random' (did you mean 'math.random'?)"
+        for (var script : List.of("math.random", "-math.random", "1 +\n math.random")) {
+            var message = problem(engine(), script);
+            assertTrue(message.contains("Unable to locate variable 'math.random': it is a function, called as 'math.random()'"), message);
+            assertFalse(message.contains("did you mean"), message);
+        }
+    }
+
+    @Test
+    public void aVariableCalledSaysSo() {
+        var message = problem(engine(), "weather.isRaining() && true");
+        assertTrue(message.contains("Unable to locate function 'weather.isRaining': it is a variable, used without '()'"), message);
+        assertFalse(message.contains("did you mean"), message);
+    }
+
+    @Test
+    public void theNameItselfIsNoSuggestion() {
+        assertEquals("", NameSuggestions.suggestion("Diurnal.IsDay", List.of("diurnal.isDay")));
+        assertEquals(" (did you mean 'diurnal.isNight'?)",
+                NameSuggestions.suggestion("diurnal.isNigh", List.of("diurnal.isNigh", "diurnal.isNight")));
+    }
+
+    @Test
     public void suggestionsIgnoreCaseAndStayClose() {
         var known = List.of("diurnal.isDay", "diurnal.isNight");
         assertEquals(" (did you mean 'diurnal.isDay'?)", NameSuggestions.suggestion("DIURNAL.ISDAYY", known));

@@ -72,7 +72,7 @@ record RpnConverter(Environment environment) {
                 } else if (prevToken.type() == TokenType.IDENTIFIER) {
                     // A name called that isn't a function's: named, with the nearest known name
                     ScriptException.throwException(token, "Unexpected '(': Unable to locate function '%s'%s".formatted(
-                            prevToken.lexeme(), this.environment.suggestion(prevToken.lexeme())));
+                            prevToken.lexeme(), this.environment.functionHint(prevToken.lexeme())));
                 } else {
                     ScriptException.throwException(token, "Unexpected '(' (undefined function/typo?)");
                 }
@@ -336,4 +336,4 @@ record RpnConverter(Environment environment) {
             return new RpnToken(token, argCount, true);
         }
     }
-}
+}

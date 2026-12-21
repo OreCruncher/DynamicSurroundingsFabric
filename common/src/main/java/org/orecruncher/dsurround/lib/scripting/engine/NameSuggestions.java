@@ -29,7 +29,9 @@ final class NameSuggestions {
         int bestDistance = Integer.MAX_VALUE;
         for (String candidate : known) {
             int d = distance(lower, candidate.toLowerCase(Locale.ROOT), limit);
-            if (d < bestDistance) {
+            // The name itself is no suggestion: it is known, as another kind (a function named without its
+            // parentheses), which the caller says instead
+            if (d > 0 && d < bestDistance) {
                 bestDistance = d;
                 best = candidate;
             }
