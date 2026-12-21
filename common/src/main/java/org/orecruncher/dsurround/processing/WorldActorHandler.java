@@ -478,12 +478,9 @@ public class WorldActorHandler extends AbstractClientHandler {
         };
     }
 
-    // A new level is a fresh start
+    // The level the actors are in; a new one is a fresh start (onWorldEnd)
     private void follow(ClientLevel level) {
-        if (level != this.level) {
-            this.clear();
-            this.level = level;
-        }
+        this.level = level;
     }
 
     private void markSeen(long key, long slot) {
@@ -502,6 +499,11 @@ public class WorldActorHandler extends AbstractClientHandler {
         this.pending.clear();
         Arrays.fill(this.counts, 0);
         this.level = null;
+    }
+
+    @Override
+    public void onWorldEnd() {
+        this.clear();
     }
 
     @Override

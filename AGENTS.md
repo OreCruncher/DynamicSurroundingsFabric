@@ -401,6 +401,16 @@ is known of 26.4.
   `IWeatherSimulation`) can't be asked for by itself: it throws, and startup validation reports it, as it would be a
   second instance. Static `ContainerManager.resolve` remains only in
   static helpers, mixin support and codec-created objects, where nothing can inject.
+- Lifetimes (`lib/Lifetimes`, from the 1.12.2 line's): what the client keeps says how long it lives. A cache is
+  `Lifetimes.perWorld(name, ...)` (let go as the player's level ends: a dimension change, or leaving) or
+  `perSession` (as the connection ends); an action is `Lifetimes.onWorldEnd` / `onSessionEnd`. A handler overrides
+  `AbstractClientHandler.onWorldEnd()` (run by `Handlers`, each guarded as its tick is) rather than keeping its last
+  level and comparing it. `eventing/ClientState` is the one place that ends them, at the start of the client tick
+  (before the handlers tick at its end): the level's as `Minecraft.level` is another or gone (a dimension change
+  raises neither connect nor disconnect: the player is never missing in between), the connection's after
+  `IClientDisconnect`. Moved onto it 2026-12-21: wind debris, clouds, window frost, world actors, the light level
+  overlay, and ground fog and heat haze, whose fields had kept the last level's columns between two dimensions with
+  fog or haze. `Lifetimes.watch` names a count of what something keeps.
 - `ConfigServices` is handed by `BlockLibrary`/`BiomeLibrary` to the `BlockInfo`/`BiomeInfo` they build.
   `BiomeLibrary` resolves the condition evaluator lazily: evaluator → `BiomeVariables` → biome library is a cycle.
 - Shaders: one `effects/ModShader` per `RenderPipeline` (`SoftParticles.SHADER` and `FLAME_SHADER`,

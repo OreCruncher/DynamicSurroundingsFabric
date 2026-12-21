@@ -202,6 +202,16 @@ public class GroundFogHandler extends AbstractClientHandler {
         return Float.isNaN(this.forced) ? Optional.empty() : Optional.of(this.forced);
     }
 
+    /**
+     * Another dimension: the field's columns were the last level's, and between two with ground fog near the same
+     * places they stayed until the refresh came round to them
+     */
+    @Override
+    public void onWorldEnd() {
+        this.field.clear();
+        this.source.level = null;
+    }
+
     @Override
     public void onDisconnect() {
         this.field.clear();

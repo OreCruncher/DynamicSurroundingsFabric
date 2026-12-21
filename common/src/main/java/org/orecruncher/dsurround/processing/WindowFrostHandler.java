@@ -98,11 +98,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
             this.clear();
             return;
         }
-        // Another dimension: nothing found in the last one applies
-        if (current != this.level) {
-            this.field.clear();
-            this.level = current;
-        }
+        this.level = current;
 
         var pos = player.blockPosition();
         boolean isForced = !Float.isNaN(this.forced);
@@ -194,6 +190,12 @@ public class WindowFrostHandler extends AbstractClientHandler {
     public void onDisconnect() {
         this.clear();
         this.clearForced();
+    }
+
+    // Another dimension: nothing found in the last one applies
+    @Override
+    public void onWorldEnd() {
+        this.clear();
     }
 
     private void clear() {

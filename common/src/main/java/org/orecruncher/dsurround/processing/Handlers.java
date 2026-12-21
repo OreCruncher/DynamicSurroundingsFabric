@@ -15,6 +15,7 @@ import org.orecruncher.dsurround.eventing.IClientTickEnd;
 import org.orecruncher.dsurround.eventing.ICollectDiagnostics;
 import org.orecruncher.dsurround.gui.sound.IndividualSoundControlScreen;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.system.ITickCount;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
@@ -93,6 +94,7 @@ public class Handlers {
         IClientTickEnd.EVENT.register(this::tick);
         IClientConnect.EVENT.register(this::onConnect);
         IClientDisconnect.EVENT.register(this::onDisconnect);
+        Lifetimes.onWorldEnd(this::onWorldEnd);
 
         ICollectDiagnostics.EVENT.register(this::gatherDiagnostics, HandlerPriority.HIGH);
     }
@@ -120,6 +122,26 @@ public class Handlers {
             this.effectHandlers.forEach(AbstractClientHandler::disconnect0);
         } catch (Exception ex) {
             this.logger.error(ex, "Unable to perform client disconnect");
+        }
+    }
+
+    /**
+     * The player's level has ended (lib/Lifetimes, from the start of the client tick): each handler lets go of what it
+     * kept of it, before any ticks the next. One that throws is logged as its tick's failures are, and the rest still
+     * let go.
+     */
+    private void onWorldEnd() {
+        if (!this.isConnected)
+            return;
+        this.logger.info("Level ended: handlers letting go of it");
+        for (var handler : this.effectHandlers) {
+            try {
+                handler.worldEnd0();
+            } catch (VirtualMachineError fatal) {
+                throw fatal;
+            } catch (Throwable t) {
+                this.handlerFailed(handler, t);
+            }
         }
     }
 

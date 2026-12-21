@@ -101,11 +101,7 @@ public class WindDebrisHandler extends AbstractClientHandler {
     public void process(final Player player) {
         if (!(player.level() instanceof ClientLevel level))
             return;
-        if (level != this.level) {
-            // Another dimension: what the last one's particles handed over is of no use here
-            this.forget();
-            this.level = level;
-        }
+        this.level = level;
         WindDebris.drainRipples(ripple -> WaterRippleHandler.createRing(level, ripple[0], ripple[1], ripple[2],
                 RIPPLE_SIZE, WaterRippleHandler.FLOATING_RING_LIGHTEN).ifPresent(GameUtils.getParticleManager()::add));
         // A leaf with no room for it is gone where it landed, as the game's are
@@ -363,6 +359,15 @@ public class WindDebrisHandler extends AbstractClientHandler {
      */
     private float density() {
         return Math.min(100, Math.max(25, this.config.weatherOptions.windDebrisDensity)) / 100F;
+    }
+
+    /**
+     * Another dimension, or leaving: what the last level's particles handed over is of no use in the next
+     */
+    @Override
+    public void onWorldEnd() {
+        this.forget();
+        this.level = null;
     }
 
     @Override

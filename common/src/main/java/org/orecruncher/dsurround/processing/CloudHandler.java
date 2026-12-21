@@ -161,10 +161,7 @@ public class CloudHandler extends AbstractClientHandler {
             this.reset();
             return;
         }
-        if (level != this.level) {
-            this.reset();
-            this.level = level;
-        }
+        this.level = level;
         // Not until the player's own chunk is there, as on arriving: the clouds anywhere not yet loaded are estimated
         // from the player's biome
         var at = player.blockPosition();
@@ -377,6 +374,12 @@ public class CloudHandler extends AbstractClientHandler {
             this.started = false;
         }
         this.level = null;
+    }
+
+    // Another dimension starts them over
+    @Override
+    public void onWorldEnd() {
+        this.reset();
     }
 
     @Override

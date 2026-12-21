@@ -69,6 +69,14 @@ abstract class AbstractClientHandler {
     }
 
     /**
+     * Called as the player's level ends (lib/Lifetimes): a dimension change, or leaving, before anything ticks the
+     * next. Let go here of what was kept of the level (its particles, positions found in it, the level itself), rather
+     * than keeping the last level and comparing it.
+     */
+    public void onWorldEnd() {
+    }
+
+    /**
      * Called when the client disconnects from a server. Useful for cleaning up
      * state space.
      */
@@ -103,6 +111,10 @@ abstract class AbstractClientHandler {
 
     final void disconnect0() {
         onDisconnect();
+    }
+
+    final void worldEnd0() {
+        onWorldEnd();
     }
 
     @Override

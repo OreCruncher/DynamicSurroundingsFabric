@@ -248,6 +248,17 @@ public class HeatHazeHandler extends AbstractClientHandler {
         return Float.isNaN(this.forced) ? Optional.empty() : Optional.of(this.forced);
     }
 
+    /**
+     * Another dimension: the field's columns were the last level's (a desert's, coming into the Nether, which has
+     * its own haze), and the source's chunk held the level
+     */
+    @Override
+    public void onWorldEnd() {
+        this.field.clear();
+        this.source.forget();
+        this.biomesAt = Long.MIN_VALUE;
+    }
+
     @Override
     public void onDisconnect() {
         this.strength = 0F;
