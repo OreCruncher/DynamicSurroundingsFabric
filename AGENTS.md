@@ -245,7 +245,9 @@ is known of 26.4.
   asking): a rainy, windy late-autumn forest with simulated seasons, then to the Nether and the End and back twice,
   then out to the title screen (about 3 minutes; a window opens and closes by itself). `bench/LeakCheck` follows every
   level with a weak reference: after the trips only the player's client level may be left, after leaving none; the
-  task fails naming any, with a heap dump (`leak-check.hprof`, about 1.2 GB) in the results folder. Vanilla's own holds
+  task fails naming any, with a heap dump (`leak-check.hprof`, about 1.2 GB) in the results folder;
+  `java -Xmx24g scripts/HprofPaths.java <dump> net.minecraft.client.multiplayer.ClientLevel` prints what holds each
+  level (the shortest strong path from a root, about a minute; no heap analyzer needed). Vanilla's own holds
   are allowed (the session's first level, kept by the connection's recipe search; the last one, by the level
   renderer's sections until the next world, which the bench resets as vanilla would). Its first runs (2026-12-21) found
   `CloudHandler`'s covers and `LevelOracle` keeping the last level after leaving, and through its connection the
