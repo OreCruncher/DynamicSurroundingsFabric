@@ -367,6 +367,7 @@ public class CloudHandler extends AbstractClientHandler {
     }
 
     private void reset() {
+        this.covers.forget();
         if (this.started) {
             this.field.clear();
             this.sections.clear();
@@ -454,6 +455,15 @@ public class CloudHandler extends AbstractClientHandler {
                 var cover = CloudCover.of(rainLevel, thunder, sunAngle, w / (float) WETNESS_STEPS, dayCover);
                 this.byWetness[w] = held == null ? cover : cover.held(held.coverage(), held.thickness());
             }
+        }
+
+        /**
+         * Lets the level go, and what was read of it: kept, the handler (a singleton) held the last level after it
+         * ended, and through it the connection that level was of, every level of it (the leak check, 2026-12-21)
+         */
+        void forget() {
+            this.level = null;
+            this.wetness.clear();
         }
 
         void drift(double x, double z) {
