@@ -421,9 +421,14 @@ is known of 26.4.
   level and comparing it. `eventing/ClientState` is the one place that ends them, at the start of the client tick
   (before the handlers tick at its end): the level's as `Minecraft.level` is another or gone (a dimension change
   raises neither connect nor disconnect: the player is never missing in between), the connection's after
-  `IClientDisconnect`. Moved onto it 2026-12-21: wind debris, clouds, window frost, world actors, lightning, footprints, the light level
-  overlay, and ground fog and heat haze, whose fields had kept the last level's columns between two dimensions with
-  fog or haze. `Lifetimes.watch` names a count of what something keeps.
+  `IClientDisconnect`. Moved onto it 2026-12-21: wind debris, clouds, window frost, world actors, lightning,
+  footprints, the light level overlay, and ground fog and heat haze, whose fields had kept the last level's columns
+  between two dimensions with fog or haze. `Lifetimes.watch` names a count of what something keeps.
+- What leaked before (here and on the 1.12.2 line), so it isn't written again: a singleton keeping the last level it
+  read from (the clouds' covers, the level oracle's cache: at the title screen they held it, and through its
+  connection every level of it); particles the game drops with the level kept in a list of ours; a key made new each
+  chunk build or each call (a mod's block states, the quad lists a model hands out) in a map that is never emptied;
+  a `WeakHashMap` whose values hold their keys; anything keyed by objects a mod makes new for each level it joins.
 - Every static collection field, and every collection field of a handler or of a class the container keeps one of
   (what `registerSingleton` and `resolve` are handed, and what those ask for in their constructors), carries
   `@Lifetime` (`lib/Lifetime`: `GAME`, `WORLD`, `SESSION` or `BOUNDED`, with a `note` saying what lets it go or holds
@@ -917,6 +922,17 @@ is known of 26.4.
     building or the Nether for any. The field's band reaches 32 to 39 blocks under the eyes, so cave lava under the
     ground drew the pass over the whole screen for nothing (found on 1.12.2's seasons bench, 2026-12-10; here the plains
     at night: 0.25 ms of GPU at 1080, 1.3 at 4K). Lava deeper in a cave isn't hazed seen from its mouth.
+
+## Reviews
+- A broad review (of the code base, a feature, a release) covers each of these, each reviewer told which, beside what
+  it was asked for: correctness; threading (the client thread, the section compilers, the sound threads, the voice
+  chat's); the two loaders (common code reaching a loader's classes; a mixin target that differs on NeoForge; all three
+  compile); lifetimes and leaks (what is kept across ticks, levels and connections, and what lets it go;
+  `clientLeakCheck`, `lib/Lifetimes`, `@Lifetime`); names other mods rely on, and the names ours rely on in theirs
+  (reflection in `lib/compat`, mixin targets and the optional hooks, the voice chat and shader pack APIs);
+  performance (per tick, per frame, per section built). A finding says which. From the 1.12.2 line's.
+- Leaks rarely look wrong where they are written: follow what is kept from where it is put to where it is let go,
+  through a dimension change, a disconnect and a resource reload.
 
 ## Environment gotchas
 - Git Bash mangles backslash escapes inside heredocs passed to Python (`'\\'`, `§`, `\s`): use the Edit/Write
