@@ -3,6 +3,8 @@
 
 package org.orecruncher.dsurround.effects.aurora;
 
+import org.orecruncher.dsurround.lib.Lifetime;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,6 +57,7 @@ public record AuroraPalette(Rgb bottom, Rgb middle, Rgb top) {
     private static final float WARMER = 0.3F;
     private static final float COOLER = -0.3F;
 
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<AuroraPalette> PALETTES;
 
     static {

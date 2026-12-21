@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.config.biome.biometraits.BiomeTraits;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -28,6 +29,7 @@ public enum SyntheticBiome {
     UNDER_OCEAN("under_ocean", BiomeTrait.UNDER_OCEAN, BiomeTrait.OCEAN),
     UNDER_DEEP_OCEAN("under_deep_ocean", BiomeTrait.UNDER_OCEAN, BiomeTrait.DEEP_OCEAN);
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<String, SyntheticBiome> lookup = new HashMap<>();
 
     static {

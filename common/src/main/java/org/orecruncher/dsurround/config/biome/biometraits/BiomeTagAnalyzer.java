@@ -8,6 +8,7 @@ import net.minecraft.world.level.biome.Biome;
 import org.jetbrains.annotations.NotNull;
 import org.orecruncher.dsurround.config.BiomeTrait;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.*;
 
@@ -16,6 +17,7 @@ import java.util.*;
  */
 public final class BiomeTagAnalyzer implements IBiomeTraitAnalyzer {
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<TagKey<Biome>, BiomeTrait> tagToTraitMap = new HashMap<>();
 
     static {

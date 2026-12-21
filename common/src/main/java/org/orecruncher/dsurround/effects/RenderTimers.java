@@ -18,6 +18,7 @@ import org.orecruncher.dsurround.effects.particles.SoftParticles;
 import org.orecruncher.dsurround.effects.particles.Streaks;
 import org.orecruncher.dsurround.effects.precipitation.PrecipitationShaders;
 import org.orecruncher.dsurround.effects.rainbow.RainbowRenderer;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 
@@ -30,6 +31,7 @@ public final class RenderTimers {
     /**
      * All of them, in the order shown; a "- " name is part of the one before it
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<RenderTimer> ALL = List.of(
             AuroraRenderer.RENDER_TIMER,
             RealisticAuroraRenderer.RENDER_TIMER,

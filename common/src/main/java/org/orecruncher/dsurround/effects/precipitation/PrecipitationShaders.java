@@ -21,6 +21,7 @@ import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.effects.particles.SoftParticles;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 
@@ -97,6 +98,7 @@ public final class PrecipitationShaders {
     /**
      * All of them, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(DROPS, DUST, DAMP_SPOTS, GPU_DROPS, GPU_DUST, GPU_MARKS, GPU_SPOTS);
 
     public static final RenderTimer RENDER_TIMER = new RenderTimer("Precipitation");

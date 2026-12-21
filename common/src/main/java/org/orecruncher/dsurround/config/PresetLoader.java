@@ -8,6 +8,7 @@ import net.minecraft.util.ExtraCodecs;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.config.ConfigPreset;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.logging.ModLog;
@@ -33,6 +34,7 @@ public final class PresetLoader {
     /**
      * Groups no preset may change: Scary Content is a comfort choice that a preset must not turn back on.
      */
+    @Lifetime(Lifetime.Scope.GAME)
     private static final List<String> OFF_LIMITS = List.of("scaryContent.");
 
     private final Configuration config;

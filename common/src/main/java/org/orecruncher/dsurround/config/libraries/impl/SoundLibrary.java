@@ -44,6 +44,7 @@ import org.orecruncher.dsurround.eventing.IReloadEvent;
 import org.orecruncher.dsurround.gui.sound.ConfigSoundInstance;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.codec.CodecExtensions;
 import org.orecruncher.dsurround.lib.compat.BlockCompat;
 import org.orecruncher.dsurround.lib.logging.IModLog;
@@ -81,6 +82,7 @@ public final class SoundLibrary implements ISoundLibrary {
     private static final SoundEvent MISSING = SoundEvent.createVariableRangeEvent(MISSING_RESOURCE);
 
     private static final Identifier THUNDER_SOUND = SoundEvents.LIGHTNING_BOLT_THUNDER.location();
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Set<String> SOUND_MAPPING_BLOCKED_MOBS = ImmutableSet.of("creeper");
     private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
@@ -92,16 +94,25 @@ public final class SoundLibrary implements ISoundLibrary {
     // Used by mapSound() to look around a block. Client thread only, like the rest of the class.
     private final BlockPos.MutableBlockPos neighborPos = new BlockPos.MutableBlockPos();
 
+    @Lifetime(value = Lifetime.Scope.GAME, note = "refilled on each resource reload")
     private final Object2ObjectOpenHashMap<Identifier, SoundEvent> myRegistry = new Object2ObjectOpenHashMap<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "refilled on each resource reload")
     private final Object2ObjectOpenHashMap<Identifier, SoundMetadata> soundMetadata = new Object2ObjectOpenHashMap<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "rebuilt from soundconfig.json on each reload and save")
     private final Map<Identifier, IndividualSoundConfigEntry> individualSoundConfiguration = new Object2ObjectOpenHashMap<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "refilled on each resource reload; the rest made on first use, one per sound")
     private final Map<Identifier, ISoundFactory> soundFactories = new Object2ObjectOpenHashMap<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "rebuilt from soundconfig.json on each reload and save")
     private final Set<Identifier> blockedSounds = new ObjectOpenHashSet<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "rebuilt from soundconfig.json on each reload and save")
     private final Set<Identifier> culledSounds = new ObjectOpenHashSet<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "refilled on each resource reload")
     private final Map<Identifier, SoundMapping> soundMappings = new Object2ObjectOpenHashMap<>();
     // Metadata for sounds that have none configured, built on first request instead of on every request
     // The category each sound is played in by the factory configured for it, the first such (see getSoundCategory)
+    @Lifetime(value = Lifetime.Scope.GAME, note = "refilled on each resource reload")
     private final Map<Identifier, SoundSource> factoryCategories = new Object2ObjectOpenHashMap<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "rebuilt from soundconfig.json on each reload and save")
     private List<IndividualSoundConfigEntry> soundConfiguration = new ArrayList<>();
     private int version;
 

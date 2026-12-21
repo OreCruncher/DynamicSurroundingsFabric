@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.mixinutils;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 
 import java.util.EnumMap;
@@ -142,8 +143,10 @@ public enum OptionalHook {
     private static final String WRAPPED = MIXINEXTRAS + "wrapped$";
 
     // The classes our hooks' mixins were applied to, by mixin; emptied once checked
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one a hook's mixin, emptied by check")
     private static final Map<String, ClassNode> TARGETS = new ConcurrentHashMap<>();
     // Set by check(); null until then
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one a hook, set once by check")
     private static volatile Map<OptionalHook, Status> statuses;
 
     private final String feature;

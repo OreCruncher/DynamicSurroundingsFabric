@@ -19,6 +19,7 @@ import org.orecruncher.dsurround.eventing.IClientTickEnd;
 import org.orecruncher.dsurround.eventing.IConfigChangedEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.logging.FailSafes;
@@ -60,6 +61,7 @@ public final class PerformanceAdvisor {
     // At most one hint a game launch
     // The effects hinted of this launch: each once, whenever it comes up (an aurora at night, heat haze in a desert
     // half an hour later)
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one an effect, each hinted once a launch")
     private static final Set<String> hinted = new HashSet<>();
     private static boolean failed;
     // The advice last taken, until the settings change again or the player leaves the world

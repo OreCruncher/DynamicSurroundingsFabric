@@ -19,6 +19,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.mixins.core.MixinSpriteContentsAccessor;
 import org.orecruncher.dsurround.profiling.SectionBuildSamples;
 
@@ -74,7 +75,9 @@ public final class ThinnedLeaves {
 
     // The thinned copies' names for each leaf texture, from the stitch under way, and then each leaf sprite's copies
     // in the atlas it made, by the sprite itself (identity: the models' quads hold these very sprites)
+    @Lifetime(value = Lifetime.Scope.GAME, note = "set as the block atlas is stitched, emptied once it is")
     private static volatile Map<Identifier, Identifier[]> stitching = Map.of();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "replaced as the block atlas is stitched (resource reload)")
     private static volatile Map<TextureAtlasSprite, TextureAtlasSprite[]> sprites = Map.of();
     private static volatile int generation;
 

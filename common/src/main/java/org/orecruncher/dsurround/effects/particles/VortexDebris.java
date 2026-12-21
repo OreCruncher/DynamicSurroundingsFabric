@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import org.orecruncher.dsurround.effects.actors.VortexPath;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.collections.BoundedQueue;
 
 import java.util.function.Consumer;
@@ -44,6 +45,7 @@ public class VortexDebris extends TerrainParticle {
     private static final float SCRAP_SCALE = 3.5F;
     private static final float SCRAP_TEXTURE = 0.5F;
     // Scraps thrown out, waiting for the wind debris to take them on (client thread); past this many, no more
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most 64; drained each tick by WindDebrisHandler, emptied as the world ends")
     private static final BoundedQueue<VortexDebris> THROWN = new BoundedQueue<>(64);
 
     private final FunnelOrbit orbit;

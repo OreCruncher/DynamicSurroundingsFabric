@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.profiling;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import org.jetbrains.annotations.Nullable;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.config.ConfigPreset;
 import org.orecruncher.dsurround.lib.config.ConfigurationData;
 
@@ -45,6 +46,7 @@ public final class PerformanceAdvice {
     /**
      * Readers of the scene's depth copy, which is made for them: its cost is theirs
      */
+    @Lifetime(Lifetime.Scope.GAME)
     static final List<String> DEPTH_READERS = List.of("Particles: Mist", "Particles: Flames", "Particles: Eye Flames",
             "Streaks", "Point Lights");
 
@@ -63,6 +65,7 @@ public final class PerformanceAdvice {
     public record Suggestion(String effect, Step step, ConfigPreset preset) {
     }
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Map<String, List<Step>> STEPS = new LinkedHashMap<>();
 
     static {

@@ -14,6 +14,7 @@ import org.orecruncher.dsurround.runtime.oracle.IDimensionOracle;
 import org.orecruncher.dsurround.config.SyntheticBiome;
 import org.orecruncher.dsurround.config.biome.BiomeInfo;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Objects;
 import java.util.function.Function;
@@ -38,6 +39,7 @@ public final class BiomeScanner extends AbstractScanner {
     private final BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
 
     private int biomeArea;
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "cleared and refilled at each survey; a few biomes at most")
     private final Reference2IntOpenHashMap<BiomeInfo> weights = new Reference2IntOpenHashMap<>(8);
     private Biome surveyedBiome = null;
     private BlockPos surveyedPosition = BlockPos.ZERO;

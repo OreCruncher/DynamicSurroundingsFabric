@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.lib.platform;
 
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 
 import java.util.Collection;
@@ -175,6 +176,7 @@ public enum FeatureConflict {
     // The ids of the conflicts the player has overridden, as the configuration has them now; none until it is set
     private static volatile Supplier<? extends Collection<String>> overrides = List::of;
     // As they were when first set, at start: what a RESTART conflict follows
+    @Lifetime(value = Lifetime.Scope.GAME, note = "set once, at start")
     private static volatile Collection<String> startOverrides;
 
     private final String feature;

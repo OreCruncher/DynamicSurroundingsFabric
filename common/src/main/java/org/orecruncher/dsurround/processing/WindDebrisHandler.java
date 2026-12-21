@@ -25,6 +25,7 @@ import org.orecruncher.dsurround.effects.particles.VortexDebris;
 import org.orecruncher.dsurround.effects.particles.WindDebris;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.weather.GroundWetness;
@@ -84,7 +85,9 @@ public class WindDebrisHandler extends AbstractClientHandler {
     private final ITagLibrary tags;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     // Oldest first
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "cleared in onWorldEnd and on disconnect; at most MAX_PIECES")
     private final List<WindDebris> pieces = new ArrayList<>();
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "cleared in onWorldEnd and on disconnect; at most MAX_TUMBLEWEEDS")
     private final List<Tumbleweed> tumbleweeds = new ArrayList<>();
     // The next piece to have its exposure read
     private int exposureNext;

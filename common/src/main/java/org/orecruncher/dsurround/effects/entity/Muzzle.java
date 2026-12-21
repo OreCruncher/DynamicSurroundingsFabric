@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -50,6 +51,7 @@ public final class Muzzle {
         }
     }
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Map<EntityType<?>, Profile> PROFILES = new IdentityHashMap<>();
 
     static {

@@ -9,6 +9,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.orecruncher.dsurround.effects.RenderTimers;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.text.Localization;
 import org.orecruncher.dsurround.processing.Handlers;
@@ -69,16 +70,24 @@ public final class PerformanceOverlay extends AbstractOverlay {
 
     private int ticks;
     // When each effect last drew, by this overlay's ticks, and what it cost then
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one a render timer")
     private final Map<String, Integer> lastDrawn = new HashMap<>();
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one a render timer")
     private final Map<String, PerformanceGauge.Reading> lastReading = new HashMap<>();
     // The same for the tick handlers
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one a tick handler")
     private final Map<String, Integer> lastTicked = new HashMap<>();
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one a tick handler")
     private final Map<String, PerformanceGauge.Reading> lastTick = new HashMap<>();
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "replaced at each refresh")
     private List<PerformanceGauge.Row> tickRows = List.of();
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "filled anew at each refresh")
     private final List<String> tickValues = new ArrayList<>();
     private String tickTitle = "";
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "replaced at each refresh")
     private List<PerformanceGauge.Row> rows = List.of();
     private String title = "";
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "filled anew at each refresh")
     private final List<String> values = new ArrayList<>();
     private int labelWidth;
     private int valueWidth;

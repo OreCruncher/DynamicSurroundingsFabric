@@ -25,6 +25,7 @@ import org.orecruncher.dsurround.config.SoundConfigDefaults;
 import org.orecruncher.dsurround.config.SoundAction;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.gui.GuiHelpers;
@@ -76,6 +77,7 @@ public class IndividualSoundControlListEntry extends ContainerObjectSelectionLis
     // Room either side of a button's text
     private static final int BUTTON_TEXT_PADDING = CONTROL_SPACING * 5;
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<SoundAction, Component> ACTION_LABELS = new EnumMap<>(Map.of(
             SoundAction.DEFAULT, actionLabel(SoundAction.DEFAULT, Style.EMPTY.withColor(ColorPalette.LGRAY)),
             SoundAction.CULL, actionLabel(SoundAction.CULL, Style.EMPTY.withColor(ColorPalette.PUMPKIN_ORANGE)),

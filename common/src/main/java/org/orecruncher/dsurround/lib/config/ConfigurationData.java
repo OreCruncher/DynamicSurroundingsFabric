@@ -8,6 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.eventing.IConfigChangedEvent;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.IServiceContainer;
 import org.orecruncher.dsurround.lib.platform.ModInformation;
 
@@ -45,13 +46,16 @@ public abstract class ConfigurationData {
     private static final int MOVE_ATTEMPTS = 5;
     private static final long MOVE_RETRY_MILLIS = 10;
     private static final DateTimeFormatter BACKUP_SUFFIX = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one a configuration class")
     private static final Map<Class<? extends ConfigurationData>, Collection<ConfigElement<?>>> SPECIFICATIONS = new IdentityHashMap<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one a configuration class")
     private static final Map<Class<? extends ConfigurationData>, ConfigurationData> CONFIGS = new IdentityHashMap<>();
 
     // Where the configuration is saved. Set when it is loaded.
     transient Path configFilePath;
     // Offered by the config screen and commands; set from outside (see setPresets). Read on the client thread, and
     // set on reload, which may be another.
+    @Lifetime(value = Lifetime.Scope.GAME, note = "replaced as the configs load")
     private transient volatile List<ConfigPreset> presets = List.of();
 
     protected ConfigurationData() {

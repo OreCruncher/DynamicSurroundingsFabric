@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.lib.resources;
 import dev.architectury.platform.Mod;
 import dev.architectury.platform.Platform;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 
 import java.io.IOException;
@@ -31,6 +32,7 @@ import java.util.function.Function;
 public final class ModFiles {
 
     // The mod each namespace's data was found in, once looked for
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one a namespace")
     private static final Map<String, Optional<String>> OWNERS = new ConcurrentHashMap<>();
 
     private ModFiles() {

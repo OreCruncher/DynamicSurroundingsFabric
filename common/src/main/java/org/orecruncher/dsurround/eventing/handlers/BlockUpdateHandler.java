@@ -14,6 +14,7 @@ import org.orecruncher.dsurround.eventing.IBlockUpdates;
 import org.orecruncher.dsurround.eventing.IClientTickEnd;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.threading.IClientTasking;
 
@@ -26,8 +27,10 @@ public class BlockUpdateHandler {
 
     private static final IClientTasking CLIENT_TASKING = ContainerManager.resolve(IClientTasking.class);
     private static final int INITIAL_CAPACITY = 4 * 1024;
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "drained each tick")
     private static final LongOpenHashSet updatedPositions = new LongOpenHashSet(INITIAL_CAPACITY);
     // What listeners get, so they can't change the set
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "a view of updatedPositions")
     private static final LongCollection UPDATES_VIEW = LongCollections.unmodifiable(updatedPositions);
 
     static {

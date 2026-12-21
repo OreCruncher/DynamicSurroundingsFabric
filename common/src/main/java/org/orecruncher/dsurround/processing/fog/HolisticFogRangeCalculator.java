@@ -9,6 +9,7 @@ import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.IBiomeLibrary;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.logging.LogThrottle;
@@ -26,6 +27,7 @@ public class HolisticFogRangeCalculator implements IFogRangeCalculator {
 
     protected final IModLog logger;
     protected final Configuration.FogOptions fogOptions;
+    @Lifetime(Lifetime.Scope.GAME)
     protected final ObjectArray<IFogRangeCalculator> calculators = new ObjectArray<>(3);
     private final BiomeFogRangeCalculator biome;
     private final WeatherFogRangeCalculator weather;

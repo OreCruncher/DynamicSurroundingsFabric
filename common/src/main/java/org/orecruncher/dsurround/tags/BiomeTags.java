@@ -8,6 +8,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.config.BiomeTrait;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -20,8 +21,10 @@ import java.util.List;
 public class BiomeTags {
 
     // Biome tags that aren't traits, for configuration and resource packs to use
+    @Lifetime(Lifetime.Scope.GAME)
     private static final List<String> FINER = List.of("is_mountain_peak", "is_mountain_slope", "is_tree_jungle", "is_tree_savanna");
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Collection<TagKey<Biome>> TAGS = new HashSet<>();
 
     /**

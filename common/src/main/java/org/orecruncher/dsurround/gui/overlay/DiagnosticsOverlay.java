@@ -19,6 +19,7 @@ import org.orecruncher.dsurround.eventing.ICollectDiagnostics;
 import org.orecruncher.dsurround.gui.overlay.plugins.*;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.LogThrottle;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
@@ -56,8 +57,11 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
     private static final Style BIOME_DIAGNOSTIC_MUSIC_NOT_ELIGIBLE =  Style.EMPTY.withColor(ColorPalette.LGRAY);
 
     private static final Style SPECIAL_MOD_STYLE = Style.EMPTY.withColor(ColorPalette.BRASS).withItalic(true);
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<CollectDiagnosticsEvent.Section, TextColor> COLOR_MAP = new EnumMap<>(CollectDiagnosticsEvent.Section.class);
+    @Lifetime(Lifetime.Scope.GAME)
     private static final ObjectArray<CollectDiagnosticsEvent.Section> RIGHT_SIDE_LAYOUT = new ObjectArray<>();
+    @Lifetime(Lifetime.Scope.GAME)
     private static final ObjectArray<CollectDiagnosticsEvent.Section> LEFT_SIDE_LAYOUT = new ObjectArray<>();
 
     private static final Supplier<List<Component>> SPECIAL_MODS_INSTALLED = Suppliers.memoize(() -> {
@@ -106,14 +110,20 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
     private final LoggingTimerEMA diagnostics = new LoggingTimerEMA("Collect Diagnostic");
     private final LoggingTimerEMA rendering = new LoggingTimerEMA("Render Diagnostic");
     private final String branding;
+    @Lifetime(Lifetime.Scope.GAME)
     private final List<IDiagnosticPlugin> plugins;
     // The plugins whose tick threw this tick, said on the overlay; each one's first failure is logged
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one a plugin, filled anew each tick")
     private final Set<String> failed = new LinkedHashSet<>();
     private final LogThrottle<String> failures = LogThrottle.oncePerKey(Library.LOGGER, "diagnostics plugin failures", null);
     private final CollectDiagnosticsEvent reusableEvent = new CollectDiagnosticsEvent();
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "filled anew each tick")
     private final ObjectArray<FormattedCharSequence> left = new ObjectArray<>(64);
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "filled anew each tick")
     private final ObjectArray<FormattedCharSequence> right = new ObjectArray<>(64);
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "filled anew each tick")
     private final ObjectArray<FormattedCharSequence> biomeText = new ObjectArray<>(64);
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one a system, filled anew each tick")
     private final ObjectArray<FormattedCharSequence> effectsLegend = new ObjectArray<>(8);
     private Mode mode = Mode.OFF;
     private boolean renderHud;

@@ -7,6 +7,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -35,8 +36,10 @@ public final class FootstepSounds {
     private static final Pattern ENTITY_STEP = Pattern.compile("entity\\..+\\.step(_[a-z0-9_]+)?");
 
     // The block step sounds and those sounds.json files put among the footsteps, as of the last reload
+    @Lifetime(value = Lifetime.Scope.GAME, note = "replaced on each reload")
     private static volatile Set<Identifier> steps = Set.of();
     // Footstep accents played, until the game lets go of them
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "weak keys: each accent let go as the game drops its sound")
     private static final Set<SoundInstance> ACCENTS = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     private FootstepSounds() {

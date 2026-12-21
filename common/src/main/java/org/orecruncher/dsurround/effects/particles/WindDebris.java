@@ -17,6 +17,7 @@ import org.orecruncher.dsurround.effects.debris.DebrisCap;
 import org.orecruncher.dsurround.effects.debris.DebrisKind;
 import org.orecruncher.dsurround.effects.debris.DebrisMotion;
 import org.orecruncher.dsurround.effects.debris.DebrisTumble;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.collections.BoundedQueue;
 import org.orecruncher.dsurround.runtime.weather.SceneWind;
 
@@ -44,7 +45,9 @@ public class WindDebris extends DebrisParticle implements DebrisCap.Piece {
     // How far above what it lies on it is drawn lying flat, so it isn't lost in the surface
     private static final float FLAT_LIFT = 0.01F;
     // The rings and falling leaves waiting for the client thread: past these many, more are dropped
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most 64; drained each tick by WindDebrisHandler, emptied as the world ends")
     private static final BoundedQueue<double[]> RIPPLES = new BoundedQueue<>(64);
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most 256; drained each tick by WindDebrisHandler, emptied as the world ends")
     private static final BoundedQueue<Handoff> HANDOFFS = new BoundedQueue<>(256);
 
     /**

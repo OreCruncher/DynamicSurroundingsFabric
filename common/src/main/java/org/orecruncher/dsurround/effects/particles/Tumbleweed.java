@@ -13,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
 import org.orecruncher.dsurround.effects.debris.DebrisTumble;
 import org.orecruncher.dsurround.effects.debris.TumbleweedMotion;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.collections.BoundedQueue;
 import org.orecruncher.dsurround.runtime.weather.SceneWind;
 
@@ -41,6 +42,7 @@ public class Tumbleweed extends DebrisParticle {
     // Its box, as a share of its width: a bramble is mostly gaps, so it settles into the ground a little
     private static final float BOX = 0.8F;
     // Those broken apart waiting for the client thread: past these many, more are dropped
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most 32; drained each tick by WindDebrisHandler, emptied as the world ends")
     private static final BoundedQueue<Breakup> BREAKUPS = new BoundedQueue<>(32);
 
     /**

@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.effects.entity;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 /**
  * The entities whose fire {@link BurningEffect} draws, by id, so vanilla's fire sheets are left off for them and only
@@ -12,6 +13,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
  */
 public final class BurningEntities {
 
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "burning entities in effect range; removed as their effects deactivate (cleanCache each tick, clearCache at disconnect)")
     private static final IntOpenHashSet IDS = new IntOpenHashSet();
 
     private BurningEntities() {

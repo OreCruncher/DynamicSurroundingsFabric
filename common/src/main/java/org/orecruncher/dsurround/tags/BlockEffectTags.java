@@ -7,12 +7,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import org.orecruncher.dsurround.Constants;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.HashSet;
 
 public class BlockEffectTags {
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Collection<TagKey<Block>> TAGS = new HashSet<>();
 
     @SuppressWarnings("unused")

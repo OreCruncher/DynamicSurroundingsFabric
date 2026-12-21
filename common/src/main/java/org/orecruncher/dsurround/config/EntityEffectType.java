@@ -11,6 +11,7 @@ import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.effects.IEntityEffect;
 import org.orecruncher.dsurround.effects.entity.*;
 import org.orecruncher.dsurround.effects.footprints.FootprintEffect;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 
@@ -41,6 +42,7 @@ public enum EntityEffectType {
         return ContainerManager.create(clazz);
     }
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<String, EntityEffectType> BY_NAME = Arrays.stream(values()).collect(Collectors.toMap(EntityEffectType::getName, (category) -> category));
     public static final Codec<EntityEffectType> CODEC = Codec.STRING.comapFlatMap(DataResult.partialGet(BY_NAME::get, () -> "unknown entity effect"), d -> d.name);
 

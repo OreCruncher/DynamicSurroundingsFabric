@@ -15,6 +15,7 @@ import org.orecruncher.dsurround.eventing.IClientTickEnd;
 import org.orecruncher.dsurround.eventing.ICollectDiagnostics;
 import org.orecruncher.dsurround.gui.sound.IndividualSoundControlScreen;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.system.ITickCount;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
@@ -34,6 +35,7 @@ public class Handlers {
 
     private final IModLog logger;
     private final ITickCount tickCount;
+    @Lifetime(Lifetime.Scope.GAME)
     private final ObjectArray<AbstractClientHandler> effectHandlers = new ObjectArray<>();
     private final LoggingTimerEMA handlerTimer = new LoggingTimerEMA("Handlers");
     private final LogThrottle<String> handlerFailures;

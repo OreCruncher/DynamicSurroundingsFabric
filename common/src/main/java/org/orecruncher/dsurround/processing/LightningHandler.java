@@ -31,6 +31,7 @@ import org.orecruncher.dsurround.effects.lightning.Strikes;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.random.IRandomizer;
 import org.orecruncher.dsurround.lib.random.Randomizer;
@@ -85,9 +86,11 @@ public class LightningHandler extends AbstractClientHandler {
     private final WindService windService;
     private final CloudHandler clouds;
     private final FogHandler fogHandler;
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "cleared on a new level (inLevel) and on disconnect; at most MAX_STRIKES")
     private final List<Active> strikes = new ArrayList<>();
     // The game's bolts drawn as strikes: each one's entity id, by its seed, until it is gone. Vanilla draws a bolt from
     // its render state, which carries the seed but not the entity.
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "bolts gone pruned each second; cleared on a new level (inLevel) and on disconnect")
     private final Long2IntMap bolts = new Long2IntOpenHashMap();
     // The level the strikes are in, held weakly so a world left isn't kept in memory
     private WeakReference<ClientLevel> level = new WeakReference<>(null);
@@ -95,6 +98,7 @@ public class LightningHandler extends AbstractClientHandler {
     private String status = "none";
     private int drawn;
     // Handed to the renderer each frame
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "refilled from the strikes each frame")
     private final List<Strike> toDraw = new ArrayList<>();
 
     private static final class Active {

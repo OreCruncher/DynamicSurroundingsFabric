@@ -424,6 +424,11 @@ is known of 26.4.
   `IClientDisconnect`. Moved onto it 2026-12-21: wind debris, clouds, window frost, world actors, the light level
   overlay, and ground fog and heat haze, whose fields had kept the last level's columns between two dimensions with
   fog or haze. `Lifetimes.watch` names a count of what something keeps.
+- Every static collection field, and every collection field of a handler or of a class the container keeps one of
+  (what `registerSingleton` and `resolve` are handed, and what those ask for in their constructors), carries
+  `@Lifetime` (`lib/Lifetime`: `GAME`, `WORLD`, `SESSION` or `BOUNDED`, with a `note` saying what lets it go or holds
+  it down; `BOUNDED` needs one), or `LifetimeAnnotationTests` fails naming it: the question a leak comes from is
+  answered as the field is written. From the 1.12.2 line's; the 180 fields there were got their labels 2026-12-21.
 - `ConfigServices` is handed by `BlockLibrary`/`BiomeLibrary` to the `BlockInfo`/`BiomeInfo` they build.
   `BiomeLibrary` resolves the condition evaluator lazily: evaluator → `BiomeVariables` → biome library is a cycle.
 - Shaders: one `effects/ModShader` per `RenderPipeline` (`SoftParticles.SHADER` and `FLAME_SHADER`,

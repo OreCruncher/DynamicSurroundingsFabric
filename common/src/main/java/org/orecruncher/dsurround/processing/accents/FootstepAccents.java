@@ -12,12 +12,14 @@ import org.orecruncher.dsurround.config.libraries.IBlockLibrary;
 import org.orecruncher.dsurround.config.libraries.IItemLibrary;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 
 public class FootstepAccents {
 
+    @Lifetime(Lifetime.Scope.GAME)
     private final ObjectArray<IFootstepAccentProvider> providers = new ObjectArray<>();
 
     public FootstepAccents(Configuration config, IItemLibrary itemLibrary, ISoundLibrary soundLibrary, ITagLibrary tagLibrary,

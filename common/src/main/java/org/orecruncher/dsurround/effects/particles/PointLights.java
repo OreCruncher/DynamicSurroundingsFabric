@@ -26,6 +26,7 @@ import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.effects.ScreenPasses;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Arrays;
 import java.util.List;
@@ -99,6 +100,7 @@ public final class PointLights {
     private static int count;
     private static long lastAdded;
     // Run just before the lights are drawn, to add lights gathered during the frame (see addSource)
+    @Lifetime(value = Lifetime.Scope.GAME, note = "added as the source classes load")
     private static final List<Runnable> SOURCES = new CopyOnWriteArrayList<>();
 
     /**

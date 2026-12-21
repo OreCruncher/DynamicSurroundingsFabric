@@ -13,6 +13,7 @@ import org.orecruncher.dsurround.effects.RenderTimers;
 import org.orecruncher.dsurround.config.AuroraQuality;
 import org.orecruncher.dsurround.effects.aurora.Aurora;
 import org.orecruncher.dsurround.effects.aurora.RealisticAurora;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -59,6 +60,7 @@ final class ProfileRecording {
      * mod's events among them, until it has been looked at for what it carries: one that can carry anything private
      * goes in {@link #PRIVATE} instead.
      */
+    @Lifetime(Lifetime.Scope.GAME)
     static final Set<String> ALLOWED = Set.of(
             "minecraft.ClientFps",
             "minecraft.ServerTickTime",
@@ -163,6 +165,7 @@ final class ProfileRecording {
      * destination, the -XX: options launchers set to an instance's folders). What is shared between events, out of reach of leaving events out, is
      * redacted afterwards (see {@link Redaction}).
      */
+    @Lifetime(Lifetime.Scope.GAME)
     static final Set<String> PRIVATE = Set.of(
             "jdk.JVMInformation",
             "jdk.InitialEnvironmentVariable",

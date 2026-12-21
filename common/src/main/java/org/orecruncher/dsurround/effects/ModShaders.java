@@ -17,6 +17,7 @@ import org.orecruncher.dsurround.effects.particles.PointLights;
 import org.orecruncher.dsurround.effects.particles.SoftParticles;
 import org.orecruncher.dsurround.effects.precipitation.PrecipitationShaders;
 import org.orecruncher.dsurround.effects.rainbow.RainbowRenderer;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -27,6 +28,7 @@ import java.util.stream.Stream;
  */
 public final class ModShaders {
 
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = Stream.concat(Stream.of(
                     SoftParticles.SHADER,
                     SoftParticles.PUFF_SHADER,

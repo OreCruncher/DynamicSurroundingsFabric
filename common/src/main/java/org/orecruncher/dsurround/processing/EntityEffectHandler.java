@@ -13,12 +13,14 @@ import org.orecruncher.dsurround.effects.entity.BurningEntities;
 import org.orecruncher.dsurround.effects.entity.EntityEffectInfo;
 import org.orecruncher.dsurround.effects.entity.HealthPopoffs;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 
 public class EntityEffectHandler extends AbstractClientHandler {
 
     private final IEntityEffectLibrary entityEffectLibrary;
     // Ids of the entities ticked this pass; reused between ticks
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "cleared each tick")
     private final IntOpenHashSet tickedEntities = new IntOpenHashSet();
     private int entityCount;
     private int entityEffectsTicked;

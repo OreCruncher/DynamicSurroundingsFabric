@@ -11,6 +11,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.lang.ref.WeakReference;
 
@@ -64,6 +65,7 @@ public final class WaterSurface {
     // lastSweep: particles aren't only ticked on the client thread, as Particle Core ticks them on several at once, and
     // its threads met here (#213). The level is held weakly, so a world left isn't kept in memory.
     static final int SURFACE_TICKS = 10;
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "entries older than SURFACE_TICKS swept out as it is asked; cleared when asked in another level")
     private static final Long2ObjectOpenHashMap<Surface> SURFACES = new Long2ObjectOpenHashMap<>();
     private static WeakReference<Level> surfacesLevel = new WeakReference<>(null);
     private static long lastSweep = Long.MIN_VALUE;

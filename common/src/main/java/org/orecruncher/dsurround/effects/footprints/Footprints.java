@@ -26,6 +26,7 @@ import org.joml.Matrix4f;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.config.FootprintStyle;
 import org.orecruncher.dsurround.config.TrackedGround;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.compat.IrisCompat;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.runtime.weather.GroundWetness;
@@ -86,6 +87,7 @@ public final class Footprints {
     private static final double DRAW_RANGE_SQ = 64D * 64D;
 
     private final IWeatherSimulation weather;
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most 1024, oldest dropped; they fade away, and are dropped in another level and at disconnect")
     private final ArrayDeque<Print> prints = new ArrayDeque<>();
     private int untilCheck = CHECK_INTERVAL;
     // The level the prints are in: in another (a new dimension) they are dropped. Held weakly, so a world left isn't

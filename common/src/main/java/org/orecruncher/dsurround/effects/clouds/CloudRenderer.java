@@ -28,6 +28,7 @@ import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
@@ -90,6 +91,7 @@ public final class CloudRenderer {
     /**
      * All three, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(DEPTH, SETTLED, CHANGING);
 
     /**

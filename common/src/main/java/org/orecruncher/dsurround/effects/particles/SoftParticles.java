@@ -35,6 +35,7 @@ import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.RenderFailSafe;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.compat.IrisCompat;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 
@@ -144,8 +145,10 @@ public final class SoftParticles {
     public static final SingleQuadParticle.Layer EYE_FLAME = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES, EYE_FLAME_PIPELINE, EYE_FLAME_OIT);
 
     // Each soft pipeline's vanilla equivalent, for when it can't be used
+    @Lifetime(value = Lifetime.Scope.GAME, note = "filled as the class loads")
     private static final Map<RenderPipeline, RenderPipeline> FALLBACKS = new HashMap<>();
     // The stages' shaders, compiled with the others; an effect's layer is chosen as it spawns, a stage's as it draws
+    @Lifetime(value = Lifetime.Scope.GAME, note = "filled as the class loads")
     private static final Map<RenderPipeline, ModShader> OIT_SHADERS = new HashMap<>();
 
     static {

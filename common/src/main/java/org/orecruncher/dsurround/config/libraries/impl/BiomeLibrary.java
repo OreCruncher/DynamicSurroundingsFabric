@@ -30,6 +30,7 @@ import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.function.Guard;
@@ -55,6 +56,7 @@ public final class BiomeLibrary implements IBiomeLibrary {
 
     // In the registry, but never generated, so left out of the biomes to check: TerraBlender's stands in for
     // biomes it places later
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Set<Identifier> NOT_GENERATED = Set.of(
             Identifier.fromNamespaceAndPath("terrablender", "deferred_placeholder"));
 
@@ -73,6 +75,7 @@ public final class BiomeLibrary implements IBiomeLibrary {
     private final BiomeConditionEvaluator biomeConditionEvaluator;
 
     // Mapping of biomes to their respective data
+    @Lifetime(value = Lifetime.Scope.GAME, note = "refilled on each resource reload")
     private final Map<SyntheticBiome, BiomeInfo> internalBiomes = new EnumMap<>(SyntheticBiome.class);
 
     /*
@@ -83,10 +86,12 @@ public final class BiomeLibrary implements IBiomeLibrary {
      * is emptied whenever the version changes, an entry is never out of date. (A WeakHashMap can't do this job: each
      * BiomeInfo holds its Biome, so every value would keep its own key alive.)
      */
+    @Lifetime(value = Lifetime.Scope.SESSION, note = "cleared on every reload; the tag sync of the next join drops the last server's biomes")
     private final Map<Biome, BiomeInfo> biomes = new Reference2ObjectOpenHashMap<>(128);
 
     // Cached list of biome config rules.  Need to hold onto them
     // because they may be needed to handle a dynamic biome load.
+    @Lifetime(value = Lifetime.Scope.GAME, note = "refilled on each resource reload")
     private final ObjectArray<BiomeConfigRule> biomeConfigs = new ObjectArray<>(128);
 
     // A broken rule fails for every biome it is checked against, so each is reported once per reload rather than

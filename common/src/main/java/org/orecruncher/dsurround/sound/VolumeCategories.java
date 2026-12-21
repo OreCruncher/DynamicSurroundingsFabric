@@ -7,6 +7,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Map;
 
@@ -18,6 +19,7 @@ import java.util.Map;
 public final class VolumeCategories {
 
     // The sounds sounds.json files tag, as of the last reload
+    @Lifetime(value = Lifetime.Scope.GAME, note = "replaced on each reload")
     private static volatile Map<Identifier, VolumeCategory> tagged = Map.of();
 
     private VolumeCategories() {

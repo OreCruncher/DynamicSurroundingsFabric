@@ -14,6 +14,7 @@ import org.orecruncher.dsurround.config.SyntheticBiome;
 import org.orecruncher.dsurround.config.SoundEventType;
 import org.orecruncher.dsurround.config.biome.BiomeInfo;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.system.ITickCount;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.compat.AmbientSoundsCompat;
@@ -37,10 +38,13 @@ public final class BiomeSoundHandler extends AbstractClientHandler {
     private final WindService windService;
 
     // Scratch map used for calculating what sounds need to be playing
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "cleared at each scan, and on connect and disconnect")
     private final Object2FloatOpenHashMap<ISoundFactory> workMap = new Object2FloatOpenHashMap<>(8, Hash.DEFAULT_LOAD_FACTOR);
     // List of emitters that are managing the currently playing biome-related sounds
+    @Lifetime(value = Lifetime.Scope.SESSION, note = "stopped and cleared on connect and disconnect; one per sound playing, dropped when done")
     private final ObjectArray<BiomeSoundEmitter> emitters = new ObjectArray<>(8);
     // Scratch list of the sounds from the PLAYER and VILLAGE synthetic biomes
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "cleared at each scan")
     private final ObjectArray<AcousticEntry> playerSounds = new ObjectArray<>(8);
 
     public BiomeSoundHandler(IBiomeLibrary biomeLibrary, IAudioPlayer audioPlayer, ITickCount tickCount, Scanners scanner, WindService windService, Configuration config, IModLog logger) {

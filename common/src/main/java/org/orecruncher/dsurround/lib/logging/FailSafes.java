@@ -3,6 +3,8 @@
 
 package org.orecruncher.dsurround.lib.logging;
 
+import org.orecruncher.dsurround.lib.Lifetime;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -27,7 +29,9 @@ public final class FailSafes {
     // A rule's text can run on for lines
     private static final int MESSAGE_LENGTH = 200;
 
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one a feature turned off, taken out as it comes back on")
     private static final Map<Object, String> TURNED_OFF = new LinkedHashMap<>();
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most LOGGED_LIMIT, the rest counted")
     private static final Set<String> LOGGED = new LinkedHashSet<>();
     private static int moreLogged;
 

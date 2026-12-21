@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.seasons.SeasonCalendar;
 import org.orecruncher.dsurround.profiling.SectionBuildSamples;
 import org.orecruncher.dsurround.tags.BiomeTags;
@@ -87,8 +88,10 @@ public final class SeasonalTints {
     // What a block is, worked out once: whether it's leaves at all, never turns, and its palette
     private record Profile(boolean leaves, boolean evergreen, LeafPalette palette) {
     }
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one per block type; cleared by reset on a resource reload or tag sync")
     private static final Map<Block, Profile> PROFILES = new ConcurrentHashMap<>();
     // Whether a biome has seasons, 1 or 0
+    @Lifetime(value = Lifetime.Scope.SESSION, note = "cleared on every reload; the tag sync of the next join drops the last server's biomes")
     private static final Map<Biome, Float> BIOME_WEIGHTS = new ConcurrentHashMap<>();
 
     private static volatile Look look = Look.OFF;

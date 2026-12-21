@@ -7,12 +7,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import org.orecruncher.dsurround.Constants;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.HashSet;
 
 public class ItemTags {
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Collection<TagKey<Item>> TAGS = new HashSet<>();
 
     public static final TagKey<Item> ENTITY_WATER_BUCKETS = of("entity_water_buckets");

@@ -29,6 +29,7 @@ import org.joml.Vector3f;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.MarginPosition;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 
@@ -85,6 +86,7 @@ public final class TargetPortraitOverlay extends AbstractOverlay {
 
     private int targetId = -1;
     private int lingering;
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "the target's effects, replaced each tick")
     private List<Holder<MobEffect>> badges = List.of();
 
     public TargetPortraitOverlay(Configuration config, MarginLayout marginLayout) {

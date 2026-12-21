@@ -10,6 +10,7 @@ import org.orecruncher.dsurround.config.DimensionInfo;
 import org.orecruncher.dsurround.config.libraries.IDimensionLibrary;
 import org.orecruncher.dsurround.eventing.IClientDisconnect;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.logging.ModLog;
@@ -24,6 +25,7 @@ public final class DimensionLibrary implements IDimensionLibrary {
     private static final Codec<List<DimensionConfigRule>> CODEC = Codec.list(DimensionConfigRule.CODEC);
 
     private final IModLog logger;
+    @Lifetime(value = Lifetime.Scope.GAME, note = "refilled on each resource reload")
     private final ObjectArray<DimensionConfigRule> dimensionRules = new ObjectArray<>();
     private int version = 0;
 

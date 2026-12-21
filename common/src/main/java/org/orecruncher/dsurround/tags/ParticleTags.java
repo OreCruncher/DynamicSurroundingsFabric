@@ -7,12 +7,14 @@ import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import org.orecruncher.dsurround.Constants;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.HashSet;
 
 public class ParticleTags {
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Collection<TagKey<ParticleType<?>>> TAGS = new HashSet<>();
 
     /**

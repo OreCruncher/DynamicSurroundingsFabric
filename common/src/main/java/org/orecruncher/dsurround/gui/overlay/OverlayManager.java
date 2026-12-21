@@ -10,6 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.orecruncher.dsurround.eventing.IClientTickEnd;
 import org.orecruncher.dsurround.gui.overlay.lightlevel.LightLevelOverlay;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.logging.LogThrottle;
 
@@ -17,6 +18,7 @@ import java.util.List;
 
 public final class OverlayManager {
 
+    @Lifetime(Lifetime.Scope.GAME)
     private final List<AbstractOverlay> overlays;
     // Each overlay's first failure, ticking or drawing, is logged; later ones are dropped
     private final LogThrottle<String> failures = LogThrottle.oncePerKey(Library.LOGGER, "overlay failures", null);

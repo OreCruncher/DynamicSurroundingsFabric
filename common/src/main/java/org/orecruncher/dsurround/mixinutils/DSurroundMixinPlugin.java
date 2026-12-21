@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.mixinutils;
 
 import org.objectweb.asm.tree.ClassNode;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.MixinService;
@@ -27,6 +28,7 @@ public final class DSurroundMixinPlugin implements IMixinConfigPlugin {
     /**
      * Mixins whose target belongs to an optional mod: applied only when the target is present.
      */
+    @Lifetime(Lifetime.Scope.GAME)
     static final Map<String, String> OPTIONAL = Map.of(
             "org.orecruncher.dsurround.mixins.core.MixinClothAbstractConfigEntry", "me.shedaniel.clothconfig2.api.AbstractConfigEntry",
             "org.orecruncher.dsurround.mixins.core.MixinClothCategoryLabelWidget", "me.shedaniel.clothconfig2.gui.entries.SubCategoryListEntry$CategoryLabelWidget");

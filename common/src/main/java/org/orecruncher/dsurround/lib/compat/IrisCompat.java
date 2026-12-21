@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.lib.compat;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.FailSafes;
 import org.orecruncher.dsurround.lib.function.ThrottledBooleanSupplier;
 import org.orecruncher.dsurround.lib.platform.KnownMod;
@@ -27,6 +28,7 @@ public final class IrisCompat {
     private static final long SHADER_PACK_CHECK_NANOS = 50_000_000L;
 
     // Assignments made before the API was looked up, applied once it is
+    @Lifetime(value = Lifetime.Scope.GAME, note = "pipelines made as classes load; emptied once the API is looked up")
     private static final List<Assignment> PENDING = new ArrayList<>();
     private static boolean apiLookedUp;
 

@@ -36,6 +36,7 @@ import org.orecruncher.dsurround.effects.QuadWriter;
 import org.orecruncher.dsurround.effects.RenderFailSafe;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.compat.IrisCompat;
 
 import java.util.List;
@@ -74,6 +75,7 @@ public final class LightningRenderer {
     /**
      * All of them, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(CHANNELS, GLOW);
 
     public static final RenderTimer RENDER_TIMER = new RenderTimer("Lightning");

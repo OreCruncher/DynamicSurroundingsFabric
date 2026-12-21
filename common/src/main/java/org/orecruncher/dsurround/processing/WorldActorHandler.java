@@ -36,6 +36,7 @@ import org.orecruncher.dsurround.effects.actors.WispPath;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.logging.FailSafes;
 import org.orecruncher.dsurround.lib.logging.IModLog;
@@ -78,6 +79,7 @@ public class WorldActorHandler extends AbstractClientHandler {
     static final int APPARITION_RANGE = 48;
     private static final int APPARITION_KEEP_RANGE = 64;
     // Up to three in a cell, the second and third less likely, as a share of the biome's chance; three at most at once
+    @Lifetime(Lifetime.Scope.GAME)
     static final List<Float> APPARITION_SHARES = List.of(1F, 0.5F, 0.25F);
     static final int APPARITION_MOST = 3;
     // Under a roof (the Nether's) wisps are met nearer: past this its cliffs and pillars hide them, and their ground is
@@ -174,18 +176,24 @@ public class WorldActorHandler extends AbstractClientHandler {
     private final IDimensionOracle dimension;
     private final ISoundLibrary soundLibrary;
     private final IAudioPlayer audioPlayer;
+    @Lifetime(Lifetime.Scope.GAME)
     private final Map<ActorKind, Type<?>> types = new EnumMap<>(ActorKind.class);
     // The longest any actor lives, in slots, so chances from slots before it can still be running
     private final int lifetimeSlots;
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "cleared in onWorldEnd and on disconnect")
     private final ObjectArray<IActor> actors = new ObjectArray<>();
     // The kinds whose actor has thrown ticking, said once each
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most one entry per actor kind, never cleared")
     private final EnumSet<ActorKind> failedKinds = EnumSet.noneOf(ActorKind.class);
     // The chance each running actor started from, by actor; summoned ones have none
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "removed with its actor; cleared in onWorldEnd and on disconnect")
     private final Map<IActor, Long> chances = new IdentityHashMap<>();
     // The chances looked at, by key, with the slot they were in, to forget them once past
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "past slots pruned at each check; cleared in onWorldEnd and on disconnect")
     private final Long2LongOpenHashMap seen = new Long2LongOpenHashMap();
     // The paths of chances begun but not yet looked at (out of reach, or their kind full), by key, so each check
     // doesn't work them out again; forgotten with their slot, as seen ones are
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "past slots pruned at each check; cleared in onWorldEnd and on disconnect")
     private final Long2ObjectOpenHashMap<Pending> pending = new Long2ObjectOpenHashMap<>();
     // How many of each kind are running, kept as they start and are dropped
     private final int[] counts = new int[ActorKind.values().length];

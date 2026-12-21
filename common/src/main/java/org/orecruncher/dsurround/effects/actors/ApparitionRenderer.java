@@ -33,6 +33,7 @@ import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.QuadWriter;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -83,11 +84,13 @@ public final class ApparitionRenderer {
     /**
      * All of them, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(DEPTH, COLOR);
 
     public static final RenderTimer RENDER_TIMER = new RenderTimer("Apparitions");
 
     // Two draws for each one drawn in a frame, as each has its own textures, and a draw's buffer is written once a frame
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one pair per apparition drawn at once, as many as there have been at most; apparitions are capped")
     private static final List<MeshDraw[]> DRAWS = new ArrayList<>(1);
     private static final ModelWriter WRITER = new ModelWriter();
     @Nullable
