@@ -38,7 +38,6 @@ import org.orecruncher.dsurround.lib.random.Randomizer;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 import org.orecruncher.dsurround.runtime.weather.WindService;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -86,19 +85,17 @@ public class LightningHandler extends AbstractClientHandler {
     private final WindService windService;
     private final CloudHandler clouds;
     private final FogHandler fogHandler;
-    @Lifetime(value = Lifetime.Scope.WORLD, note = "cleared on a new level (inLevel) and on disconnect; at most MAX_STRIKES")
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "cleared in onWorldEnd and on disconnect; at most MAX_STRIKES")
     private final List<Active> strikes = new ArrayList<>();
     // The game's bolts drawn as strikes: each one's entity id, by its seed, until it is gone. Vanilla draws a bolt from
     // its render state, which carries the seed but not the entity.
-    @Lifetime(value = Lifetime.Scope.WORLD, note = "bolts gone pruned each second; cleared on a new level (inLevel) and on disconnect")
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "bolts gone pruned each second; cleared in onWorldEnd and on disconnect")
     private final Long2IntMap bolts = new Long2IntOpenHashMap();
-    // The level the strikes are in, held weakly so a world left isn't kept in memory
-    private WeakReference<ClientLevel> level = new WeakReference<>(null);
     private float intensity;
     private String status = "none";
     private int drawn;
     // Handed to the renderer each frame
-    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "refilled from the strikes each frame")
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "refilled from the strikes each frame; cleared with them")
     private final List<Strike> toDraw = new ArrayList<>();
 
     private static final class Active {
@@ -139,7 +136,6 @@ public class LightningHandler extends AbstractClientHandler {
     public void process(final Player player) {
         if (!(player.level() instanceof ClientLevel level))
             return;
-        this.inLevel(level);
         if (!this.isActive()) {
             this.clear();
             this.intensity = 0F;
@@ -340,7 +336,6 @@ public class LightningHandler extends AbstractClientHandler {
     public void onBolt(LightningBolt bolt) {
         if (!this.isActive() || !(bolt.level() instanceof ClientLevel level))
             return;
-        this.inLevel(level);
         this.add(level, Strike.Kind.GROUND, bolt.getX(), bolt.getZ(), Math.max(BOLT_INTENSITY, this.intensity), bolt.getId(),
                 Randomizer.create(bolt.seed));
         this.bolts.put(bolt.seed, bolt.getId());
@@ -471,19 +466,18 @@ public class LightningHandler extends AbstractClientHandler {
     }
 
     /**
-     * Drops the strikes of another level than this one (a new dimension): they were in its sky, and its bolts' ids are
+     * Drops the level's strikes as it ends (a dimension change, leaving): they were in its sky, and its bolts' ids are
      * its own
      */
-    private void inLevel(ClientLevel level) {
-        if (this.level.get() != level) {
-            this.clear();
-            this.level = new WeakReference<>(level);
-        }
+    @Override
+    public void onWorldEnd() {
+        this.clear();
     }
 
     private void clear() {
         this.strikes.clear();
         this.bolts.clear();
+        this.toDraw.clear();
         this.drawn = 0;
     }
 

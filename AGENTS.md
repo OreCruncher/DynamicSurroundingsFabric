@@ -421,7 +421,7 @@ is known of 26.4.
   level and comparing it. `eventing/ClientState` is the one place that ends them, at the start of the client tick
   (before the handlers tick at its end): the level's as `Minecraft.level` is another or gone (a dimension change
   raises neither connect nor disconnect: the player is never missing in between), the connection's after
-  `IClientDisconnect`. Moved onto it 2026-12-21: wind debris, clouds, window frost, world actors, the light level
+  `IClientDisconnect`. Moved onto it 2026-12-21: wind debris, clouds, window frost, world actors, lightning, the light level
   overlay, and ground fog and heat haze, whose fields had kept the last level's columns between two dimensions with
   fog or haze. `Lifetimes.watch` names a count of what something keeps.
 - Every static collection field, and every collection field of a handler or of a class the container keeps one of
