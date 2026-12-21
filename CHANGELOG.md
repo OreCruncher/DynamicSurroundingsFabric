@@ -87,6 +87,8 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
 * **Profiling**
   * Recordings and the overlay could show wrong peaks for the render timers, read while the render thread was writing them
   * A recording's last second could split its counts between two events, or lose one, when the end of the recording met the once-a-second write
+* **Resource packs**
+  * A script comparing a game value with the number it shows as could get the wrong answer: a jungle's temperature, 0.95, failed `biome.getTemperature() >= 0.95`, a rainfall of 0.4 failed `<= 0.4`, and `==` never held. Game values now compare as the numbers they show as
 
 > ### DynamicSurroundings-26.3-5.3.0
 

@@ -719,6 +719,10 @@ is known of 26.4.
   from OreLib 3.7.0: within a quarter of the name's length in edits, ignoring case): "Unable to locate variable
   'diurnal.isDayy' (did you mean 'diurnal.isDay'?)", and for a call `RpnConverter` names the function ("Unexpected
   '(': Unable to locate function 'math.sqr' (did you mean 'math.sqrt'?)").
+  A `Float` from the game (a function's result, a variable's value: `Call`, `Variable`) reaches scripts as the
+  decimal it reads as (`ScriptHelpers.fromGame`/`decimalOf`, `Double.parseDouble(Float.toString(f))` without the
+  text, `GameFloatTests`): widened, a jungle's 0.95F was 0.949999988 and failed `biome.getTemperature() >= 0.95`, 0.4F
+  failed `<= 0.4`, and every game value failed `==` against the number it shows as. Hand floats over as they are.
 - Tags in `dsconfigs/tags/<registry>/...` are client-side tag definitions. Reference other tags with `#`
   (`#c:is_cold`); a plain `c:` entry is a mistake (a test checks).
   Tagging a biome's kind stops `BiomeEffectsAnalyzer` (music, loops, grass) for it altogether, so whatever else that

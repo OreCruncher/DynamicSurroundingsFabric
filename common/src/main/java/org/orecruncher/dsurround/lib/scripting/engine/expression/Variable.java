@@ -8,6 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.orecruncher.dsurround.lib.scripting.IScriptVariable;
 import org.orecruncher.dsurround.lib.scripting.engine.Environment;
 import org.orecruncher.dsurround.lib.scripting.engine.ScriptException;
+import org.orecruncher.dsurround.lib.scripting.engine.ScriptHelpers;
 import org.orecruncher.dsurround.lib.scripting.engine.Token;
 
 public record Variable(Token name, IScriptVariable variable) implements Expression {
@@ -20,7 +21,7 @@ public record Variable(Token name, IScriptVariable variable) implements Expressi
     @Override
     public Object eval() {
         try {
-            return this.variable.getValue();
+            return ScriptHelpers.fromGame(this.variable.getValue());
         } catch (ScriptException e) {
             throw ScriptException.locate(this.name, e);
         }

@@ -8,6 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import org.orecruncher.dsurround.lib.scripting.ScriptArguments;
 import org.orecruncher.dsurround.lib.scripting.ScriptFunction;
 import org.orecruncher.dsurround.lib.scripting.engine.ScriptException;
+import org.orecruncher.dsurround.lib.scripting.engine.ScriptHelpers;
 import org.orecruncher.dsurround.lib.scripting.engine.Token;
 
 /**
@@ -105,7 +106,7 @@ public final class Call implements Expression {
 
     private Object invoke(ScriptArguments args) {
         try {
-            return this.function.handler().evaluate(args);
+            return ScriptHelpers.fromGame(this.function.handler().evaluate(args));
         } catch (ScriptException e) {
             // Handlers typically fail inside ScriptHelpers, which has no location. Point at the call.
             throw ScriptException.locate(this.token, e);
