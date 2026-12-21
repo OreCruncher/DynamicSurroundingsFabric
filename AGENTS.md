@@ -715,6 +715,10 @@ is known of 26.4.
   take no arguments, may use each other (compiled in dependency order; loops and unknown or other-section names are
   reported and left out with what uses them); one of constants and pure functions folds to a constant. Names ignore
   case, as every script name does. `ConfigFuzz` skips the file; `ScriptDefinitionsTests` fuzzes it.
+  `ExecutionContext`'s caches of compiled scripts are one object each reload replaces whole, once the engine has the
+  new definitions (`Compiled`); a compile keeps its result in the caches it took as it began. Clearing shared maps, a
+  compile on another thread that had checked the definitions were current could store an old result after the
+  clearing, kept until the next reload (`ExecutionContextReloadTests`; found in OreLib 3.7.0's copy, 2026-12-20).
   An unknown name's error suggests the nearest known one, code names and `def.` names alike (`engine/NameSuggestions`,
   from OreLib 3.7.0: within a quarter of the name's length in edits, ignoring case): "Unable to locate variable
   'diurnal.isDayy' (did you mean 'diurnal.isDay'?)", and for a call `RpnConverter` names the function ("Unexpected
