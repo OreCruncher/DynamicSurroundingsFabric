@@ -72,7 +72,7 @@ public final class EnhancedSoundProcessor {
         return Executors.newFixedThreadPool(threads, Worker.threadFactory("Enhanced Sound Task"));
     });
 
-    private static WorldContext worldContext = new WorldContext();
+    private static WorldContext worldContext = WorldContext.NONE;
 
     static {
         ICollectDiagnostics.EVENT.register(EnhancedSoundProcessor::onGatherText);
@@ -132,6 +132,7 @@ public final class EnhancedSoundProcessor {
             }
             sources = null;
             efx = null;
+            worldContext = WorldContext.NONE;
         }
     }
 

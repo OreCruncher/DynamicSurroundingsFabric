@@ -66,8 +66,18 @@ public final class WorldContext {
      */
     public final Submersion submersion;
 
+    /**
+     * No world: what the enhanced sounds hold while they aren't running, so they keep no level or player after they
+     * stop (a lost device, the engine restarting), across a disconnect too
+     */
+    public static final WorldContext NONE = new WorldContext(false);
+
     public WorldContext() {
-        if (GameUtils.isInGame()) {
+        this(true);
+    }
+
+    private WorldContext(boolean ofTheGame) {
+        if (ofTheGame && GameUtils.isInGame()) {
             this.world = GameUtils.getWorld().orElseThrow();
             this.blocks = new NoBlockEntityView(this.world);
             this.player = GameUtils.getPlayer().orElseThrow();
