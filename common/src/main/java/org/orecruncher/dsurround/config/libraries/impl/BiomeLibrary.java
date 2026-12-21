@@ -31,6 +31,7 @@ import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.function.Guard;
@@ -119,6 +120,7 @@ public final class BiomeLibrary implements IBiomeLibrary {
         this.unregistered = new LogThrottle<>(this.logger, "unregistered biomes", "the next reload", 1, 5);
         this.applyRules = Guard.named("Applying biome rules", this.logger, Guard.UNLIMITED);
         this.biomeConditionEvaluator = new BiomeConditionEvaluator(this, this.logger, platformFunctions);
+        Lifetimes.watch("Biome library: biomes", this.biomes::size);
     }
 
     @Override

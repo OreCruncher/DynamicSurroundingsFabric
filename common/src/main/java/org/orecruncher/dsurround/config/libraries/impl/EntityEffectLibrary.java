@@ -18,6 +18,7 @@ import org.orecruncher.dsurround.effects.entity.EntityEffectInfo;
 import org.orecruncher.dsurround.eventing.IConfigChangedEvent;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
 import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.config.ConfigurationData;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.effects.IEntityEffect;
@@ -70,6 +71,7 @@ public class EntityEffectLibrary implements IEntityEffectLibrary {
         this.produceFailures = LogThrottle.oncePerKey(this.logger, "entity effect failures", "the next reload");
         this.effectFailures = LogThrottle.oncePerKey(this.logger, "entity effect errors", "the next reload");
         this.defaultInfo = EntityEffectInfo.createDefault(this.version);
+        Lifetimes.watch("Entity effects: entities", this.entityInfoCache::size);
 
         // Whether an effect type is produced depends on config, so cached entity info is rebuilt when it changes
         IConfigChangedEvent.EVENT.register(cfg -> this.invalidate());

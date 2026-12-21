@@ -27,6 +27,7 @@ import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.config.FootprintStyle;
 import org.orecruncher.dsurround.config.TrackedGround;
 import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.compat.IrisCompat;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.runtime.weather.GroundWetness;
@@ -92,6 +93,7 @@ public final class Footprints {
 
     public Footprints(IWeatherSimulation weather) {
         this.weather = weather;
+        Lifetimes.watch("Footprints", this.prints::size);
     }
 
     /**

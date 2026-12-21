@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.seasons.SeasonCalendar;
 import org.orecruncher.dsurround.profiling.SectionBuildSamples;
 import org.orecruncher.dsurround.tags.BiomeTags;
@@ -93,6 +94,11 @@ public final class SeasonalTints {
     // Whether a biome has seasons, 1 or 0
     @Lifetime(value = Lifetime.Scope.SESSION, note = "cleared on every reload; the tag sync of the next join drops the last server's biomes")
     private static final Map<Biome, Float> BIOME_WEIGHTS = new ConcurrentHashMap<>();
+
+    static {
+        Lifetimes.watch("Seasonal tints: block profiles", PROFILES::size);
+        Lifetimes.watch("Seasonal tints: biome weights", BIOME_WEIGHTS::size);
+    }
 
     private static volatile Look look = Look.OFF;
     private static volatile SeasonalLeaves palettes = SeasonalLeaves.NONE;

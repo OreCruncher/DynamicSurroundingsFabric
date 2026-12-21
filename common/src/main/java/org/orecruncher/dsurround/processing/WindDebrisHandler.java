@@ -26,6 +26,7 @@ import org.orecruncher.dsurround.effects.particles.WindDebris;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.weather.GroundWetness;
@@ -98,6 +99,8 @@ public class WindDebrisHandler extends AbstractClientHandler {
         super("Wind Debris", config, logger);
         this.weather = weather;
         this.tags = tags;
+        Lifetimes.watch("Wind debris: pieces", this.pieces::size);
+        Lifetimes.watch("Wind debris: tumbleweeds", this.tumbleweeds::size);
     }
 
     @Override
