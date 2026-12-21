@@ -5,7 +5,9 @@ package org.orecruncher.dsurround.mixinutils;
 
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
@@ -15,7 +17,10 @@ import java.io.InputStreamReader;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -126,6 +131,90 @@ public class OptionalHookTests {
                 }
             }
         }
+    }
+
+    // Optional injections that aren't hooks, and why: what they do isn't a feature of the game's code to report
+    private static final Map<String, String> NOT_HOOKS = Map.of(
+            "core.MixinClothCategoryLabelWidget.dsurround$clickNameText",
+            "Cloth Config's own screen (a click on a section's name opens it), not the game's code",
+            "core.MixinSectionCompiler.dsurround$timedNeoForge",
+            "NeoForge's overload only, not there on Fabric; it feeds a recording, which then shows no builds");
+
+    @Test
+    void everyOptionalInjectionIsAHook() throws Exception {
+        // The other way round: an injection made optional (require = 0) but left out of the list was never checked or
+        // reported, and its feature could be lost unseen (1.12.2's dsurround_beforeWorldPass was)
+        var listed = new HashSet<String>();
+        for (var hook : OptionalHook.values())
+            for (var site : hook.sites())
+                for (var name : site.handlers())
+                    listed.add(site.mixin() + "." + name);
+        var unlisted = new ArrayList<String>();
+        for (var mixin : mixins())
+            for (var method : classNode(mixin).methods)
+                if (isOptional(method)) {
+                    var name = mixin + "." + method.name;
+                    if (!listed.contains(name) && !NOT_HOOKS.containsKey(name))
+                        unlisted.add(name);
+                }
+        assertTrue(unlisted.isEmpty(), () -> "optional (require = 0) but not in OptionalHook: " + unlisted);
+        for (var name : NOT_HOOKS.keySet())
+            assertFalse(listed.contains(name), () -> name + " is a hook now: take it out of NOT_HOOKS");
+    }
+
+    @Test
+    void theOptionalInjectionsAreFound() throws Exception {
+        // The scan above sees what it looks for: every listed handler, and those set aside
+        var optional = new HashSet<String>();
+        for (var mixin : mixins())
+            for (var method : classNode(mixin).methods)
+                if (isOptional(method))
+                    optional.add(mixin + "." + method.name);
+        for (var hook : OptionalHook.values())
+            for (var site : hook.sites())
+                for (var name : site.handlers())
+                    assertTrue(optional.contains(site.mixin() + "." + name), () -> site + ": " + name);
+        assertTrue(optional.containsAll(NOT_HOOKS.keySet()), () -> "not found: " + NOT_HOOKS.keySet());
+    }
+
+    // The mixins of the config, after its package
+    private static List<String> mixins() throws Exception {
+        try (var stream = OptionalHookTests.class.getResourceAsStream("/dsurround.mixins.json")) {
+            assertNotNull(stream);
+            var config = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            var names = new ArrayList<String>();
+            for (var key : List.of("mixins", "client", "server"))
+                if (config.has(key))
+                    config.getAsJsonArray(key).forEach(e -> names.add(e.getAsString()));
+            assertFalse(names.isEmpty());
+            return names;
+        }
+    }
+
+    // Read, not loaded: loading would resolve the classes of other mods a mixin names (Cloth Config's)
+    private static ClassNode classNode(String mixin) throws Exception {
+        var path = "/org/orecruncher/dsurround/mixins/" + mixin.replace('.', '/') + ".class";
+        try (var stream = OptionalHookTests.class.getResourceAsStream(path)) {
+            assertNotNull(stream, path);
+            var node = new ClassNode();
+            new ClassReader(stream).accept(node, ClassReader.SKIP_CODE);
+            return node;
+        }
+    }
+
+    // Whether an injector annotation on the method has require = 0
+    private static boolean isOptional(MethodNode method) {
+        var all = new ArrayList<AnnotationNode>();
+        if (method.visibleAnnotations != null)
+            all.addAll(method.visibleAnnotations);
+        if (method.invisibleAnnotations != null)
+            all.addAll(method.invisibleAnnotations);
+        for (var annotation : all)
+            if (annotation.values != null)
+                for (int i = 0; i + 1 < annotation.values.size(); i += 2)
+                    if ("require".equals(annotation.values.get(i)) && Integer.valueOf(0).equals(annotation.values.get(i + 1)))
+                        return true;
+        return false;
     }
 
     // The require of the method's injector annotation
