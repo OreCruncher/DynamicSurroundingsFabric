@@ -7,6 +7,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.level.block.Block;
 import org.orecruncher.dsurround.config.ItemClassType;
@@ -40,7 +41,10 @@ final class ItemBehavior {
 
         switch (stack.getUseAnimation()) {
             case BOW -> {
-                return new Classification(ItemClassType.BOW, "drawn like a bow");
+                // Any item can take the bow's pose (a consumable's animation: a mod's medkit, gun or instrument),
+                // so only one that shoots is drawn like a bow; the rest go on to what else they do
+                if (stack.getItem() instanceof ProjectileWeaponItem)
+                    return new Classification(ItemClassType.BOW, "drawn like a bow");
             }
             case CROSSBOW -> {
                 return new Classification(ItemClassType.CROSSBOW, "loaded like a crossbow");

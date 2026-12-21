@@ -10,7 +10,9 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Consumable;
 import org.junit.jupiter.api.Test;
 import org.orecruncher.dsurround.config.ItemClassType;
 import org.orecruncher.dsurround.testing.ItemComponents;
@@ -64,6 +66,15 @@ public class ItemBehaviorTests {
         assertEquals(ItemClassType.NONE, of(Items.MILK_BUCKET), "a drink without a potion's contents isn't a potion");
         assertEquals(ItemClassType.NONE, of(Items.IRON_CHESTPLATE));
         assertEquals(ItemClassType.NONE, ItemBehavior.classify(ItemStack.EMPTY));
+    }
+
+    @Test
+    void drawnLikeABowWithoutShootingIsNoBow() {
+        // A mod's medkit or instrument used with the bow's pose: only a projectile weapon is drawn like a bow
+        var stack = new ItemStack(Items.BREAD);
+        stack.set(DataComponents.CONSUMABLE, Consumable.builder().animation(ItemUseAnimation.BOW).build());
+        assertEquals(ItemUseAnimation.BOW, stack.getUseAnimation());
+        assertEquals(ItemClassType.NONE, ItemBehavior.classify(stack));
     }
 
     @Test
