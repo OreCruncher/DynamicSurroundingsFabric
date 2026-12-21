@@ -17,6 +17,7 @@ import org.orecruncher.dsurround.eventing.IClientLevelLoad;
 import org.orecruncher.dsurround.lib.function.CachingSupplier;
 import org.orecruncher.dsurround.lib.time.DayCycle;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.compat.LevelCompat;
 import org.orecruncher.dsurround.lib.events.HandlerPriority;
 import org.orecruncher.dsurround.profiling.BlockQuerySamples;
@@ -38,6 +39,9 @@ public final class LevelOracle implements ILevelOracle {
         // Hook the level load event so that we can clear cached information
         IClientLevelLoad.EVENT.register(_ -> this.level.clear(), HandlerPriority.HIGH);
         IReloadEvent.EVENT.register((_, _) -> this.level.clear(), HandlerPriority.HIGH);
+        // And as it ends: leaving loads no other, and the last level was kept (with its connection, every level of
+        // it) by whatever keeps the oracle, simulated seasons among them (the leak check, 2026-12-21)
+        Lifetimes.onWorldEnd(this.level::clear);
     }
 
     @Override
