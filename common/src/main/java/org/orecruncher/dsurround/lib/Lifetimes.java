@@ -160,9 +160,11 @@ public final class Lifetimes {
         }
 
         /**
-         * Lets the value go now (a reload), to be made again when next asked for
+         * Lets the value go now (a reload), to be made again when next asked for. Under the lock a value is made
+         * under: unlocked, a value being made from the world going away was stored after it, and kept the whole next
+         * world
          */
-        public void drop() {
+        public synchronized void drop() {
             this.value = null;
         }
 
