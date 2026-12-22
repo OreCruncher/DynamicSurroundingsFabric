@@ -22,7 +22,6 @@ import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.math.MathStuff;
 import org.orecruncher.dsurround.lib.math.ReusableRaycastContext;
 import org.orecruncher.dsurround.lib.math.ReusableRaycastIterator;
-import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
 import org.orecruncher.dsurround.profiling.BlockQuerySamples;
 import org.orecruncher.dsurround.profiling.SoundSamples;
 
@@ -41,7 +40,6 @@ import java.util.concurrent.atomic.LongAdder;
 public final class SourceAcoustics {
 
     private static final IBlockLibrary BLOCK_LIBRARY = ContainerManager.resolve(IBlockLibrary.class);
-    private static final ISeasonalInformation SEASONAL_INFORMATION = ContainerManager.resolve(ISeasonalInformation.class);
     private static final Configuration.EnhancedSounds CONFIG = ContainerManager.resolve(Configuration.EnhancedSounds.class);
 
     /**
@@ -240,7 +238,7 @@ public final class SourceAcoustics {
             SoundSamples.reused();
         }
 
-        final float airAbsorptionFactor = calculateWeatherAbsorption(ctx, this.traced.soundPos, ctx.playerEyePosition);
+        final float airAbsorptionFactor = calculateWeatherAbsorption(ctx);
         final var filters = AcousticFilters.compute(
                 this.traced.occlusion,
                 this.traced.sendGains,
@@ -398,26 +396,19 @@ public final class SourceAcoustics {
         return factor;
     }
 
-    private static float calculateWeatherAbsorption(final WorldContext ctx, final Vec3 pt1, final Vec3 pt2) {
+    private static float calculateWeatherAbsorption(final WorldContext ctx) {
         assert ctx.world != null;
 
         if (!ctx.isPrecipitating)
             return 1F;
 
-        final BlockPos low = BlockPos.containing(pt1);
-        // Halfway between the two points (not addScaled, which would give pt1 + pt2 / 2)
-        final BlockPos mid = BlockPos.containing(pt1.lerp(pt2, 0.5D));
-        final BlockPos high = BlockPos.containing(pt2);
-
-        // Determine the precipitation type at each point
-        final Biome.Precipitation rt1 = SEASONAL_INFORMATION.getActivePrecipitationAt(low);
-        final Biome.Precipitation rt2 = SEASONAL_INFORMATION.getActivePrecipitationAt(mid);
-        final Biome.Precipitation rt3 = SEASONAL_INFORMATION.getActivePrecipitationAt(high);
-
-        // Calculate the impact of weather on dampening
-        float factor = calcFactor(rt1, 0.25F);
-        factor += calcFactor(rt2, 0.5F);
-        factor += calcFactor(rt3, 0.25F);
+        // What falls where the player is, asked on the client thread (WorldContext): asked here, at the sound, halfway
+        // and at the player, it read the client's level (not this context's: another, or none, after a dimension
+        // change or leaving) and a seasons mod's hooks off the client thread
+        final Biome.Precipitation falling = ctx.precipitation;
+        float factor = calcFactor(falling, 0.25F);
+        factor += calcFactor(falling, 0.5F);
+        factor += calcFactor(falling, 0.25F);
         // From clear air (1) toward the weather's own as it strengthens. Scaling the weather's factor itself put light
         // rain, and any weather in a dry biome, below clear air: sounds carried their treble further as a shower began
         // than on a clear day (as 1.12.2's fc5107f8b)

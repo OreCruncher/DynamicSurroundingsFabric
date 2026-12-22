@@ -8,17 +8,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.block.NoBlockEntityView;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.function.SingletonSupplier;
+import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 
 public final class WorldContext {
 
     // Resolved on first use in game: the first context is made out of game, possibly before the container is ready
     private static final SingletonSupplier<IWeatherSimulation> WEATHER = SingletonSupplier.from(() -> ContainerManager.resolve(IWeatherSimulation.class));
+    private static final SingletonSupplier<ISeasonalInformation> SEASONS = SingletonSupplier.from(() -> ContainerManager.resolve(ISeasonalInformation.class));
 
     /**
      * Quick Minecraft reference
@@ -62,6 +65,12 @@ public final class WorldContext {
      */
     public final float precipitationStrength;
     /**
+     * What falls where the player's head is (rain, snow or none), asked on the client thread for the workers: the
+     * season provider reads the client's level and a seasons mod's hooks, which aren't for other threads. It stands
+     * for the whole way between a sound and the player, as on 1.12.2.
+     */
+    public final Biome.Precipitation precipitation;
+    /**
      * What the player's head is in, which muffles what they hear.
      */
     public final Submersion submersion;
@@ -90,6 +99,8 @@ public final class WorldContext {
             this.submersion = Submersion.of(this.player);
 
             this.precipitationStrength = WEATHER.get().precipitationLevel(this.world.getRainLevel(1F));
+            this.precipitation = this.isPrecipitating
+                    ? SEASONS.get().getActivePrecipitationAt(this.playerEyePos) : Biome.Precipitation.NONE;
             this.mc = GameUtils.getMC();
         } else {
             this.mc = null;
@@ -103,6 +114,7 @@ public final class WorldContext {
             this.playerEyePos = BlockPos.ZERO;
             this.submersion = Submersion.NONE;
             this.precipitationStrength = 0F;
+            this.precipitation = Biome.Precipitation.NONE;
         }
     }
 
