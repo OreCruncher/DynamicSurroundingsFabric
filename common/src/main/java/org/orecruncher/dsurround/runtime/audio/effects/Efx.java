@@ -21,7 +21,9 @@ import org.orecruncher.dsurround.runtime.audio.FixedFilter;
  * <p>
  * The filter objects are shared by all sounds in the context: a filter's settings are copied into a source when it is
  * attached, so each upload sets the filter and attaches it in turn. Every call must be made on a thread where the
- * context is current, and by one thread at a time. Source IDs are only unique within a context: made from another, an
+ * context is current. The uploads and mute hold the Efx, so one sets and attaches a filter while no other does:
+ * Simple Voice Chat's speakers each have a thread of their own in its one context, and two players talking at once
+ * gave one voice the other's muffling. Source IDs are only unique within a context: made from another, an
  * upload would change that context's source with the same ID, so uploads check (with assertions on).
  * <p>
  * Every OpenAL call is checked; an error throws an IllegalStateException naming the step (see
@@ -214,7 +216,7 @@ public final class Efx {
      * Mutes the reverbs, which ring on for up to a few seconds after their sounds stop: destroyed while ringing, a
      * context cuts them off mid-stream. The mixer applies it on its next update, so wait for that before destroying.
      */
-    public void mute() {
+    public synchronized void mute() {
         assert this.isCurrent() : "Efx used outside the OpenAL context it was made in";
         for (int slot : this.auxSlots)
             EXTEfx.alAuxiliaryEffectSlotf(slot, EXTEfx.AL_EFFECTSLOT_GAIN, 0F);
@@ -245,7 +247,7 @@ public final class Efx {
     /**
      * Sets a sound's fixed filter on its direct path, once, as it starts. Sounds given one get no sends, so no reverb.
      */
-    public void uploadFixed(int sourceId, FixedFilter fixed) {
+    public synchronized void uploadFixed(int sourceId, FixedFilter fixed) {
         assert this.isCurrent() : "Efx used outside the OpenAL context it was made in";
         int filter;
         switch (fixed.type()) {
@@ -276,7 +278,7 @@ public final class Efx {
      * @param reverbs one per reverb ({@link #SENDS}), shortest first; those without a send in this context are skipped
      * @param direct  the direct path
      */
-    public void uploadIfChanged(int sourceId, LowPassData[] reverbs, LowPassData direct) {
+    public synchronized void uploadIfChanged(int sourceId, LowPassData[] reverbs, LowPassData direct) {
         assert this.isCurrent() : "Efx used outside the OpenAL context it was made in";
         this.followShape();
         for (int reverb = 0; reverb < SENDS; reverb++) {
