@@ -222,7 +222,8 @@ public final class SourceContext implements Callable<Void> {
         } catch (final Exception e) {
             // Usually a world unloading while the background threads are using it, which is harmless. Logged
             // (a limited number of times) so that anything else, like a calculation that always fails, is seen.
-            CALCULATION_ERRORS.error(e, "Unable to calculate sound effects for %s", this.emitter.describe());
+            // Described only if logged: past the limit, every failure built it for nothing
+            CALCULATION_ERRORS.error(e, () -> "Unable to calculate sound effects for " + this.emitter.describe());
         }
     }
 

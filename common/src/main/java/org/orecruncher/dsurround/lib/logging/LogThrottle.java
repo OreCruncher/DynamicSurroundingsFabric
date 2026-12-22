@@ -126,6 +126,15 @@ public final class LogThrottle<K> {
     }
 
     /**
+     * For throttles without keys, with the message built only if it is logged (see
+     * {@link #error(Object, Throwable, Supplier)})
+     */
+    @SuppressWarnings("unchecked")
+    public void error(Throwable t, Supplier<String> message) {
+        this.error((K) NO_KEY, t, message);
+    }
+
+    /**
      * Messages dropped since the last reset.
      */
     public long suppressedCount() {
