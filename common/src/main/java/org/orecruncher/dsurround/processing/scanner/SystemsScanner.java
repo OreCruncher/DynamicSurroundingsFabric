@@ -67,6 +67,12 @@ public class SystemsScanner extends SphereScanner {
     }
 
     @Override
+    public void forgetWorld() {
+        super.forgetWorld();
+        this.systems.forEach(IEffectSystem::clear);
+    }
+
+    @Override
     public void resetFullScan() {
         super.resetFullScan();
         this.systems.forEach(IEffectSystem::clear);

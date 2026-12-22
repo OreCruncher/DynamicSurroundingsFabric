@@ -93,6 +93,18 @@ public class AreaBlockEffects extends AbstractClientHandler {
         this.isConnected = true;
     }
 
+    /**
+     * The level is going: the scanner, its effects (each holding the level, the sounds' and particles' places in it)
+     * and the game's display tick samples let go of it. They held it through the loading screen, until the first
+     * tick in the new level saw another.
+     */
+    @Override
+    public void onWorldEnd() {
+        if (this.effectSystems != null)
+            this.effectSystems.forgetWorld();
+        DisplayTickSamples.clear();
+    }
+
     @Override
     public void onDisconnect() {
         this.isConnected = false;
