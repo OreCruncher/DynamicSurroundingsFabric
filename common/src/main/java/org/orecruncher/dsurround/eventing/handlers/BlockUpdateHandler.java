@@ -38,8 +38,9 @@ public class BlockUpdateHandler {
     }
 
     /**
-     * Called from a mixin to record that a block position was updated. Note that the mixin logic checks
-     * the level to ensure it is the client side (isClientSide()).
+     * Called from a mixin to record that a block position was updated. Only the player's level's are passed on: a
+     * mod's own client level (a preview, a portal's view) has positions in another world, which every listener took
+     * for the player's.
      *
      * @param world The level for which the event was raised
      * @param pos Block position that has been updated
@@ -51,13 +52,15 @@ public class BlockUpdateHandler {
         // something strange, we need to protect ourselves.
         if (GameUtils.getMC().isSameThread()) {
             // We are on the client thread - fast path
-            addPosition(pos);
+            if (world == GameUtils.getMC().level)
+                addPosition(pos);
         } else {
             // Not on client thread; queue it for the client thread. No need to wait: positions are only read at the
             // end of the client tick.
             CLIENT_TASKING.submit(() -> {
                 Library.LOGGER.debug("blockPositionUpdate invoked from non-client thread!");
-                addPosition(pos);
+                if (world == GameUtils.getMC().level)
+                    addPosition(pos);
             });
         }
     }

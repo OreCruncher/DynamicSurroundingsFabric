@@ -26,6 +26,7 @@ import org.orecruncher.dsurround.effects.seasons.SeasonalTints;
 import org.orecruncher.dsurround.effects.systems.DisplayTickSamples;
 import org.orecruncher.dsurround.eventing.IChunkLoad;
 import org.orecruncher.dsurround.eventing.handlers.BlockUpdateHandler;
+import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.random.Randomizer;
 import org.orecruncher.dsurround.lib.seasons.compat.SimulatedSeasons;
 import org.orecruncher.dsurround.mixinutils.MixinHelpers;
@@ -62,7 +63,9 @@ public class MixinClientLevel {
      */
     @Inject(method = "onChunkLoaded(Lnet/minecraft/world/level/ChunkPos;)V", at = @At("TAIL"))
     public void dsurround$onChunkLoaded(ChunkPos chunkPos, CallbackInfo ci) {
-        IChunkLoad.EVENT.invoker().onChunkLoad((ClientLevel) (Object) this, chunkPos);
+        // The player's level only: a mod's own client level (a preview, a portal's view) isn't what the features see
+        if ((Object) this == GameUtils.getMC().level)
+            IChunkLoad.EVENT.invoker().onChunkLoad((ClientLevel) (Object) this, chunkPos);
     }
 
     /**
