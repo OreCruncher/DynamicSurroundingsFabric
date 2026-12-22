@@ -257,6 +257,22 @@ public class PrecipitationHandler extends AbstractClientHandler {
 
     @Override
     public void onDisconnect() {
+        this.forgetLevel();
+        this.releaseGpu();
+    }
+
+    /**
+     * The level is going: its drops, step under way, damp spots, flecks, streaks and drips go with it. Between two
+     * dimensions with weather, the step started in the old one was finished in the new, and the old one's damp spots
+     * and streaks drawn there at the same coordinates until they faded; the columns held the old level through the
+     * loading screen.
+     */
+    @Override
+    public void onWorldEnd() {
+        this.forgetLevel();
+    }
+
+    private void forgetLevel() {
         this.meshes.discard();
         this.field.clear();
         this.dampSpots.clear();
@@ -264,7 +280,6 @@ public class PrecipitationHandler extends AbstractClientHandler {
         this.windowStreaks.clear();
         this.drips.clear();
         this.columns.setLevel(null);
-        this.releaseGpu();
     }
 
     /**
