@@ -15,7 +15,9 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 import org.orecruncher.dsurround.effects.seasons.ThinnedLeaves;
 import org.orecruncher.dsurround.profiling.SectionBuildSamples;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -29,13 +31,19 @@ public class MixinSectionCompiler {
     private static final String COMPILE = "compile(Lnet/minecraft/core/SectionPos;Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;Lcom/mojang/blaze3d/vertex/VertexSorting;Lnet/minecraft/client/renderer/SectionBufferBuilderPack;)Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;";
     private static final String COMPILE_NEOFORGE = "compile(Lnet/minecraft/core/SectionPos;Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;Lcom/mojang/blaze3d/vertex/VertexSorting;Lnet/minecraft/client/renderer/SectionBufferBuilderPack;Ljava/util/List;)Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;";
 
+    // Whether this compiler draws leaves as cutout (Fancy leaves), set as it is made: a change of the setting makes a
+    // new compiler at once, while the look learns of it a tick later
+    @Shadow
+    @Final
+    private boolean cutoutLeaves;
+
     /**
      * Notes each block as the section is built, for seasonal leaf thinning (see ThinnedLeaves)
      */
     @WrapOperation(method = {COMPILE, COMPILE_NEOFORGE}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"))
     private BlockState dsurround$meshing(RenderSectionRegion region, BlockPos pos, Operation<BlockState> original) {
         var state = original.call(region, pos);
-        ThinnedLeaves.meshing(region, state, pos);
+        ThinnedLeaves.meshing(region, state, pos, this.cutoutLeaves);
         return state;
     }
 

@@ -190,11 +190,20 @@ public final class ThinnedLeaves {
 
     /**
      * From MixinSectionCompiler, for each block of a section being built
+     *
+     * @param cutoutLeaves whether the compiler building it draws leaves as cutout: Fast leaves are drawn solid, where a
+     *                     thinned copy's cleared pixels show black, and a removed leaf leaves a hole. The look's
+     *                     thinning follows the setting a tick late, and the compilers made after a change don't wait
      */
-    public static void meshing(BlockGetter blocks, BlockState state, BlockPos pos) {
+    public static void meshing(BlockGetter blocks, BlockState state, BlockPos pos, boolean cutoutLeaves) {
         if (!SeasonalTints.look().thinning())
             return;
         var meshing = MESHING.get();
+        if (!cutoutLeaves) {
+            meshing.state = null;
+            meshing.blocks = null;
+            return;
+        }
         meshing.blocks = blocks;
         meshing.state = state;
         meshing.x = pos.getX();
