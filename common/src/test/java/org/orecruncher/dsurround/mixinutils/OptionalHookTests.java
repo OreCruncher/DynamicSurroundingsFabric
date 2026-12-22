@@ -138,7 +138,9 @@ public class OptionalHookTests {
             "core.MixinClothCategoryLabelWidget.dsurround$clickNameText",
             "Cloth Config's own screen (a click on a section's name opens it), not the game's code",
             "core.MixinSectionCompiler.dsurround$timedNeoForge",
-            "NeoForge's overload only, not there on Fabric; it feeds a recording, which then shows no builds");
+            "NeoForge's overload only, not there on Fabric; it feeds a recording, which then shows no builds",
+            "core.MixinSectionCompiler.dsurround$blocksMeshed",
+            "NeoForge's additional section renderers only, not there on Fabric; missing, their geometry may take the last block's thinning");
 
     @Test
     void everyOptionalInjectionIsAHook() throws Exception {

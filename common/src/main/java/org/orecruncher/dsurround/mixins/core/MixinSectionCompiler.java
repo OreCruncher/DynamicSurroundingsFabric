@@ -53,6 +53,15 @@ public class MixinSectionCompiler {
     }
 
     /**
+     * NeoForge's additional section renderers draw after the block loop, before the return: other mods' geometry, which
+     * took the last block's thinning (its stage cached) for its own cutout leaves. Not there on Fabric
+     */
+    @Inject(method = COMPILE_NEOFORGE, at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;addAdditionalGeometry(Ljava/util/List;Ljava/util/function/Function;Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;Lnet/minecraft/client/renderer/block/ModelBlockRenderer;)V"), require = 0)
+    private void dsurround$blocksMeshed(CallbackInfoReturnable<SectionCompiler.Results> cir) {
+        ThinnedLeaves.meshed();
+    }
+
+    /**
      * Times the section's build while /dsprofile records (SectionBuildSamples); one that throws still ends its timing
      */
     @WrapMethod(method = COMPILE)
