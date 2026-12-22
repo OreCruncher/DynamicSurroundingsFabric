@@ -92,10 +92,11 @@ public class SimulatedSeasons extends VanillaSeasons {
     public Today today() {
         var level = this.level();
         long day = SeasonCalendar.day(level == null ? 0L : level.getOverworldClockTime());
-        int[] days = this.options.simulated.seasonDays();
         var hold = this.held;
         var current = this.today;
-        if (current.day() != day || !java.util.Arrays.equals(current.seasonDays(), days) || current.held() != hold) {
+        // Asked for every column's temperature (each precipitation question): the days made only when they change
+        if (current.day() != day || current.held() != hold || !this.options.simulated.hasSeasonDays(current.seasonDays())) {
+            int[] days = this.options.simulated.seasonDays();
             var place = hold == null ? SeasonCalendar.place(day, days) : SeasonCalendar.Place.at(SeasonCalendar.middleOf(hold));
             var subSeason = SubSeason.at(place.position());
             current = new Today(day, days, hold, place, subSeason, place.blended(SeasonCalendar::temperatureOffset));

@@ -831,6 +831,14 @@ public class Configuration extends ConfigurationData {
                     Math.clamp(this.autumnDays, 0, 30), Math.clamp(this.winterDays, 0, 30)};
         }
 
+        /**
+         * Whether {@code days} are {@link #seasonDays()}, without making them: asked with every temperature question
+         */
+        public boolean hasSeasonDays(int[] days) {
+            return days[0] == Math.clamp(this.springDays, 0, 30) && days[1] == Math.clamp(this.summerDays, 0, 30)
+                    && days[2] == Math.clamp(this.autumnDays, 0, 30) && days[3] == Math.clamp(this.winterDays, 0, 30);
+        }
+
         @Property
         @Comment("The season warms and cools the world: snow instead of rain in winter where it is cool enough, frost and breath when it is cold")
         public boolean seasonalTemperature = true;
