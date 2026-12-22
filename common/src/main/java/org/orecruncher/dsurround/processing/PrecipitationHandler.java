@@ -200,6 +200,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
             this.dampSpots.clear();
             this.snowFlecks.clear();
             this.windowStreaks.clear();
+            this.releaseCpuDrawing();
         }
 
         var camera = GameUtils.getMC().gameRenderer.mainCamera();
@@ -259,6 +260,7 @@ public class PrecipitationHandler extends AbstractClientHandler {
     public void onDisconnect() {
         this.forgetLevel();
         this.releaseGpu();
+        this.releaseCpuDrawing();
     }
 
     /**
@@ -293,6 +295,20 @@ public class PrecipitationHandler extends AbstractClientHandler {
         this.gpuFlecks.close();
         this.gpuStreaks.close();
         this.gpuSpots.close();
+    }
+
+    /**
+     * Frees what drawing quads built on the CPU holds (the native quad buffers, grown to the heaviest storm seen, and
+     * the vertex buffers they are uploaded to), when nothing is drawn: made again at the next build. Kept until the
+     * game closed after the option was turned off or the game left.
+     */
+    private void releaseCpuDrawing() {
+        this.meshes.close();
+        this.dampSpotDraw.close();
+        this.dustDraw.close();
+        this.dropDraw.close();
+        this.fleckDraw.close();
+        this.streakDraw.close();
     }
 
     /**
