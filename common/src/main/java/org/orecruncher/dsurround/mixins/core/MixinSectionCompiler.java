@@ -47,11 +47,6 @@ public class MixinSectionCompiler {
         return state;
     }
 
-    @Inject(method = {COMPILE, COMPILE_NEOFORGE}, at = @At("RETURN"))
-    private void dsurround$meshed(CallbackInfoReturnable<SectionCompiler.Results> cir) {
-        ThinnedLeaves.meshed();
-    }
-
     /**
      * NeoForge's additional section renderers draw after the block loop, before the return: other mods' geometry, which
      * took the last block's thinning (its stage cached) for its own cutout leaves. Not there on Fabric
@@ -71,13 +66,16 @@ public class MixinSectionCompiler {
         try {
             return original.call(pos, region, sorting, pack);
         } finally {
+            // A build that throws lets go of its region too: the builder thread kept it until its next build
+            ThinnedLeaves.meshed();
             SectionBuildSamples.buildEnded();
         }
     }
 
     /**
      * NeoForge's overload, which the vanilla one forwards to and its own chunk building calls directly; a build counts
-     * once either way. Not there on Fabric, hence not required: it only feeds a recording, which then shows no builds
+     * once either way. Not there on Fabric, hence not required: it feeds a recording, which then shows no builds, and
+     * lets go of the thinning's block (else held by the builder thread until its next section)
      */
     @WrapMethod(method = COMPILE_NEOFORGE, require = 0)
     private SectionCompiler.Results dsurround$timedNeoForge(SectionPos pos, RenderSectionRegion region, VertexSorting sorting,
@@ -87,6 +85,7 @@ public class MixinSectionCompiler {
         try {
             return original.call(pos, region, sorting, pack, renderers);
         } finally {
+            ThinnedLeaves.meshed();
             SectionBuildSamples.buildEnded();
         }
     }

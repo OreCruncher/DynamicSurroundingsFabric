@@ -71,6 +71,9 @@ public final class ThinnedLeaves {
         int generation = -1;
     }
 
+    // The quad lists kept by a builder thread before it starts over: the game's leaf models have a few hundred
+    private static final int MAX_LISTS = 4096;
+
     private static final ThreadLocal<Meshing> MESHING = ThreadLocal.withInitial(Meshing::new);
 
     // The thinned copies' names for each leaf texture, from the stitch under way, and then each leaf sprite's copies
@@ -175,13 +178,23 @@ public final class ThinnedLeaves {
         // The copies are mipmapped as the original is (leaves' dark_cutout)
         var metadata = Optional.of(new TextureMetadataSection(false, false, accessor.dsurround$mipmapStrategy(), accessor.dsurround$alphaCutoffBias()));
         var copies = new ArrayList<SpriteContents>(LeafThinning.STAGES);
-        for (int stage = 1; stage <= LeafThinning.STAGES; stage++) {
-            var copy = new NativeImage(width, height, false);
-            copy.copyFrom(image);
-            for (int i = 0; i < drops.length; i++)
-                if (drops[i] != 0 && drops[i] <= stage)
-                    copy.setPixel(i % width, i / width, 0);
-            copies.add(new SpriteContents(copyName(sprite.name(), stage), new FrameSize(width, height), copy, Optional.empty(), List.of(), metadata));
+        NativeImage copy = null;
+        try {
+            for (int stage = 1; stage <= LeafThinning.STAGES; stage++) {
+                copy = new NativeImage(width, height, false);
+                copy.copyFrom(image);
+                for (int i = 0; i < drops.length; i++)
+                    if (drops[i] != 0 && drops[i] <= stage)
+                        copy.setPixel(i % width, i / width, 0);
+                copies.add(new SpriteContents(copyName(sprite.name(), stage), new FrameSize(width, height), copy, Optional.empty(), List.of(), metadata));
+                copy = null;
+            }
+        } catch (RuntimeException e) {
+            // The copies made so far are native memory the atlas will never free: the sprite is left as it is
+            if (copy != null)
+                copy.close();
+            copies.forEach(SpriteContents::close);
+            throw e;
         }
         return copies;
     }
@@ -255,7 +268,9 @@ public final class ThinnedLeaves {
             return quads;
 
         int current = generation;
-        if (meshing.generation != current) {
+        if (meshing.generation != current || meshing.lists.size() >= MAX_LISTS) {
+            // A new atlas, or a model handing out a new list each call (a mod's dynamic model): those would pile up
+            // for the thread's life, as the builder threads are never let go
             meshing.lists.clear();
             meshing.generation = current;
         }
