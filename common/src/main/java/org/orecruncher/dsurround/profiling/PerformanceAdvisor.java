@@ -184,7 +184,7 @@ public final class PerformanceAdvisor {
      * Whether this second says something about how the game runs
      */
     private static boolean measuring(Minecraft mc) {
-        return secondsInWorld >= SETTLE_SECONDS
+        return secondsInWorld > SETTLE_SECONDS
                 && !GameUtils.isPaused()
                 && GameUtils.getCurrentScreen().isEmpty()
                 && mc.getFramerateLimitTracker().getThrottleReason() == FramerateLimitTracker.FramerateThrottleReason.NONE
