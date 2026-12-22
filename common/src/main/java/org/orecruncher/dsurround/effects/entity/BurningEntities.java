@@ -13,7 +13,7 @@ import org.orecruncher.dsurround.lib.Lifetime;
  */
 public final class BurningEntities {
 
-    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "burning entities in effect range; removed as their effects deactivate (cleanCache each tick, clearCache at disconnect)")
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "burning entities in effect range; each removed as its burning effect deactivates: EntityEffectLibrary's cleanCache (each tick, for entities no longer ticked) and clearCache (as the level ends, and at disconnect)")
     private static final IntOpenHashSet IDS = new IntOpenHashSet();
 
     private BurningEntities() {

@@ -97,8 +97,16 @@ public class EntityEffectHandler extends AbstractClientHandler {
     }
 
     /**
-     * Entity ids are only unique within one world, so cached info must not carry over to the next.
+     * Entity ids are only unique within one world, so cached info must not carry over to the next: kept through a
+     * dimension change, an entity of the new level with an old one's id took its info (its effects, its burning) until
+     * the info's next version.
      */
+    @Override
+    public void onWorldEnd() {
+        this.entityEffectLibrary.clearCache();
+        HealthPopoffs.clear();
+    }
+
     @Override
     public void onDisconnect() {
         this.entityEffectLibrary.clearCache();
