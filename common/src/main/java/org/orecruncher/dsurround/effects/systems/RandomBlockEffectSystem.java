@@ -141,16 +141,18 @@ public class RandomBlockEffectSystem extends AbstractEffectSystem {
      */
     private void sample(BlockPos pos, @Nullable BlockState state, boolean withSounds, int kind) {
         this.count(pos, kind);
-        if (this.hasSystemAtPosition(pos))
-            return;
-
-        if (state == null)
+        // The block's own checks first, with its state in hand (the display tick's): most samples are air, stone or
+        // dirt, settled there, before the systems' map is asked. With no state, the map first spares a read
+        if (state == null) {
+            if (this.hasSystemAtPosition(pos))
+                return;
             state = this.world.getBlockState(pos);
+        }
         if (Constants.BLOCKS_TO_IGNORE.contains(state.getBlock()))
             return;
 
         var info = this.blockLibrary.getBlockInfo(state);
-        if (!info.hasSoundsOrEffects())
+        if (!info.hasSoundsOrEffects() || this.hasSystemAtPosition(pos))
             return;
 
         var producers = info.getEffectProducers();
