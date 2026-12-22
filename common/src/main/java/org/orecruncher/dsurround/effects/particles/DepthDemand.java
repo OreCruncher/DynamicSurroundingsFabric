@@ -7,7 +7,9 @@ package org.orecruncher.dsurround.effects.particles;
  * Whether soft particles are about, so that the scene's depth is worth copying for them (see {@link SoftParticles}).
  * They read the copy made the frame before, so it has to be kept up while there are any, in view or not: made only once
  * one was in view, the first frame after turning toward it would be drawn without. Each says so as it ticks, and as
- * it is drawn (nothing ticks while the game is paused). Render thread only.
+ * it is drawn (nothing ticks while the game is paused). {@link #isWanted} is the render thread's; {@link #ask} may come
+ * from the particles' ticks on other threads (Particle Core, Async Particles): it only sets a flag, and one lost to the
+ * render thread's clearing it is asked again within {@link #KEEP_NANOS}.
  */
 final class DepthDemand {
 

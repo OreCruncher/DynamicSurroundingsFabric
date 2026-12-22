@@ -123,6 +123,10 @@ public final class ThinnedLeaves {
     /**
      * From MixinSpriteLoader, once an atlas is stitched: for the block atlas, which sprites are each leaf sprite's
      * thinned copies
+     * <p>
+     * Published here, on the reload's worker, before the reload applies: until it does, sections are built with the old
+     * models, whose sprites aren't in the new map, so leaves are drawn full for the rest of the reload (mostly under the
+     * loading overlay). Never the wrong copies: a sprite is found only by the new models' own sprites.
      */
     public static void stitched(Identifier atlas, SpriteLoader.Preparations preparations) {
         if (!TextureAtlas.LOCATION_BLOCKS.equals(atlas))
