@@ -92,12 +92,13 @@ public final class SeasonalTints {
     @Lifetime(value = Lifetime.Scope.GAME, note = "one per block type; cleared by reset on a resource reload or tag sync")
     private static final Map<Block, Profile> PROFILES = new ConcurrentHashMap<>();
     // Whether a biome has seasons, 1 or 0
-    @Lifetime(value = Lifetime.Scope.SESSION, note = "cleared on every reload; the tag sync of the next join drops the last server's biomes")
+    @Lifetime(value = Lifetime.Scope.SESSION, note = "cleared on every reload and as the session ends")
     private static final Map<Biome, Float> BIOME_WEIGHTS = new ConcurrentHashMap<>();
 
     static {
         Lifetimes.watch("Seasonal tints: block profiles", PROFILES::size);
         Lifetimes.watch("Seasonal tints: biome weights", BIOME_WEIGHTS::size);
+        Lifetimes.onSessionEnd(BIOME_WEIGHTS::clear);
     }
 
     private static volatile Look look = Look.OFF;

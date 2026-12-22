@@ -15,6 +15,7 @@ import org.orecruncher.dsurround.config.SyntheticBiome;
 import org.orecruncher.dsurround.config.biome.BiomeInfo;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.Lifetimes;
 
 import java.util.Objects;
 import java.util.function.Function;
@@ -51,6 +52,13 @@ public final class BiomeScanner extends AbstractScanner {
         this.biomeLibrary = biomeLibrary;
         this.dimensionInformation = dimensionInformation;
         this.ceilingScanner = ceilingScanner;
+        // The last survey's biome and weights (each BiomeInfo holds its biome) go with the session; the next survey
+        // starts over
+        Lifetimes.onSessionEnd(() -> {
+            this.surveyedBiome = null;
+            this.surveyedDimension = null;
+            this.weights.clear();
+        });
     }
 
     public BiomeInfo playerLogicBiomeInfo() {

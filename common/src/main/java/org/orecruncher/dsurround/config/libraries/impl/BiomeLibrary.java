@@ -87,7 +87,7 @@ public final class BiomeLibrary implements IBiomeLibrary {
      * is emptied whenever the version changes, an entry is never out of date. (A WeakHashMap can't do this job: each
      * BiomeInfo holds its Biome, so every value would keep its own key alive.)
      */
-    @Lifetime(value = Lifetime.Scope.SESSION, note = "cleared on every reload; the tag sync of the next join drops the last server's biomes")
+    @Lifetime(value = Lifetime.Scope.SESSION, note = "cleared on every reload and as the session ends")
     private final Map<Biome, BiomeInfo> biomes = new Reference2ObjectOpenHashMap<>(128);
 
     // Cached list of biome config rules.  Need to hold onto them
@@ -121,6 +121,11 @@ public final class BiomeLibrary implements IBiomeLibrary {
         this.applyRules = Guard.named("Applying biome rules", this.logger, Guard.UNLIMITED);
         this.biomeConditionEvaluator = new BiomeConditionEvaluator(this, this.logger, platformFunctions);
         Lifetimes.watch("Biome library: biomes", this.biomes::size);
+        // Leaving keeps nothing of the server's biomes: they waited for the next join's tag sync, or the game's end
+        Lifetimes.onSessionEnd(() -> {
+            this.biomes.clear();
+            this.biomeConditionEvaluator.reset();
+        });
     }
 
     @Override
