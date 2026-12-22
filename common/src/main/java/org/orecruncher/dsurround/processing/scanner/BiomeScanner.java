@@ -57,6 +57,7 @@ public final class BiomeScanner extends AbstractScanner {
         Lifetimes.onSessionEnd(() -> {
             this.surveyedBiome = null;
             this.surveyedDimension = null;
+            this.logicalBiomeInfo = null;
             this.weights.clear();
         });
     }
