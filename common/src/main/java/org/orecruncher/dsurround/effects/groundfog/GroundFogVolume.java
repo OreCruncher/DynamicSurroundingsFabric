@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector4f;
 import org.orecruncher.dsurround.effects.FrameBlock;
 import org.orecruncher.dsurround.config.GroundFogQuality;
+import org.orecruncher.dsurround.effects.IdleRelease;
 import org.orecruncher.dsurround.effects.LevelProjection;
 import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.NoiseTexture;
@@ -187,6 +188,8 @@ public final class GroundFogVolume {
     private static GpuTexture distances;
     @Nullable
     private static GpuTextureView distancesView;
+    // Let go with the mist's targets once it hasn't been drawn for a while
+    private static final IdleRelease.Use DISTANCES_USE = IdleRelease.register(GroundFogVolume::releaseDistances);
 
     private GroundFogVolume() {
     }
@@ -313,11 +316,8 @@ public final class GroundFogVolume {
      * The texture the march writes each pixel's distance to, created or made again to match {@code reduced}'s size
      */
     private static GpuTextureView distancesFor(TextureTarget reduced) {
-        if (distances != null && (distances.getWidth(0) != reduced.width || distances.getHeight(0) != reduced.height)) {
-            distancesView.close();
-            distances.close();
-            distances = null;
-        }
+        if (distances != null && (distances.getWidth(0) != reduced.width || distances.getHeight(0) != reduced.height))
+            releaseDistances();
         if (distances == null) {
             var device = RenderSystem.getDevice();
             distances = device.createTexture(() -> "Dynamic Surroundings ground fog distances",
@@ -325,7 +325,17 @@ public final class GroundFogVolume {
                     reduced.width, reduced.height, 1, 1);
             distancesView = device.createTextureView(distances);
         }
+        DISTANCES_USE.used();
         return distancesView;
+    }
+
+    private static void releaseDistances() {
+        if (distances != null) {
+            distancesView.close();
+            distances.close();
+            distances = null;
+            distancesView = null;
+        }
     }
 
     /**

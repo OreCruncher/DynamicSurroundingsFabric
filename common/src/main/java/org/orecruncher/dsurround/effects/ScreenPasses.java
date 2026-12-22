@@ -93,12 +93,15 @@ public final class ScreenPasses {
         private final String label;
         @Nullable
         private TextureTarget target;
+        // Let go once unused for a while: made again at the next of()
+        private final IdleRelease.Use use;
 
         /**
          * @param label what it holds, for the GPU's debugging labels
          */
         public Reduced(String label) {
             this.label = label;
+            this.use = IdleRelease.register(this::close);
         }
 
         /**
@@ -112,6 +115,7 @@ public final class ScreenPasses {
                 this.target = new TextureTarget(this.label, width, height, GpuFormat.RGBA8_UNORM, null);
             else if (this.target.width != width || this.target.height != height)
                 this.target.resize(width, height);
+            this.use.used();
             return this.target;
         }
 
