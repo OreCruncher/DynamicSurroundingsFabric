@@ -63,8 +63,16 @@ public record SoundFactory(
     private record MusicKey(Identifier event, MusicSettings settings) {
     }
 
-    @Lifetime(value = Lifetime.Scope.GAME, note = "one per music sound and its settings, made on first use")
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one per music sound and its settings, made on first use; emptied as the sound library reloads")
     private static final Map<MusicKey, Music> MUSIC_MAP = new ConcurrentHashMap<>();
+
+    /**
+     * From the sound library's reload: the music made before holds the sound events of then, and settings changed
+     * by the reload were kept beside them
+     */
+    public static void clearMusic() {
+        MUSIC_MAP.clear();
+    }
 
     /**
      * Keeps {@code global} and {@code attenuation} consistent, whichever the configuration set: a global sound has

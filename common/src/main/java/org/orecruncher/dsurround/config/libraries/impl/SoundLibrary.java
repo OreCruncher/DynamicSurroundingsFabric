@@ -146,6 +146,7 @@ public final class SoundLibrary implements ISoundLibrary {
         this.soundFactories.clear();
         this.soundMappings.clear();
         this.factoryCategories.clear();
+        SoundFactory.clearMusic();
         this.missingSounds.reset();
         this.loadSoundConfiguration();
 
