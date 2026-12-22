@@ -15,6 +15,7 @@ import org.orecruncher.dsurround.eventing.IClientDisconnect;
 import org.orecruncher.dsurround.eventing.IClientTickEnd;
 import org.orecruncher.dsurround.eventing.ICollectDiagnostics;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.random.IRandomizer;
 import org.orecruncher.dsurround.lib.random.Randomizer;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
@@ -38,7 +39,7 @@ public final class WindService {
     private final Configuration.SeasonOptions seasonOptions;
     private final IDimensionOracle dimensionInformation;
     private final Wind wind = new Wind();
-    // The windstorms' chance of the storm day under way and of the one before it (see tick)
+    // The storm day last seen, its chance as last seen, and the chance of the day before it (see windstorm)
     private long chanceDay = Long.MIN_VALUE;
     private float dayChance;
     private float yesterdayChance;
@@ -59,6 +60,8 @@ public final class WindService {
             this.wind.clearSet();
         });
         ICollectDiagnostics.EVENT.register(this::gatherDiagnostics);
+        // Another level's days are not this one's: its yesterday is not carried into the next level joined
+        Lifetimes.onWorldEnd(() -> this.chanceDay = Long.MIN_VALUE);
     }
 
     /**
@@ -142,15 +145,15 @@ public final class WindService {
     private float windstorm(long clock) {
         var chance = Windstorms.chance(this.seasons.hasSeasons(), this.seasons.isSpring(), this.seasons.isAutumn(),
                 this.seasons.isEarly() ? 0 : this.seasons.isMiddle() ? 1 : 2);
-        // A storm day keeps the chance first seen in it, and yesterday's storm, blowing on past the day's turn, is judged
-        // by yesterday's: a seasons mod can't be asked where in the year yesterday was. Joined in the middle of one,
-        // both are today's
+        // Yesterday's storm, blowing on past the day's turn, is judged by yesterday's chance as last seen: a seasons mod
+        // can't be asked where in the year yesterday was. Today's is asked each tick, so a season that arrives late
+        // (a seasons mod's sync after joining) corrects it. Joined in the middle of a day, yesterday's is today's
         long day = Windstorms.dayOf(clock);
         if (day != this.chanceDay) {
             this.yesterdayChance = day == this.chanceDay + 1 ? this.dayChance : chance;
-            this.dayChance = chance;
             this.chanceDay = day;
         }
-        return Windstorms.strength(clock, this.dayChance, this.yesterdayChance);
+        this.dayChance = chance;
+        return Windstorms.strength(clock, chance, this.yesterdayChance);
     }
 }
