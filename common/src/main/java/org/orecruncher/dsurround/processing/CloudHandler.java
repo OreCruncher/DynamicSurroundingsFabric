@@ -488,6 +488,14 @@ public class CloudHandler extends AbstractClientHandler {
          * Whether the chunk under a cell is loaded: otherwise its clouds are the player's biome's, an estimate
          */
         @Override
+        public int knownReach() {
+            // The client keeps chunks no more than its render distance and a ring out from the player's chunk: a cell's
+            // middle that far, and the player's chunk and the camera a little off the grid's middle, with room to spare
+            int chunks = GameUtils.getMC().options.renderDistance().get() + 3;
+            return (chunks * 16 + 32) / CloudField.CELL + 1;
+        }
+
+        @Override
         public boolean isKnown(int cx, int cz) {
             var current = this.level;
             return current != null && current.hasChunk(SectionPos.blockToSectionCoord(this.blockX(cx)),
