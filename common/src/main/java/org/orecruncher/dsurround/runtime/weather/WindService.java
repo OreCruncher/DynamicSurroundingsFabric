@@ -38,6 +38,10 @@ public final class WindService {
     private final Configuration.SeasonOptions seasonOptions;
     private final IDimensionOracle dimensionInformation;
     private final Wind wind = new Wind();
+    // The windstorms' chance of the storm day under way and of the one before it (see tick)
+    private long chanceDay = Long.MIN_VALUE;
+    private float dayChance;
+    private float yesterdayChance;
 
     public WindService(IWeatherSimulation weatherSimulation, ISeasonalInformation seasons, IBiomeLibrary biomeLibrary,
                        Configuration.WeatherOptions options, Configuration.SeasonOptions seasonOptions,
@@ -130,10 +134,23 @@ public final class WindService {
                 && DustStorms.isDusty(this.seasons.getPrecipitationAt(at), level.getBiome(at).value(), this.biomeLibrary);
         this.wind.setReach(this.options.precipitation.precipitationRange);
         var clock = level.getDefaultClockTime();
-        var windstorm = this.seasonOptions.enableWindstorms
-                ? Windstorms.strength(clock, Windstorms.chance(this.seasons.hasSeasons(), this.seasons.isSpring(),
-                        this.seasons.isAutumn(), this.seasons.isEarly() ? 0 : this.seasons.isMiddle() ? 1 : 2)) : 0F;
+        var windstorm = this.seasonOptions.enableWindstorms ? this.windstorm(clock) : 0F;
         this.wind.tick(rainLevel, level.isThundering(), dusty, windstorm, clock / SharedConstants.TICKS_PER_GAME_DAY, RANDOM);
         SceneWind.update(this.wind, pos.x, pos.z);
+    }
+
+    private float windstorm(long clock) {
+        var chance = Windstorms.chance(this.seasons.hasSeasons(), this.seasons.isSpring(), this.seasons.isAutumn(),
+                this.seasons.isEarly() ? 0 : this.seasons.isMiddle() ? 1 : 2);
+        // A storm day keeps the chance first seen in it, and yesterday's storm, blowing on past the day's turn, is judged
+        // by yesterday's: a seasons mod can't be asked where in the year yesterday was. Joined in the middle of one,
+        // both are today's
+        long day = Windstorms.dayOf(clock);
+        if (day != this.chanceDay) {
+            this.yesterdayChance = day == this.chanceDay + 1 ? this.dayChance : chance;
+            this.dayChance = chance;
+            this.chanceDay = day;
+        }
+        return Windstorms.strength(clock, this.dayChance, this.yesterdayChance);
     }
 }
