@@ -23,8 +23,11 @@ public class FrostBreathParticle extends SingleQuadParticle {
     // The share of its speed it keeps each tick
     private static final float DRAG = 0.96F;
 
-    // How much of the wind reaches it, 0 to 1; below 0 until found, on its first tick
-    private float windExposure = -1F;
+    // How much of the wind reaches it, 0 to 1, found where it is breathed out: in the constructor, on the client thread
+    // (the entity's update), as the other particles find theirs. Shelter's scratch is the client thread's alone, and
+    // the tick may run on others (Particle Core's parallel ticks, Async Particles): found there on its first tick, two
+    // breaths at once could clear each other's level, a crash ("Ticking Particle")
+    private final float windExposure;
 
     private final SpriteSet spriteProvider;
 
@@ -79,6 +82,7 @@ public class FrostBreathParticle extends SingleQuadParticle {
         this.lifetime = (int) Math.max((float) i * 2.5F, 1.0F);
         this.hasPhysics = false;
         this.setSpriteFromAge(this.spriteProvider);
+        this.windExposure = Shelter.exposure(this.level, BlockPos.containing(origin.x, origin.y, origin.z));
     }
 
     /**
@@ -108,9 +112,7 @@ public class FrostBreathParticle extends SingleQuadParticle {
             this.remove();
         } else {
             this.setSpriteFromAge(this.spriteProvider);
-            // Drifts downwind, as far as it is out in the open; found where it is first breathed out
-            if (this.windExposure < 0F)
-                this.windExposure = Shelter.exposure(this.level, BlockPos.containing(this.x, this.y, this.z));
+            // Drifts downwind, as far as it is out in the open where it was breathed out
             this.xd += SceneWind.push(SceneWind.x(this.x, this.z), this.windExposure, DRAG);
             this.zd += SceneWind.push(SceneWind.z(this.x, this.z), this.windExposure, DRAG);
             this.move(this.xd, this.yd, this.zd);
