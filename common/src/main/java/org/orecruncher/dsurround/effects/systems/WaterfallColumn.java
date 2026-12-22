@@ -76,7 +76,14 @@ final class WaterfallColumn {
      * A run of steps down a slope is a step at each one.
      */
     static boolean isStep(BlockGetter world, BlockPos pos) {
-        if (!isFalling(world.getFluidState(pos)))
+        return isStep(world, pos, world.getFluidState(pos));
+    }
+
+    /**
+     * {@link #isStep(BlockGetter, BlockPos)} with the fluid at {@code pos} already read (a scan's block state)
+     */
+    static boolean isStep(BlockGetter world, BlockPos pos, FluidState fluid) {
+        if (!isFalling(fluid))
             return false;
         var above = world.getFluidState(pos.above());
         return !above.isEmpty() && !isFalling(above) && landsOn(world, pos) && canSpread(world, pos);
