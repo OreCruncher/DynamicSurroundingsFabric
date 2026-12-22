@@ -78,8 +78,21 @@ public class SeasonalTintHandler extends AbstractClientHandler {
         if ((changed || this.rebuildWanted) && (next.any() || current.any()))
             this.startRebuild(level);
         this.rebuildWanted = false;
-        if (this.rebuild != null && (this.rebuildLevel != level || !this.rebuild.tick(this::markRing)))
+        if (this.rebuild != null && (this.rebuildLevel != level || !this.rebuild.tick(this::markRing))) {
             this.rebuild = null;
+            this.rebuildLevel = null;
+        }
+    }
+
+    /**
+     * The level is going: the rebuild under way in it, and the level it held, go. The published look keeps its level
+     * until the first tick in the new one publishes another: the sections built meanwhile are colored by it, and an
+     * empty look would build them plain, then again.
+     */
+    @Override
+    public void onWorldEnd() {
+        this.rebuild = null;
+        this.rebuildLevel = null;
     }
 
     @Override
