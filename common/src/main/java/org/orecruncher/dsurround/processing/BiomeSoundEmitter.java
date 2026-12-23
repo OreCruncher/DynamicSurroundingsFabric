@@ -68,8 +68,10 @@ public final class BiomeSoundEmitter {
         this.acousticSource.setScaleTarget(this.baseScale * scale);
     }
 
+    // The messages are built only while debugging: the sound's toString reads its volume and pitch, which the game
+    // samples from the sound's own random, so building them always drew from it and changed the sounds that followed
     public void fadeOut() {
-        this.logger.debug("FADE OUT: %s", this.acousticSource.toString());
+        this.logger.debug(() -> "FADE OUT: " + this.acousticSource);
         this.acousticSource.fadeOut();
     }
 
@@ -78,7 +80,7 @@ public final class BiomeSoundEmitter {
     }
 
     public void fadeIn() {
-        this.logger.debug("FADE IN: %s", this.acousticSource.toString());
+        this.logger.debug(() -> "FADE IN: " + this.acousticSource);
         this.acousticSource.fadeIn();
     }
 
