@@ -38,6 +38,7 @@ import org.orecruncher.dsurround.lib.random.Randomizer;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 import org.orecruncher.dsurround.runtime.weather.WindService;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -91,6 +92,10 @@ public class LightningHandler extends AbstractClientHandler {
     // its render state, which carries the seed but not the entity.
     @Lifetime(value = Lifetime.Scope.WORLD, note = "bolts gone pruned each second; cleared in onWorldEnd and on disconnect")
     private final Long2IntMap bolts = new Long2IntOpenHashMap();
+    // The level the strikes are in, held weakly. The level's end is seen at the next client tick's start, after the new
+    // level is in: a bolt of the new level coming before then was dropped with the old strikes, and the old strikes
+    // were drawn in the new level's sky until then
+    private WeakReference<ClientLevel> level = new WeakReference<>(null);
     private float intensity;
     private String status = "none";
     private int drawn;
@@ -227,6 +232,7 @@ public class LightningHandler extends AbstractClientHandler {
      * thunder, unless it stands in for one of the game's bolts, which have their own
      */
     private void add(ClientLevel level, Strike.Kind kind, double x, double z, float intensity, int boltId, IRandomizer random) {
+        this.inLevel(level);
         var camera = cameraPosition();
         boolean flicker = !hideFlashes();
         // The base of the mod's clouds, which a storm lowers, or else of vanilla's
@@ -352,7 +358,7 @@ public class LightningHandler extends AbstractClientHandler {
      * Whether there is lightning to draw this frame
      */
     public boolean hasStrikes() {
-        return !this.strikes.isEmpty() && this.isActive();
+        return !this.strikes.isEmpty() && this.isActive() && GameUtils.getWorld().orElse(null) == this.level.get();
     }
 
     /**
@@ -471,7 +477,19 @@ public class LightningHandler extends AbstractClientHandler {
      */
     @Override
     public void onWorldEnd() {
-        this.clear();
+        // Kept if a bolt of the new level has already come
+        if (GameUtils.getWorld().orElse(null) != this.level.get())
+            this.clear();
+    }
+
+    /**
+     * Drops the strikes of a level other than this one, which they are in from now on
+     */
+    private void inLevel(ClientLevel level) {
+        if (this.level.get() != level) {
+            this.clear();
+            this.level = new WeakReference<>(level);
+        }
     }
 
     private void clear() {
