@@ -52,6 +52,9 @@ EXTRA_ARGS = {
     "seasons": ["-Pseasons=none"],
     "seasons-mesh": ["-Pseasons=none"],
     "seasons-far": ["-Pseasons=none"],
+    # As clientLeakCheck runs it: Serene Seasons keeps the integrated server's levels after leaving (a static map of
+    # its SeasonHandler's), which the check failed on, though nothing of ours held them
+    "leak-check": ["-Pseasons=none"],
 }
 
 SCENARIO_TIMEOUT = 60 * 60
