@@ -70,6 +70,10 @@ dependencies {
     // Plasmo Voice, only when asked for (-PplasmoVoice or dev.properties: devFlagOf in the root build.gradle)
     if (!rootProject.hasProperty('pack') && project.ext.plasmoVoice)
         localRuntime "maven.modrinth:plasmo-voice:${rootProject.plasmovoice_fabric_version}"
+    // Sodium, only when asked for (-Psodium or dev.properties: devFlagOf in the root build.gradle); a modpack run takes
+    // the pack's (neoforge/run-pack/sodium)
+    if (!rootProject.hasProperty('pack') && project.ext.sodium)
+        localRuntime "maven.modrinth:sodium:${rootProject.sodium_fabric_version}"
 }
 
 processResources {

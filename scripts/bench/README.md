@@ -18,6 +18,13 @@ label averaged over the repeats; `--spread` adds the lowest and highest); `pytho
 
 Without `-Pscenario`, `runClientBench` is a plain client in the bench folder, for marking scenes.
 
+With Sodium: `-Psodium` adds it (Modrinth, `sodium_<platform>_version`) to any dev client, the bench's included, and
+`python scripts/bench-chain.py --gradle-arg=-Psodium` runs a whole chain with it, which also checks that every optional
+hook applies beside it (a development run stops at the first that doesn't). Its results go in the same folder as
+those without; the manifest's `renderingMods` names it (as `sodium@<version>`, Iris or Oculus too), and
+`bench-summary.py` prints it, as its frame times don't compare with the game's own: run a chain without it on the same
+commit to compare. The scenes' mod list (`modChangesSinceScenes`) shows it added; their biomes are checked anyway.
+
 A scenario run that never reaches the bench is stopped, and the task fails: a loader's error screen (a mod's missing
 dependency, on NeoForge or Fabric) comes before any of our code runs, and would wait there for good. Until the game's
 log says `Bench: running`, the Gradle task watches it for the loaders' failures, and gives up after 10 minutes

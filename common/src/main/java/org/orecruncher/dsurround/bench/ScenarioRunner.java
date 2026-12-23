@@ -9,6 +9,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.architectury.event.events.client.ClientTickEvent;
+import dev.architectury.platform.Platform;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -41,6 +42,7 @@ import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.commands.handlers.SeasonCommandHandler;
 import org.orecruncher.dsurround.commands.handlers.WeatherCommandHandler;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.config.ConfigPreset;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.platform.DevExit;
@@ -109,6 +111,9 @@ public final class ScenarioRunner {
     private final Path results;
     private final Deque<Step> steps = new ArrayDeque<>();
     private final JsonObject manifest = new JsonObject();
+    // Mods that draw in the game's place, named in the manifest (renderingMods)
+    @Lifetime(Lifetime.Scope.GAME)
+    private static final List<String> RENDERING_MODS = List.of("sodium", "iris", "oculus");
     private final JsonArray runResults = new JsonArray();
     private final Map<String, SceneLocations.Location> sessionScenes = new HashMap<>();
     // What a command says when it fails only because there was nothing to change: a scene's building commands, once
@@ -202,6 +207,7 @@ public final class ScenarioRunner {
         this.manifest.addProperty("scenario", file.toAbsolutePath().toString());
         this.manifest.addProperty("started", LocalDateTime.now().toString());
         this.manifest.addProperty("world", this.scenario.world());
+        this.manifest.add("renderingMods", renderingMods());
         this.manifest.add("runs", this.runResults);
         this.manifest.add("failedCommands", this.failedCommands);
         this.manifest.addProperty("finished", false);
@@ -971,6 +977,21 @@ public final class ScenarioRunner {
         } catch (IOException e) {
             Library.LOGGER.error(e, "Bench: unable to write the manifest");
         }
+    }
+
+    /**
+     * The mods loaded that draw in the game's place, id@version (Sodium builds and draws the terrain, Iris and Oculus
+     * draw with shader packs): their frame times don't compare with the game's own, and a chain run with one
+     * (scripts/bench-chain.py --gradle-arg=-Psodium) puts its results beside those without. Empty: the game's own.
+     */
+    private static JsonArray renderingMods() {
+        var mods = new JsonArray();
+        for (var id : RENDERING_MODS) {
+            var mod = Platform.isModLoaded(id) ? Platform.getMod(id) : null;
+            if (mod != null)
+                mods.add(id + "@" + mod.getVersion());
+        }
+        return mods;
     }
 
     /**

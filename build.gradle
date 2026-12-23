@@ -311,6 +311,7 @@ configure(subprojects.findAll { it.name != 'processor' }) {
         project.ext.seasonsMod = this.seasonsModOf(project)
         project.ext.voiceChat = this.voiceChatOf(project)
         project.ext.plasmoVoice = this.devFlagOf(project, 'plasmoVoice')
+        project.ext.sodium = this.devFlagOf(project, 'sodium')
         if (!project.rootProject.hasProperty('pack'))
             project.loom.runs.client.vmArg "-Ddsurround.seasonsMod=${project.ext.seasonsMod}"
         this.potatoRuns(project)
@@ -397,7 +398,8 @@ boolean voiceChatOf(Project p) {
 }
 
 // Whether a dev-run flag is set: -P<name> (or -P<name>=false to override dev.properties) or a <name>=true line in
-// dev.properties. A bare -P<name> is an empty string. plasmoVoice loads Plasmo Voice in the dev clients.
+// dev.properties. A bare -P<name> is an empty string. plasmoVoice loads Plasmo Voice in the dev clients; sodium loads
+// Sodium (a bench chain with it: scripts/bench-chain.py --gradle-arg=-Psodium; the manifests say so, renderingMods).
 boolean devFlagOf(Project p, String name) {
     def chosen = p.rootProject.findProperty(name)
     if (chosen == null) {

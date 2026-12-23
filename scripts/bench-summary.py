@@ -112,6 +112,8 @@ def main():
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     print(f"{folder.name}: {'finished' if manifest.get('finished') else 'NOT finished'}"
           + (f", error: {manifest['error']}" if manifest.get("error") else ""))
+    if manifest.get("renderingMods"):
+        print(f"  drawn with: {', '.join(manifest['renderingMods'])} (frames don't compare with runs without)")
     if manifest.get("modChangesSinceScenes"):
         print(f"  mods changed since the scenes were found: {', '.join(manifest['modChangesSinceScenes'])}")
 
