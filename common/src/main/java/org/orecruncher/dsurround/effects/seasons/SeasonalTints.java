@@ -162,7 +162,24 @@ public final class SeasonalTints {
         }
         var resolver = call.resolver;
         call.resolver = outer;
+        return withSeason(current, resolver, state, pos, color);
+    }
 
+    /**
+     * A biome color already worked out, with the season's change: for chunk builders that color grass and leaves
+     * themselves, from the biome's colors, rather than through the block's tint source (Sodium's grass and foliage
+     * providers, each corner's color once blended: see MixinSodiumBlendedColorProvider)
+     *
+     * @param resolver the biome color it is (grass, foliage, dry foliage)
+     */
+    public static int withSeason(ColorResolver resolver, BlockState state, BlockPos pos, int color) {
+        var current = look;
+        if (!current.any() || failed)
+            return color;
+        return withSeason(current, resolver, state, pos, color);
+    }
+
+    private static int withSeason(Look current, @Nullable ColorResolver resolver, BlockState state, BlockPos pos, int color) {
         try {
             // Timed in a sampled section build while /dsprofile records (SectionBuildSamples): ours alone, not the
             // game's tint above

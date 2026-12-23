@@ -36,10 +36,11 @@ import java.util.Optional;
  * block's quads are swapped for ones drawn with the copy its patch calls for. The game's own leaf textures stay as
  * they are, so items, particles and anything drawn outside a chunk keep their leaves.
  * <p>
- * The block being built comes from the loop in {@code SectionCompiler.compile} (MixinSectionCompiler) and its quads
- * from {@code SimpleModelWrapper.getQuads} (MixinSimpleModelWrapper): vanilla's mesher and Fabric API's renderer both
- * read a model's quads there, so both are covered, mods' plain JSON leaves too. A mod that builds chunks itself
- * (Sodium) or gives its leaves a model of its own isn't, and its leaves stay full.
+ * The block being built comes from the loop in {@code SectionCompiler.compile} (MixinSectionCompiler), or Sodium's
+ * block renderer (MixinSodiumBlockRenderer), and its quads from {@code SimpleModelWrapper.getQuads}
+ * (MixinSimpleModelWrapper): vanilla's mesher, Fabric API's renderer and Sodium all read a model's quads there, so all
+ * are covered, mods' plain JSON leaves too. Another mod that builds chunks itself, or leaves with a model of their own,
+ * aren't, and those leaves stay full.
  * <p>
  * Leaf textures are known by name ({@code leaves} in their path), with gaps in them and no translucent pixels: a
  * texture with no gaps is drawn solid, where a hole would show the color under it. A copy only replaces a quad drawn
@@ -206,7 +207,7 @@ public final class ThinnedLeaves {
     // ---- Building chunks --------------------------------------------------------------------------------------
 
     /**
-     * From MixinSectionCompiler, for each block of a section being built
+     * From MixinSectionCompiler (or MixinSodiumBlockRenderer), for each block of a section being built
      *
      * @param cutoutLeaves whether the compiler building it draws leaves as cutout: Fast leaves are drawn solid, where a
      *                     thinned copy's cleared pixels show black, and a removed leaf leaves a hole. The look's
@@ -230,7 +231,8 @@ public final class ThinnedLeaves {
     }
 
     /**
-     * From MixinSectionCompiler, once a section is built: what is asked for after this isn't for its blocks
+     * From MixinSectionCompiler (or Sodium's mixins), once a section is built: what is asked for after this isn't for
+     * its blocks
      */
     public static void meshed() {
         var meshing = MESHING.get();

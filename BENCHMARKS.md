@@ -61,6 +61,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-12-15: wind blown debris (`wind-debris.json`)](#results-2026-12-15-wind-blown-debris-wind-debrisjson)
 - [Results, 2026-12-16: the CPU fallback's quads in shares (`quads-split.json`)](#results-2026-12-16-the-cpu-fallbacks-quads-in-shares-quads-splitjson)
 - [Results, 2026-12-17: frost breath drawn plain](#results-2026-12-17-frost-breath-drawn-plain)
+- [Results, 2026-12-22: seasons under Sodium (`seasons.json`, `seasons-mesh.json`)](#results-2026-12-22-seasons-under-sodium-seasonsjson-seasons-meshjson)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -2602,6 +2603,29 @@ frame each second, median, p90 and max over the recording's seconds, ms:
   nothing changed on the GPU side), so the frame rates of these pairs aren't the change's.
 - Results: `clouds-probe-20261217-224130` (before), `-225102` (after); the first try `-214510`/`-215444`, with the
   share's fix `-220841`.
+
+## Results, 2026-12-22: seasons under Sodium (`seasons.json`, `seasons-mesh.json`)
+
+Sodium 0.9.4 builds sections itself, so until now the seasonal colors and leaf thinning didn't reach its chunks:
+leaves stayed green and full, and its builds weren't timed. With the `mixins/sodium` hooks (AGENTS.md, Seasons), the
+pack runs `runClientPack -Ppack=sodium` on NeoForge (`neoforge/run-pack/sodium`) and Fabric (`fabric/run-pack/sodium`),
+render distance 16, RX 7600. The screenshots show the colors (autumn) and the thinning (bare winter crowns against
+`winter-unthinned`'s full ones) on both loaders, with the falling leaves the chunks' colors.
+
+Section builds (`dsurround.SectionBuilds`, now timed around Sodium's meshing task), µs a section:
+
+| | NeoForge off | NeoForge on | Fabric off | Fabric on |
+|---|---|---|---|---|
+| flying over forest, late autumn | 1928 / 1853 | 2229 / 2317 | 1802 / 1758 | 2214 / 2123 |
+| the season changed (`turn`) | (nothing built) | 2721 / 2643 | (nothing built) | 2525 / 2478 |
+
+- Seasons cost Sodium's builds some 0.38 ms a section flying (about 20%), on both loaders; the colors' share of the
+  sampled builds 7-11% (about 440 ns a corner), the thinning's stage 2-3% (about 210 ns a leaf block). The prototype
+  without thinning (2026-12-21) read +0.30 ms, its off runs 70 µs lower: within drift.
+- A season change rebuilds at about 2.5-2.7 ms a section, 172-178 sections a second over the builder threads.
+- Frames are untouched: `seasons.json` under NeoForge's Sodium reads 0.585-0.593 GPU ms in the forest with seasons
+  off or on, and thinned winter leaves draw faster (0.533 against 0.589; the roofed forest 0.510 against 0.537), as
+  without Sodium. Frame CPU 0.21-0.23 ms throughout.
 
 ## Rerunning
 

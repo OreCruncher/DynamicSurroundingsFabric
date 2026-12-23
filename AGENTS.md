@@ -214,8 +214,8 @@ is known of 26.4.
   (`dsurround.SectionBuilds`, through `profiling/SectionBuildSamples`: each build timed around `SectionCompiler.compile`
   from `MixinSectionCompiler`'s `@WrapMethod`s, a build counted once though NeoForge's overload nests in vanilla's; in
   one section in eight, a thread's, our seasonal colors (the seasonal part, not the game's tint we wrap) and leaf
-  thinning timed a block at a time, those builds kept apart as the timing makes them dearer; none timed when another
-  mod builds chunks (Sodium)); unzip
+  thinning timed a block at a time, those builds kept apart as the timing makes them dearer; Sodium's builds the same
+  way, around its meshing task (`mixins/sodium/MixinSodiumMeshingTask`); none timed when another mod builds chunks); unzip
   it and read it with the JDK's `jfr` (`jfr print --json --events ...`), or summarize it with
   `python scripts/jfr-summary.py <zip or jfr>` (frames; timers: mean and end of the running averages, share of the frame (weighed by the seconds each measured in, of the recording's: `bench-summary.py` weighs its means the same way, so a timer drawn for a moment isn't read as every frame's), and peak (CPU peaks a JVM pause could explain left out: a GC pause inside a timed draw reads as its spike); for a
   timer measured rarely, once a second or less, trust the end, not the mean; handler percentiles per tick (ticks a GC pause or other JVM stop landed in left out) and what
@@ -361,8 +361,25 @@ is known of 26.4.
   `Wind.tick` takes the larger of it and the rain's wind, and gusts come closer together. The
   block comes from `SectionCompiler.compile`'s loop (`MixinSectionCompiler`, both of NeoForge's overloads) and the
   quads from `SimpleModelWrapper.getQuads` (`MixinSimpleModelWrapper`), not `ModelBlockRenderer`: Fabric API's renderer
-  redirects `tesselateBlock` to its own, which reads quads there too. Mods building chunks themselves (Sodium) or with
+  redirects `tesselateBlock` to its own, which reads quads there too. Mods building chunks themselves or with
   models of their own keep full leaves. Cutout quads only, and only with Fancy leaves (Fast draws leaves solid).
+  Sodium (`mixins/sodium`, `@Pseudo` mixins applied only with it installed, `DSurroundMixinPlugin.OPTIONAL`, handlers
+  taking only the game's types: nothing is compiled against Sodium): it colors grass and the biome-tinted leaves (oak,
+  jungle, acacia, dark oak, mangrove, vines) with providers of its own that never ask a tint source, so the season's
+  change is made to each corner's color once Sodium has blended it (`MixinSodiumBlendedColorProvider`: once a sample
+  was 16 calls a quad, a forest section 60% dearer); it copies each block's tint sources at the head of
+  `BlockColors.register`, before ours wraps them, so its adapter of them gets them wrapped (`MixinSodiumColorProviders`:
+  birch, spruce and mods' leaves stayed green); its level slice answers biome colors itself, so it notes the resolver
+  as `MixinClientLevel` does (`MixinSodiumLevelSlice`). Thinning: Sodium reads a model's quads through
+  `SimpleModelWrapper.getQuads` too, so only the block being built is noted, from its block renderer
+  (`MixinSodiumBlockRenderer`: the section's level as it is prepared, each block in `renderModel`, let go at release
+  and before the loader's mesh appenders), with its own Fancy/Fast flag; the leaf shade is lifted in its light data
+  (`MixinSodiumLightDataAccess`, the same `BlockState.getShadeBrightness` call). Its hooks are optional
+  (`OptionalHook.SODIUM_*`), its classes loaded at the hook check so a Sodium that changed them shows; checked with
+  Sodium 0.9.4 on both loaders (`neoforge/run-pack/sodium`, `fabric/run-pack/sodium`, `runClientPack -Ppack=sodium`;
+  BENCHMARKS.md, 2026-12-22). Grass stays per block: a grass
+  color resolver (as Serene Seasons does) cost the same under Sodium, which refills its color cache each build, and made
+  vanilla's season change dearer, its tint cache cleared (2026-12-21).
 - Low-end stand-ins (both platforms, IDE configs too): `runClientPotatoCpu` (4 logical CPUs, 2 GB heap),
   `runClientPotatoFill` (3840x2160 window, a slower GPU's load per pixel), `runClientPotato` (both). The Gradle tasks
   pin the CPUs with `scripts/run-affinity.ps1`; after an IDE launch run it by hand (see the script).

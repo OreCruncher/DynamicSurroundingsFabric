@@ -58,6 +58,7 @@ import org.orecruncher.dsurround.lib.version.IVersionChecker;
 import org.orecruncher.dsurround.lib.version.VersionCheckException;
 import org.orecruncher.dsurround.lib.version.VersionChecker;
 import org.orecruncher.dsurround.lib.version.VersionResult;
+import org.orecruncher.dsurround.mixinutils.DSurroundMixinPlugin;
 import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.processing.Handlers;
 import org.orecruncher.dsurround.profiling.BenchHook;
@@ -280,7 +281,18 @@ public final class Client {
     private static void checkOptionalHooks() {
         var hooked = List.of(ClientLevel.class, LevelRenderer.class, WeatherEffectRenderer.class, SkyRenderer.class, FogRenderer.class,
                 AtmosphericFogEnvironment.class, ParticleEngine.class, Particle.class, LightningBoltRenderer.class);
-        Library.LOGGER.debug("Checking the optional hooks in %d classes", hooked.size());
+        // Sodium's, when it is installed: loaded without being initialized, so their mixins are applied before the check
+        // (its section builder's are otherwise first loaded with a world). Without it they aren't there.
+        int sodium = 0;
+        for (var name : DSurroundMixinPlugin.targetsIn("net.caffeinemc.mods.sodium.")) {
+            try {
+                Class.forName(name, false, Client.class.getClassLoader());
+                sodium++;
+            } catch (ClassNotFoundException | LinkageError ignored) {
+                // Not installed, or not this version's class
+            }
+        }
+        Library.LOGGER.debug("Checking the optional hooks in %d classes, %d of them Sodium's", hooked.size() + sodium, sodium);
         OptionalHook.check(Library.LOGGER, Platform.isDevelopmentEnvironment());
     }
 

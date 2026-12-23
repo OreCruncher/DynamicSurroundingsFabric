@@ -100,7 +100,22 @@ public enum OptionalHook {
     FRAME_TIMES("Frame times in profile recordings and for /dsperf",
             site("core.MixinMinecraftClient", "dsurround$timeFrame")),
     DISPLAY_TICK_SAMPLES("Random block effects from the game's own display tick samples",
-            site("core.MixinClientLevel", "dsurround$displayTick"));
+            site("core.MixinClientLevel", "dsurround$displayTick")),
+    // Sodium's: its mixins are applied only with it installed, and without it these stay unknown, which reports nothing.
+    // Missing means a Sodium version changed the code they hook.
+    SODIUM_SEASONAL_COLORS("Seasonal grass and leaf colors with Sodium",
+            site("sodium.MixinSodiumBlendedColorProvider", "dsurround$seasonal"),
+            site("sodium.MixinSodiumColorProviders", "dsurround$seasonal"),
+            site("sodium.MixinSodiumLevelSlice", "dsurround$resolverAsked")),
+    SODIUM_LEAF_THINNING("Leaf thinning with Sodium",
+            site("sodium.MixinSodiumBlockRenderer", "dsurround$sectionStarted"),
+            site("sodium.MixinSodiumBlockRenderer", "dsurround$meshing"),
+            site("sodium.MixinSodiumBlockRenderer", "dsurround$sectionEnded"),
+            site("sodium.MixinSodiumMeshingTask", "dsurround$blocksMeshed"),
+            site("sodium.MixinSodiumLightDataAccess", "dsurround$leafShade")),
+    SODIUM_SECTION_BUILDS("Section build times in /dsprofile recordings with Sodium",
+            site("sodium.MixinSodiumMeshingTask", "dsurround$buildStarted"),
+            site("sodium.MixinSodiumMeshingTask", "dsurround$buildEnded"));
 
     /**
      * Whether a hook applied

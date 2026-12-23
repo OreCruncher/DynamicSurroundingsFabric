@@ -61,7 +61,10 @@ public class DSurroundMixinPluginTests {
     @Test
     void theTargetsExistInTheBuild() {
         // Cloth Config is on the build's class path, so its class is there; a typo in the name would fail this
+        // Sodium isn't on the build's class path (its mixins name its classes, compiled against nothing of it): its
+        // names were read from its jar, and a development run with it stops if a hook in them didn't apply
         for (var target : DSurroundMixinPlugin.OPTIONAL.values())
-            assertDoesNotThrow(() -> Class.forName(target, false, getClass().getClassLoader()), target);
+            if (!target.startsWith("net.caffeinemc.mods.sodium."))
+                assertDoesNotThrow(() -> Class.forName(target, false, getClass().getClassLoader()), target);
     }
 }
