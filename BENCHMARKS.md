@@ -2677,7 +2677,28 @@ measured): `dust-devils.json` and `aurora.json` with and without Sodium back to 
 - No gap is left: the devils cost the same with Sodium (four add +0.09 GPU and +0.11 CPU on both), Mist 0.182 against
   0.179 ms GPU, and the aurora scenes' frame CPU is the same (classic 0.265 both, the aurora's own 0.088 CPU both). The
   chain's +0.51 / +0.42 for twelve devils and the sky scenes' higher CPU came from comparing sessions hours or weeks
-  apart. quads-split rain-32 (+0.07 GPU) is the one difference not run in a pair.
+  apart.
+
+`quads-split.json` paired the same way an hour later (dace47ee), the chain's one difference left (rain-32 +0.07 GPU
+under Sodium):
+
+| | With Sodium: fps / GPU / CPU ms / p95 | Without: fps / GPU / CPU ms / p95 |
+|---|---|---|
+| motes | 1496 / 0.314 / 0.558 / 1.67 | 1064 / 0.533 / 0.607 / 1.75 |
+| rain-20 | 848 / 0.830 / 0.530 / 2.02 | 612 / 1.070 / 1.023 / 6.82 |
+| rain-32 | 650 / 0.960 / 0.910 / 2.76 | 410 / 1.526 / 1.409 / 7.58 |
+| snow-20 | 1358 / 0.433 / 0.556 / 1.16 | 1044 / 0.556 / 0.637 / 1.56 |
+| snow-32 | 560 / 0.933 / 1.579 / 3.71 | 538 / 1.027 / 1.505 / 4.19 |
+
+- Sodium is cheaper in every setting, rain-32 too; each label's repeats agree within 0.04 ms GPU. The +0.07 was the
+  rain-32 scene itself, which varies between launches: the plain run that morning read 1.149 GPU, this one 1.526,
+  heat haze 0.200 then and 0.319 now, and this plain run has Streaks and Flames timers the Sodium run lacks (the storm
+  playing out differently).
+- Ours in rain-32, with Sodium and without: Precipitation 0.135 / 0.163 GPU, Drops 0.044 / 0.069, Damp Spots 0.091 /
+  0.094. Precipitation's CPU is higher under Sodium (0.366 / 0.262), almost all its Waiting for Quads (0.150 /
+  0.002): the render thread waiting on the frame's rain quads from the precipitation thread, likely because Sodium's
+  frames come round sooner (650 fps against 410); not profiled. The frame's CPU is still 0.50 ms lower.
+- Every difference from the Sodium chain has now been run in a pair, and none is a cost Sodium adds.
 
 ## Rerunning
 
