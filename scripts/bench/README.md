@@ -118,12 +118,14 @@ steps have time limits.
   `minecraft:block.beacon.ambient`), at places evenly through the shell from `minRadius` to `radius` (default 0 to 8);
   `volume` and `pitch` default to 1. Places and variants come from `seed`, so every run of a scene hears the same. A
   sound of volume 1 is heard out to 16 blocks, and one whose volume works out to 0 isn't played at all: the scenario's
-  `"volume"` sets the master volume for the session (0.05 is quiet). Each run's manifest says whether processing ran
+  `"volume"` sets the master volume for the session (0.05 is quiet; without it, 0.1). Each run's manifest says whether processing ran
   (`enhancedSounds`: not without a sound device, or with it off), `soundsPlayed`, and `soundsMuted` if the blocks'
   volume is 0. Enhanced sounds on or off, and the reverb rays and bounces, need a restart, so can't be compared in one
   scenario.
-- **Listening**: the scenario's `"musicVolume"` sets the music volume (0 stops what is playing too), for a scenario
-  listened to rather than measured (`rain-surfaces.json`). It stays set in the bench folder's options, as `"volume"`
+- **Listening**: the scenario's `"musicVolume"` sets the music volume (0 stops what is playing too; without it,
+  0.01), for a scenario listened to rather than measured (`rain-surfaces.json`). Without `"volume"` and
+  `"musicVolume"` every scenario plays at 10% master and 1% music, low for whoever wears the headset; the volume
+  changes nothing measured as long as it isn't 0. It stays set in the bench folder's options, as `"volume"`
   does. Each run's name shows in chat and over the hotbar as its warm-up starts, and a run's `"caption"` (its label if
   not given) under the recording's line at the top of the screen, through the warm-up and the recording: what is being
   captured, in a few words ("iron, roof above, surface sounds off").

@@ -42,9 +42,10 @@ import java.util.OptionalLong;
  * @param renderDistance the render distance for the runs, in chunks, if given; the session's own is put back at the end,
  *                   so a scenario after it isn't drawn farther
  * @param screenshot whether each run takes a screenshot as it starts recording
- * @param volume     the master volume to set for the session, 0 to 1, if given: a sound whose volume works out to 0 isn't
- *                   played at all, so isn't processed either
- * @param musicVolume the music volume to set for the session, 0 to 1, if given (0 for a scenario listened to)
+ * @param volume     the master volume to set for the session, 0 to 1, if given (else 0.1, quiet in the headset): a
+ *                   sound whose volume works out to 0 isn't played at all, so isn't processed either
+ * @param musicVolume the music volume to set for the session, 0 to 1, if given (else 0.01; 0 for a scenario listened
+ *                   to)
  * @param scenes     the scenes, by name
  * @param runs       the runs, in order
  * @param leakCheck  the leak check after the runs, if asked for ({@link LeakCheck})

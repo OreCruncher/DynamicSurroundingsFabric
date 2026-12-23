@@ -85,6 +85,10 @@ import java.util.stream.Collectors;
  */
 public final class ScenarioRunner {
 
+    // The session's master and music volumes where the scenario gives none: low, for whoever wears the headset. The
+    // volume changes nothing measured as long as it isn't 0 (a sound that works out to 0 isn't played, nor processed)
+    private static final double QUIET_MASTER = 0.10D;
+    private static final double QUIET_MUSIC = 0.01D;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     // How long each wait may take before the run is given up
     // A modpack of a hundred mods or more can take minutes to load
@@ -327,13 +331,12 @@ public final class ScenarioRunner {
         if (this.scenario.improvedTransparency() != null)
             mc.options.improvedTransparency().set(this.scenario.improvedTransparency());
         this.scenario.maxFps().ifPresent(fps -> mc.options.framerateLimit().set(fps));
-        this.scenario.volume().ifPresent(volume -> mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(volume));
-        this.scenario.musicVolume().ifPresent(volume -> {
-            mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(volume);
-            // What was already playing stops too
-            if (volume <= 0)
-                mc.getMusicManager().stopPlaying();
-        });
+        mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(this.scenario.volume().orElse(QUIET_MASTER));
+        var musicVolume = this.scenario.musicVolume().orElse(QUIET_MUSIC);
+        mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(musicVolume);
+        // What was already playing stops too
+        if (musicVolume <= 0)
+            mc.getMusicManager().stopPlaying();
         if (this.scenario.width().isPresent() && this.scenario.height().isPresent())
             this.setWindow(this.scenario.width().getAsInt(), this.scenario.height().getAsInt());
         this.sessionRenderDistance = mc.options.renderDistance().get();
