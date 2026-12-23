@@ -2661,6 +2661,24 @@ https://claude.ai/artifact/GoK37q1SQwgEYodeTZ8MwH.
   `SeasonHandler.lastDayTimes` (`HprofPaths`), which bench runs load for the season scenarios. `clientLeakCheck`
   runs with no seasons mod and passes. No client level was left after the dimension changes: ours is clean.
 
+Followed up the same morning, after the devils were fixed (29be4951: `/dsactor` takes a bearing, the scenes give 90, so
+the devils go the same way every launch) and the bench made quiet by default (899d8430, which changes nothing
+measured): `dust-devils.json` and `aurora.json` with and without Sodium back to back, on 899d8430.
+
+| | With Sodium: fps / GPU / CPU ms | Without: fps / GPU / CPU ms |
+|---|---|---|
+| devils-off | 1800 / 0.277 / 0.172 | 1395 / 0.445 / 0.282 |
+| devils-12 | 826 / 0.641 / 0.428 | 766 / 0.782 / 0.546 |
+| what 12 devils add | +0.36 GPU, +0.26 CPU | +0.34 GPU, +0.26 CPU |
+| aurora realistic-fancy | 1734 / 0.314 / 0.132 | 1661 / 0.333 / 0.135 |
+| aurora classic-default | 2092 / 0.191 / 0.265 | 2082 / 0.193 / 0.265 |
+| aurora-off | 2234 / 0.162 / 0.131 | 2245 / 0.158 / 0.139 |
+
+- No gap is left: the devils cost the same with Sodium (four add +0.09 GPU and +0.11 CPU on both), Mist 0.182 against
+  0.179 ms GPU, and the aurora scenes' frame CPU is the same (classic 0.265 both, the aurora's own 0.088 CPU both). The
+  chain's +0.51 / +0.42 for twelve devils and the sky scenes' higher CPU came from comparing sessions hours or weeks
+  apart. quads-split rain-32 (+0.07 GPU) is the one difference not run in a pair.
+
 ## Rerunning
 
 - Run every scenario from a clean tree, the machine otherwise idle, and note the commit. On 26.3 `sound.json` once
