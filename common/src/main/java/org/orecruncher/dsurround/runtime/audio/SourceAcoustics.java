@@ -18,6 +18,7 @@ import org.jetbrains.annotations.NotNull;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.IBlockLibrary;
 import org.orecruncher.dsurround.lib.block.ChunkCachingView;
+import org.orecruncher.dsurround.lib.block.RayWalk;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.math.MathStuff;
 import org.orecruncher.dsurround.lib.math.ReusableRaycastContext;
@@ -123,6 +124,21 @@ public final class SourceAcoustics {
      * the sound engine's thread, so each thread keeps its own rather than creating them for every trace.
      */
     private static final ThreadLocal<TraceContexts> TRACE_CONTEXTS = ThreadLocal.withInitial(TraceContexts::new);
+
+    /**
+     * Loads what a sound's first calculation would, and makes the calling thread's trace contexts: called as the sound
+     * engine starts, on its thread, where a sound's start waits for its calculation. The first sound of a session took
+     * 111 ms there in a dev run, nearly all of it loading these classes (each one remapped as it loads in a dev run; a
+     * few milliseconds in a player's game). A class literal loads its class without running its static setup.
+     *
+     * @return how many classes were named
+     */
+    static int preload() {
+        TRACE_CONTEXTS.get();
+        Class<?>[] used = {SoundGeometry.class, AcousticFilters.class, AcousticFilters.Result.class, TraceResult.class,
+                TraceCache.class, Submersion.class, WorldChangeTracker.class, RayWalk.class, RayWalk.Counts.class};
+        return used.length;
+    }
 
     /**
      * A thread's trace contexts: one per block shape type, which a context can't change, reading through the thread's

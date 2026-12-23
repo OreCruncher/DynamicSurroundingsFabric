@@ -106,6 +106,8 @@ public final class EnhancedSoundProcessor {
         efx = Efx.create(auxSends);
 
         sources = new AtomicReferenceArray<>(AudioUtilities.getMaxSounds());
+        // Here rather than as the first sound starts and waits for it
+        LOGGER.debug("Enhanced sounds: the first calculation's classes loaded (%d named)", SourceAcoustics.preload());
 
         if (soundProcessor == null) {
             soundProcessor = new Worker(
