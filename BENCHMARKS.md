@@ -62,6 +62,7 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-12-16: the CPU fallback's quads in shares (`quads-split.json`)](#results-2026-12-16-the-cpu-fallbacks-quads-in-shares-quads-splitjson)
 - [Results, 2026-12-17: frost breath drawn plain](#results-2026-12-17-frost-breath-drawn-plain)
 - [Results, 2026-12-22: seasons under Sodium (`seasons.json`, `seasons-mesh.json`)](#results-2026-12-22-seasons-under-sodium-seasonsjson-seasons-meshjson)
+- [Results, 2026-12-23: NeoForge chain with Sodium (5.4.0)](#results-2026-12-23-neoforge-chain-with-sodium-540)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -2626,6 +2627,39 @@ Section builds (`dsurround.SectionBuilds`, now timed around Sodium's meshing tas
 - Frames are untouched: `seasons.json` under NeoForge's Sodium reads 0.585-0.593 GPU ms in the forest with seasons
   off or on, and thinned winter leaves draw faster (0.533 against 0.589; the roofed forest 0.510 against 0.537), as
   without Sodium. Frame CPU 0.21-0.23 ms throughout.
+
+## Results, 2026-12-23: NeoForge chain with Sodium (5.4.0)
+
+Every measuring scenario with Sodium 0.9.4 in the dev client (`python scripts/bench-chain.py --gradle-arg=-Psodium`),
+commit ff2dfc66, NeoForge, OpenGL, 1920x1080, RX 7600 at full clock, render distance 16: 36 scenarios, 6.3 hours,
+all finished first time (`build/bench-chain/20261222-223642`). Set against the last full-clock chain without it
+(2026-12-09, 8df6e776), and for five scenarios against plain runs made after it on the same commit
+(`--only dust-devils waterspouts dust-motes quads-split dust-low`, 2026-12-23 05:31-06:13). Report page:
+https://claude.ai/artifact/GoK37q1SQwgEYodeTZ8MwH.
+
+| Over 164 settings | Median change with Sodium | Better in |
+|---|---|---|
+| Frame GPU | -0.31 ms | 162 |
+| Frame CPU | -0.20 ms | 152 |
+| Worst second's p95 | -1.7 ms | 155 |
+| fps | 1.43x | |
+
+- Our effects cost the same or less: cinematic aurora 5.95 against 6.05 ms (Fancy), ground fog Fabulous 1.24 both,
+  heat haze over lava 0.244 against 0.255, dust puffs 0.540 against 0.538 and range-32 CPU snow 0.149 against 0.151
+  (both paired), waterspout mist 0.220 against 0.268 (paired). The older baseline's lower Mist and Precipitation
+  readings in the dust and spout scenes were our own changes since (`0656894b` depth demand, `fca3d872` quads in
+  shares): the paired runs read the same as Sodium's.
+- Sky-facing scenes (the aurora scenarios) read 0.03-0.10 ms higher frame CPU with Sodium, aurora off as well: the
+  frame, not the aurora (unpaired).
+- quads-split rain-32 +0.07 ms GPU against its paired run (heat haze timer 0.29 against 0.20); the same settings in
+  gpu-drops-wide were 0.6-0.8 ms cheaper. One setting; not followed up.
+- `dust-devils.json` doesn't repeat: under Sodium the twelve stood ahead of the camera (about 3,650 puffs drawn a
+  frame), in the paired plain run they had drifted out of view (about 50), on 2026-12-13 off to the left, though each
+  is summoned with a fixed seed. Its devils-12 numbers (+0.51 GPU over none with Sodium, +0.23 without) compare puffs
+  in view, not the loaders. Check its screenshots, or fix where the devils go, before using it again.
+- `leak-check` failed in the chain: the integrated server's three levels held after leaving, by Serene Seasons' static
+  `SeasonHandler.lastDayTimes` (`HprofPaths`), which bench runs load for the season scenarios. `clientLeakCheck`
+  runs with no seasons mod and passes. No client level was left after the dimension changes: ours is clean.
 
 ## Rerunning
 
