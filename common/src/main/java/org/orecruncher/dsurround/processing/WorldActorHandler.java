@@ -43,6 +43,7 @@ import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.runtime.oracle.IDimensionOracle;
 import org.orecruncher.dsurround.runtime.weather.DustStorms;
 import org.orecruncher.dsurround.runtime.weather.UpperWind;
+import org.orecruncher.dsurround.runtime.weather.Wind;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 import org.orecruncher.dsurround.sound.ISoundFactory;
 
@@ -378,10 +379,13 @@ public class WorldActorHandler extends AbstractClientHandler {
     /**
      * Starts one ahead of the player, whatever the biome and weather, for testing
      *
-     * @param seed its path's seed (size, course, life), so the same seed summons the same one again
+     * @param seed    its path's seed (size, course, life), so the same seed summons the same one again
+     * @param bearing the compass bearing it drifts toward, in degrees clockwise from north, or null for the day's wind.
+     *                The day is the level's game time's, which goes on while the time of day is held: a bench scene
+     *                gives a bearing, or each launch's ones drift another way
      * @return how it went
      */
-    public Summoned summon(Player player, ActorKind kind, long seed) {
+    public Summoned summon(Player player, ActorKind kind, long seed, @Nullable Float bearing) {
         if (!(player.level() instanceof ClientLevel clientLevel) || !this.enabled() || !this.kindEnabled(kind))
             return Summoned.OFF;
         this.follow(clientLevel);
@@ -400,13 +404,14 @@ public class WorldActorHandler extends AbstractClientHandler {
         var length = Math.max(1e-3D, Math.sqrt(look.x * look.x + look.z * look.z));
         double x = player.getX() + look.x / length * SUMMON_AHEAD;
         double z = player.getZ() + look.z / length * SUMMON_AHEAD;
-        return this.summon(this.types.get(kind), clientLevel, x, z, seed);
+        var heading = bearing != null ? Wind.angleFor(bearing) : windHeading(clientLevel.getGameTime());
+        return this.summon(this.types.get(kind), clientLevel, x, z, seed, heading);
     }
 
-    private <P extends ActorPath> Summoned summon(Type<P> type, ClientLevel level, double x, double z, long seed) {
+    private <P extends ActorPath> Summoned summon(Type<P> type, ClientLevel level, double x, double z, long seed, float heading) {
         if (!level.hasChunkAt(BlockPos.containing(x, 0, z)) || (!type.summonsAnywhere() && !type.placement().canStart(level, x, z)))
             return Summoned.NO_PLACE;
-        var path = type.path().make(x, z, seed, windHeading(level.getGameTime()));
+        var path = type.path().make(x, z, seed, heading);
         return this.start(type, level, path, 0, biomeAt(type, level, x, z), null) ? Summoned.STARTED : Summoned.NO_PLACE;
     }
 

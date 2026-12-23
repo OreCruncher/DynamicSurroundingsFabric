@@ -163,7 +163,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
 * **Commands and diagnostics**
   * `/dsdump items [namespace]` gives each item's class, armor family and sounds with the reason for each, and lists modded items needing a look
   * `/dsdump blocks` gives each block's sound type and what rain sounds like on it
-  * `/dsactor <kind> [seed]` summons the same actor every time for the same seed
+  * `/dsactor <kind> [seed] [bearing]` summons the same actor every time for the same seed, drifting toward the bearing if one is given
   * `/dsprofile` recordings add particle costs, the realistic aurora's state, the installed mods and the cost of block and biome queries
 * **Resource packs**
   * `ds_category` in a `sounds.json` is no longer read; `ds_volume_category` puts a sound in a category volume

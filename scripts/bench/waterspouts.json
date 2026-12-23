@@ -1,11 +1,11 @@
 // Waterspouts (WorldActorHandler, Waterspout, WaterspoutMist): summoned with /dsactor as the warm-up starts, from a
 // block of stone at sea level in a deep ocean, open water all around and too deep for seagrass. By day, clear, so few
 // start on their own (a fair-weather chance is small, but a run can still get one). Each is summoned with a fixed seed
-// ("dsactor <kind> <n>"), so every run, on either platform, has the same ones (size, path, life; the held day gives the
-// same wind), and the bigger run's first ones are the smaller run's. Two, as a storm might show, and six, far more than
-// ever start naturally. One lives 45 seconds at least, and takes 15 to grow: the warm-up and the recording fit in that.
-// Facing east, downwind on the bench world's day, as in dust-devils.json, and a little up, as they reach the clouds.
-// See README.md.
+// and a bearing ("dsactor <kind> <n> 90"), so every run, on either platform, has the same ones (size, path, life) going
+// the same way, and the bigger run's first ones are the smaller run's. Two, as a storm might show, and six, far more
+// than ever start naturally. One lives 45 seconds at least, and takes 15 to grow: the warm-up and the recording fit in
+// that. Facing east, and they drift east, as in dust-devils.json (which says why the bearing), and a little up, as they
+// reach the clouds. See README.md.
 {
   "world": "bench",
   "seed": 20261208,
@@ -36,8 +36,8 @@
         "setblock ~ ~-1 ~ stone"
       ],
       "settledCommands": [
-        "dsactor waterspout 1",
-        "dsactor waterspout 2"
+        "dsactor waterspout 1 90",
+        "dsactor waterspout 2 90"
       ],
       "profile": "general"
     },
@@ -52,12 +52,12 @@
         "setblock ~ ~-1 ~ stone"
       ],
       "settledCommands": [
-        "dsactor waterspout 1",
-        "dsactor waterspout 2",
-        "dsactor waterspout 3",
-        "dsactor waterspout 4",
-        "dsactor waterspout 5",
-        "dsactor waterspout 6"
+        "dsactor waterspout 1 90",
+        "dsactor waterspout 2 90",
+        "dsactor waterspout 3 90",
+        "dsactor waterspout 4 90",
+        "dsactor waterspout 5 90",
+        "dsactor waterspout 6 90"
       ],
       "profile": "general"
     }

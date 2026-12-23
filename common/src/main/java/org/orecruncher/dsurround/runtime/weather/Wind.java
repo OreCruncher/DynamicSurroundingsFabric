@@ -340,7 +340,7 @@ public final class Wind {
      * The direction angle, as {@link #x} and {@link #z} use it, for a compass bearing: degrees clockwise from north,
      * which is toward negative z
      */
-    static float angleFor(float bearing) {
+    public static float angleFor(float bearing) {
         var radians = Math.toRadians(bearing);
         return (float) Math.atan2(-Math.cos(radians), Math.sin(radians));
     }

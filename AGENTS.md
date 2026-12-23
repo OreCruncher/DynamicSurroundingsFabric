@@ -698,7 +698,7 @@ is known of 26.4.
   rule replaces, a plain 0 removes), dimensions through `worldActors` in `dimensions.json`. A sound that follows one
   needs a range to match its size: a factory volume over 1 carries it further without making it louder (a waterspout
   drifting past 22 blocks was silent). Conditions are evaluated at the
-  player, so a script on the player's own state would make players disagree. `/dsactor [kind] [seed]` summons one ahead (a seed gives the same one every time, as the bench scenes do; without one, the reply names the seed picked).
+  player, so a script on the player's own state would make players disagree. `/dsactor [kind] [seed] [bearing]` summons one ahead (a seed gives the same one every time; without one, the reply names the seed picked). A bearing (compass degrees) has a vortex drift that way rather than with the day's wind, whose day is the level's game time: it goes on while the time of day is held, so a bench scene that left it out saw its vortices go another way each launch.
   Apparitions are the one kind not made of particles: the game's villager model posed by us and written into a
   `QuadWriter` through `ApparitionRenderer`'s own `VertexConsumer` (depth pass, then color), its textures a
   villager's of its biome and a seeded profession, layered in the shader (`ApparitionLook`), drawn from
