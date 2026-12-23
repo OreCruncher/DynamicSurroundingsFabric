@@ -139,4 +139,40 @@ public class GroundFogFrameTests {
         var clear = field(Integer.MIN_VALUE, 0.5, 0.5);
         assertEquals(Float.NEGATIVE_INFINITY, GroundFogFrame.highestUnderMist(clear));
     }
+
+    @Test
+    void farAboveTheMistNothingIsDrawn() {
+        var field = field(Integer.MAX_VALUE, 0.5, 0.5);
+        float top = GROUND + GroundFogVolume.MIST_DEPTH;
+        // The march reaches MAX_DISTANCE along a line of sight: from higher above the mist's top, no line reaches it
+        var down = new Matrix4f().rotateX((float) (Math.PI / 2D));
+        assertNull(frame(field, 0.5, top + GroundFogVolume.MAX_DISTANCE + 1D, 0.5, 60, GROUND, down, 1F, true));
+        assertNotNull(frame(field, 0.5, top + GroundFogVolume.MAX_DISTANCE - 1D, 0.5, 60, GROUND, down, 1F, true));
+    }
+
+    @Test
+    void lookingUpFromAboveTheMistNothingIsDrawn() {
+        var field = field(Integer.MAX_VALUE, 0.5, 0.5);
+        float top = GROUND + GroundFogVolume.MIST_DEPTH;
+        var up = new Matrix4f().rotateX((float) (-Math.PI / 2D));
+        for (boolean zeroToOne : new boolean[]{true, false}) {
+            var projection = new Matrix4f().perspective((float) Math.toRadians(70), 16F / 9F, 0.05F, 512F, zeroToOne);
+            assertNull(GroundFogFrame.of(field, 0.5, top + 3D, 0.5, 60, GROUND, projection, up, 1920, 1080,
+                    GroundFogQuality.FANCY, 1F, 0F, 0F, 0F, zeroToOne), "the mist is all below the view");
+            assertNotNull(GroundFogFrame.of(field, 0.5, top + 3D, 0.5, 60, GROUND, projection, new Matrix4f(), 1920, 1080,
+                    GroundFogQuality.FANCY, 1F, 0F, 0F, 0F, zeroToOne), "looking ahead, the ground is in view");
+            // In the mist, some of it is in view whichever way the camera looks
+            assertNotNull(GroundFogFrame.of(field, 0.5, top - 1D, 0.5, 60, GROUND, projection, up, 1920, 1080,
+                    GroundFogQuality.FANCY, 1F, 0F, 0F, 0F, zeroToOne));
+        }
+    }
+
+    @Test
+    void lookingAheadFromHighAboveTheMistNothingIsDrawn() {
+        // The view's lower edge is 35 degrees down: 40 above the mist, the march's 48 blocks along it don't reach it
+        var field = field(Integer.MAX_VALUE, 0.5, 0.5);
+        float top = GROUND + GroundFogVolume.MIST_DEPTH;
+        assertNull(frame(field, 0.5, top + 40D, 0.5, 60, GROUND, new Matrix4f(), 1F, true));
+        assertNotNull(frame(field, 0.5, top + 20D, 0.5, 60, GROUND, new Matrix4f(), 1F, true));
+    }
 }

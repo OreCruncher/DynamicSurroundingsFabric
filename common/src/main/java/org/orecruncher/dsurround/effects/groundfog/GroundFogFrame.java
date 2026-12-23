@@ -4,8 +4,10 @@
 package org.orecruncher.dsurround.effects.groundfog;
 
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.joml.Vector4f;
 import org.orecruncher.dsurround.config.GroundFogQuality;
 import org.orecruncher.dsurround.effects.FrameBlock;
 
@@ -48,12 +50,20 @@ public record GroundFogFrame(Matrix4fc invViewProj, float[] vec4s) implements Fr
      * @param driftX     how far the mist's noise has drifted with the wind, in blocks
      * @param seconds    for the noise's slow churn
      * @param zeroToOne  whether the device's depth runs 0 to 1 (rather than -1 to 1)
+     * @return null if no line of sight reaches the mist: the camera more than the march's reach above its top, or what
+     * of it is in reach out of view (looking up from above it)
      */
-    public static GroundFogFrame of(GroundFogField field, double camX, double camY, double camZ, int baseY, float highest,
+    public static @Nullable GroundFogFrame of(GroundFogField field, double camX, double camY, double camZ, int baseY, float highest,
                                     Matrix4fc projection, Matrix4fc modelView, int width, int height,
                                     GroundFogQuality quality, float strength, float driftX, float driftZ, float seconds,
                                     boolean zeroToOne) {
         float top = highest + GroundFogVolume.MIST_DEPTH;
+        // Every line of sight would start its march past its end (ground_fog_volume.fsh, from above the mist): nothing
+        // to draw, and no three passes over the screen to draw it
+        if (camY - top > GroundFogVolume.MAX_DISTANCE)
+            return null;
+        if (!inView(new Matrix4f(projection).mul(modelView), (float) (top - camY), zeroToOne))
+            return null;
         // The mist thins to nothing a block inside the area's edge, from where the camera is: beyond that, the field has
         // no cells (see GroundFogField.prepare)
         float fadeWidth = field.radius() * GroundFogField.EDGE_FADE;
@@ -73,6 +83,40 @@ public record GroundFogFrame(Matrix4fc invViewProj, float[] vec4s) implements Fr
         put(v, 5, driftX, driftZ, seconds, GroundFogVolume.MIST_DEPTH);
         put(v, 6, field.radius() - 1F, fadeWidth, GroundFogVolume.THICKNESS * strength, zeroToOne ? 1F : 0F);
         return new GroundFogFrame(invViewProj, v);
+    }
+
+    /**
+     * Whether any of the mist a line of sight can reach may be in view: the box from the march's reach below the eye
+     * up to the mist's top, as far around the eye as the march reaches, not wholly outside one side of the view. A box
+     * round a sphere, so it errs toward drawing.
+     *
+     * @param viewProj  the frame's projection and the camera's rotation: the eye at the origin
+     * @param top       the mist's top, from the eye
+     * @param zeroToOne whether the device's depth runs 0 to 1, where the near side is at 0 rather than -w
+     */
+    static boolean inView(Matrix4fc viewProj, float top, boolean zeroToOne) {
+        float reach = GroundFogVolume.MAX_DISTANCE;
+        float low = -reach;
+        if (top <= low)
+            return false;
+        // Each side of the view (x, y, z each below its least or above w): the corners outside it
+        int[] outside = new int[6];
+        var clip = new Vector4f();
+        for (int i = 0; i < 8; i++) {
+            clip.set((i & 1) == 0 ? -reach : reach, (i & 2) == 0 ? low : top, (i & 4) == 0 ? -reach : reach, 1F);
+            viewProj.transform(clip);
+            float w = clip.w;
+            if (clip.x < -w) outside[0]++;
+            if (clip.x > w) outside[1]++;
+            if (clip.y < -w) outside[2]++;
+            if (clip.y > w) outside[3]++;
+            if (clip.z < (zeroToOne ? 0F : -w)) outside[4]++;
+            if (clip.z > w) outside[5]++;
+        }
+        for (int count : outside)
+            if (count == 8)
+                return false;
+        return true;
     }
 
     /**

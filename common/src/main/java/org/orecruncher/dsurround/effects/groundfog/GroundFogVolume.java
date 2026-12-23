@@ -143,6 +143,8 @@ public final class GroundFogVolume {
      * How deep the mist is over the ground, in blocks: it thins to nothing at this height
      */
     static final float MIST_DEPTH = 1.8F;
+    // How far along a line of sight the mist is marched, at most (ground_fog_volume.fsh's MAX_DISTANCE)
+    static final float MAX_DISTANCE = 48F;
     /**
      * How quickly the mist hides what is behind it, for each block of it looked through at full thickness
      */
@@ -234,6 +236,13 @@ public final class GroundFogVolume {
             gridVersion = field.version();
         }
 
+        var cam = camera.position();
+        var frame = GroundFogFrame.of(field, cam.x, cam.y, cam.z, gridBaseY, gridHighest, LevelProjection.get(), RenderSystem.getModelViewMatrixCopy(),
+                target.width, target.height, quality, strength, driftX, driftZ, seconds, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
+        // No line of sight reaches the mist: no depth copy, nor three passes over the screen
+        if (frame == null)
+            return;
+
         // How far each pixel's line of sight goes: the scene's depth, water's surface included. All the passes read it
         if (!SoftParticles.captureDepth(target))
             return;
@@ -242,9 +251,7 @@ public final class GroundFogVolume {
         var reduced = MARCHED.of(target, scale);
         var smoothedReduced = SMOOTHED.of(target, scale);
         var distance = distancesFor(reduced);
-        var cam = camera.position();
-        BLOCK.write(GroundFogFrame.of(field, cam.x, cam.y, cam.z, gridBaseY, gridHighest, LevelProjection.get(), RenderSystem.getModelViewMatrixCopy(),
-                target.width, target.height, quality, strength, driftX, driftZ, seconds, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()));
+        BLOCK.write(frame);
         // Made the first time it is used, which can't be while a render pass is open
         var noiseView = noiseTexture().getTextureView();
         var lightmap = GameUtils.getMC().gameRenderer.lightmap();
