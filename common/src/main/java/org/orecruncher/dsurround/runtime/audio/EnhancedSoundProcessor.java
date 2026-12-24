@@ -61,11 +61,14 @@ public final class EnhancedSoundProcessor {
 
     // Use our own thread pool avoiding the common pool.  Thread allocation is better controlled, and we won't run
     // into/cause any problems with other tasks in the common pool.
+    private static final int DEFAULT_THREADS = 1;
     private static final SingletonSupplier<ExecutorService> threadPool = SingletonSupplier.from(() -> {
         var config = ContainerManager.resolve(Configuration.EnhancedSounds.class);
         int threads = config.backgroundThreadWorkers;
+        // One is plenty: the heaviest bench scene (sound.json's burst) handed the workers 17.5 ms a second on 2026-12-13,
+        // and a pass's updates done one after another take about 1 ms of its 50
         if (threads == 0)
-            threads = 2;
+            threads = DEFAULT_THREADS;
         LOGGER.info("Threads allocated to enhanced sound processor: %d", threads);
         // Named daemon threads: identifiable in thread dumps and profilers, and they can't keep the game's process
         // alive after it exits. The pool lives as long as the game.

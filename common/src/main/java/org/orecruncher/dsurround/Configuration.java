@@ -222,7 +222,7 @@ public class Configuration extends ConfigurationData {
         @Property
         @Slider(min = 0, max = 8)
         @RestartRequired
-        @Comment("Number of background threads to use for enhanced sound processing (0 means use internal default)")
+        @Comment("Number of background threads to use for enhanced sound processing (0 means use internal default, 1)")
         public int backgroundThreadWorkers = 0;
 
         @Property
