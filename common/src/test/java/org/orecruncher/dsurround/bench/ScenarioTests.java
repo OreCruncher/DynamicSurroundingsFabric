@@ -32,7 +32,8 @@ public class ScenarioTests {
         assertEquals("minecraft:desert", scenario.scenes().get("dust").biome());
         assertEquals("weather", scenario.scenes().get("dust").profile());
         assertEquals(List.of("default", "low"), scenario.runs().stream().map(Scenario.Run::label).toList());
-        assertEquals(3, scenario.runs().get(1).settings().size());
+        assertEquals(4, scenario.runs().get(1).settings().size());
+        assertEquals("PUFFS", scenario.runs().get(1).settings().get("weatherOptions.precipitation.dustStyle").getAsString());
         assertEquals(1920, scenario.width().orElseThrow());
         assertEquals(1080, scenario.height().orElseThrow());
     }
