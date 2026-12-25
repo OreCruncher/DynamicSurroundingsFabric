@@ -63,6 +63,8 @@ runner, with the numbers the Performance presets (Low/Medium/High) were chosen f
 - [Results, 2026-12-17: frost breath drawn plain](#results-2026-12-17-frost-breath-drawn-plain)
 - [Results, 2026-12-22: seasons under Sodium (`seasons.json`, `seasons-mesh.json`)](#results-2026-12-22-seasons-under-sodium-seasonsjson-seasons-meshjson)
 - [Results, 2026-12-23: NeoForge chain with Sodium (5.4.0)](#results-2026-12-23-neoforge-chain-with-sodium-540)
+- [Results, 2026-12-25: Sodium on Vulkan, and the Fabric chain with Sodium](#results-2026-12-25-sodium-on-vulkan-and-the-fabric-chain-with-sodium)
+- [Results, 2026-12-25: OpenGL against Vulkan, with Sodium and without](#results-2026-12-25-opengl-against-vulkan-with-sodium-and-without)
 - [Rerunning](#rerunning)
 
 ## Method
@@ -2699,6 +2701,84 @@ under Sodium):
   0.002): the render thread waiting on the frame's rain quads from the precipitation thread, likely because Sodium's
   frames come round sooner (650 fps against 410); not profiled. The frame's CPU is still 0.50 ms lower.
 - Every difference from the Sodium chain has now been run in a pair, and none is a cost Sodium adds.
+
+## Results, 2026-12-25: Sodium on Vulkan, and the Fabric chain with Sodium
+
+Commit 8359549d, RX 7600 at full clock (AMD 26.12.1), 1920x1080, render distance 16. Report page:
+https://claude.ai/artifact/WFbsytJhMFxVwkUjmrnCYP.
+
+**Sodium on Vulkan.** Every Sodium run before was OpenGL. Six scenarios on NeoForge with
+`--gradle-arg=-PgraphicsBackend=vulkan` (`earlyWindowControl = false`), with `-Psodium` and without, back to back:
+`--only seasons seasons-mesh screen-passes precipitation gpu-drops leak-check`, 1.2 hours each
+(`build/bench-chain/20261224-215219`, `20261224-230719`). With Sodium the frame is cheaper in all 37 labels: GPU
+-0.279 ms, CPU -0.206, worst second's p95 -0.67 (medians). Medians of each scenario's labels, with Sodium / without:
+
+| Scenario | Labels | Frame GPU ms | Frame CPU ms | p95 ms | fps |
+|---|---|---|---|---|---|
+| `gpu-drops` | 6 | 0.934 / 1.228 | 0.611 / 0.962 | 3.53 / 5.49 | 689 / 515 |
+| `leak-check` | 1 | 0.541 / 0.868 | 0.339 / 0.680 | 1.72 / 2.93 | 1043 / 689 |
+| `precipitation` | 6 | 0.740 / 0.946 | 0.493 / 0.720 | 2.79 / 3.86 | 888 / 700 |
+| `screen-passes` | 8 | 0.957 / 1.223 | 0.415 / 0.611 | 3.74 / 4.78 | 716 / 557 |
+| `seasons` | 11 | 0.609 / 0.888 | 0.377 / 0.597 | 1.89 / 2.63 | 1028 / 784 |
+| `seasons-mesh` | 5 | 0.415 / 0.681 | 0.276 / 0.438 | 1.82 / 2.29 | 1113 / 873 |
+
+- Our effects' timers read the same with and without (heat haze 0.204 / 0.211 in rain, ground fog 0.37 both in the
+  swamp stack, 1.75 / 1.72 at 4K, window frost 0.059 both); the gain is the game's terrain under Sodium.
+- As on OpenGL, CPU-built rain and snow quads keep the render thread waiting under Sodium: Waiting for Quads 0.056 ms
+  in `snow-high-cpu` against 0.011 (Precipitation CPU 0.141 / 0.074), the frame's CPU still 0.33 ms lower there. The
+  GPU-built drops (the default) don't wait.
+- The leak check finished clean on both (`leftAfterLeaving: none`).
+
+**Fabric with Sodium.** Every measuring scenario on Fabric with `-Psodium`, 36 of 36, 6.2 hours
+(`build/bench-chain/20261225-002208`), set against the NeoForge Sodium chain above (`20261222-223642`, ff2dfc66,
+OpenGL): two loaders, seven commits apart. Where scene and settings match (149 of 166 labels), the two are even:
+frame GPU +0.000 ms, CPU -0.013 (medians, Fabric minus NeoForge), but the worst second's p95 is 0.42 ms higher on
+Fabric in most labels. The leak check finished clean. What else differs:
+- **Dust style.** Fabric's `run-bench` config has `dustStyle` MOTES, NeoForge's PUFFS, and `gpu-dust.json`,
+  `dust-low.json` and `performance-rest.json` don't set it (`dust-motes.json` does). So their dust labels compared
+  motes with puffs: Precipitation 0.14 GPU on Fabric against 0.65. Since then each sets the style it measures
+  (puffs in `gpu-dust` and `dust-low`, following on from their earlier numbers, motes in `performance-rest`).
+- **Scenes in other places.** Each loader's bench world found its own: `dark-forest-winter` stands 8 blocks higher on
+  Fabric (frame 1.22 GPU against 0.72, ground fog 0.45 against 0.34), `flowers` is a meadow on Fabric and a flower
+  forest on NeoForge, `wisps-marsh-many` and `apparitions-many` are at y 245 on Fabric and 108 on NeoForge, and
+  `basalt-deltas` moved too. Compare a scene's position in both `dsurround-bench.json` files before comparing loaders.
+- **`wisps-marsh`** is in the same place on both, our timers alike (the wisps add 0.045 GPU on both), yet the frame
+  is 0.14-0.28 ms dearer on Fabric, p95 3.5 against 1.1: the game's side of the frame.
+  Paired the same day (`--only wisps --gradle-arg=-Psodium`, Fabric, NeoForge, Fabric, back to back on 8359549d)
+  it doesn't hold: `wisps-2` 0.416 / 0.407 / 0.409 GPU ms, `wisps-off` 0.361 / 0.351 / 0.365, Fabric's CPU 0.02-0.04
+  lower, p95 2.62 / 1.77 / 1.68 (no gap). The chain's run, five hours in, was a slow spell on the machine's side, as
+  was its heat haze handler's 0.445 ms a tick in `wisps-off` (0.02 in all three paired runs).
+
+## Results, 2026-12-25: OpenGL against Vulkan, with Sodium and without
+
+The same six scenarios as the Vulkan pair above, on NeoForge and OpenGL, plain and with `-Psodium`, back to back on
+the same commit (`build/bench-chain/20261225-083537`, `20261225-095037`, 1.2 and 1.3 hours), so the four setups can
+be set side by side. The Vulkan pair ran the evening before. Report page:
+https://claude.ai/artifact/KB4U2QJp1U2u3yTcwwptcH. 36 labels are in all four (the leak check aside). Medians of
+each scenario's labels, plain OpenGL / Sodium OpenGL / plain Vulkan / Sodium Vulkan:
+
+| Scenario | Labels | Frame GPU ms | Frame CPU ms | p95 ms | fps |
+|---|---|---|---|---|---|
+| `gpu-drops` | 6 | 1.03 / 0.80 / 1.23 / 0.93 | 0.91 / 0.59 / 0.96 / 0.61 | 4.18 / 2.81 / 5.49 / 3.53 | 663 / 836 / 515 / 689 |
+| `precipitation` | 6 | 0.78 / 0.60 / 0.95 / 0.74 | 0.65 / 0.46 / 0.72 / 0.49 | 3.31 / 2.59 / 3.86 / 2.79 | 910 / 1102 / 700 / 888 |
+| `screen-passes` | 8 | 1.08 / 0.74 / 1.22 / 0.96 | 0.38 / 0.32 / 0.61 / 0.42 | 2.75 / 2.67 / 4.78 / 3.74 | 694 / 890 / 557 / 716 |
+| `seasons` | 11 | 0.79 / 0.54 / 0.89 / 0.61 | 0.52 / 0.29 / 0.60 / 0.38 | 2.46 / 1.46 / 2.63 / 1.89 | 873 / 1172 / 784 / 1028 |
+| `seasons-mesh` | 5 | 0.57 / 0.28 / 0.68 / 0.41 | 0.37 / 0.26 / 0.44 / 0.28 | 1.67 / 1.62 / 2.29 / 1.82 | 1068 / 1557 / 873 / 1113 |
+
+- Sodium on OpenGL is the cheapest in every label and plain Vulkan the dearest. Against plain OpenGL: Sodium GPU
+  -0.243 ms (36 of 36), CPU -0.192 (35), p95 -0.51 (28); plain Vulkan GPU +0.151 (36 of 36 worse), CPU +0.076, p95
+  +0.61; Sodium on Vulkan GPU -0.117 (better in 26), CPU -0.101, p95 even. Sodium on Vulkan against Sodium on OpenGL:
+  GPU +0.133, worse in all 36.
+- Sodium's gain is the game's terrain: our timers read the same with it and without on either backend (rain-high's
+  Precipitation 0.035/0.046 against 0.033/0.043 on OpenGL, the swamp stack's ground fog 0.370 against 0.367 GPU,
+  heat haze at 4K 0.52 against 0.54). The forest scenes gain most; the 4K screen passes, mostly our fog and haze,
+  least.
+- Vulkan makes our effects a little dearer, in step with the frame: GPU-built rain 0.035 to 0.056 GPU and 0.049 to
+  0.073 CPU, clouds 0.037 to 0.067 GPU (averaged over the labels), heat haze at 4K 0.52 to 0.65, ground fog at 4K
+  1.63 to 1.72, and the fog's CPU 0.022 to 0.064.
+- Waiting for Quads shows only in `snow-high-cpu` (drops built on the CPU), and only with Sodium: 0.004 to 0.028 ms on
+  OpenGL, 0.011 to 0.056 on Vulkan. The GPU-built drops (the default) don't wait on any setup.
+- Both leak checks finished clean (`leftAfterDimensionChanges` and `leftAfterLeaving` empty).
 
 ## Rerunning
 
