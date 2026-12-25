@@ -121,5 +121,21 @@ since then:
   `worldgen/biome/is_cave`), and `freeze_immune_entity_types` and `ignores_poison_and_regen` are gone. Data pack 129.
 - **Dependencies** were all out on 2026-12-09: Fabric API 0.169.3+26.4, NeoForge 26.4.0.4-beta (betas only),
   Architectury 23.0.1, Cloth Config 26.4.162, Sodium, Iris and Simple Voice Chat. Serene Seasons, Ecliptic Seasons and
-  Biomes O' Plenty had none, so the dev clients and the bench's seasons scenarios (Serene's `season set`) have to wait
-  or run with `-Pseasons=none`.
+  Biomes O' Plenty had none then. By 2026-12-24 (Modrinth, published 2026-12-12/13, all three loaders): Biomes O' Plenty
+  26.3.0.0.31 (a release; Glitchfiend's own numbering, listed for 26.4 only), Serene Seasons 26.1.2.0.13 (beta),
+  GlitchCore 26.3.0.0.6 and TerraBlender 26.3.0.0.10 (betas). So the NeoForge dev client and the bench's seasons
+  scenarios (Serene's `season set`) can run. Ecliptic Seasons still has none, so the Fabric dev client, which plays with
+  it, needs `-Pseasons=serene` or `-Pseasons=none` until it does.
+
+### 26.4.1 (checked 2026-12-24): the port's target
+
+26.4.1 came out 2026-12-17, and the port targets it rather than 26.4. `version-compat.py` gives 26.3 → 26.4.1 the same
+list as 26.3 → 26.4 (62 of the mod's 1258 classes don't link: the mod has grown since 2026-12-09, the list hasn't), and
+26.4 → 26.4.1 nothing. Its one new class is `ClearLevelChunkHeightmapsFix`, a datafixer for saved chunks' heightmaps;
+the mod reads only the heightmaps the client is sent, but glance at it in the decompiled source. Behavior changes in
+the hotfix aren't covered: look in the dev client once the port compiles.
+
+Dependencies for 26.4.1 on 2026-12-24 (Modrinth and NeoForge's maven): Fabric API 0.170.1+26.4.1, NeoForge
+26.4.1.5-beta (betas only), Architectury 23.2.3, Cloth Config 26.4.173, Mod Menu 22.0.0-rc.3, Sodium mc26.4-0.9.4,
+Iris 1.12.5+26.4.1, Simple Voice Chat 2.6.28 (beta), Plasmo Voice 2.2.1, Forge Config API Port 26.4.4, JEI 32.5.0.18
+(beta), and the Glitchfiend mods above. Several are listed for 26.4 only: check each loads on 26.4.1.
