@@ -145,9 +145,9 @@ attachments that say whether they load and store, with a `ClearValue` (color, de
 (`withAttachment(view, clear)`, `withAttachmentDontStore`, `withAttachmentDontLoad`, `withAttachmentDontLoadDontStore`);
 26.3's `withColorAttachment(view, Optional)` and `withDepthAttachment` are gone, so `GroundFogVolume`'s builder
 changes, and check the `createRenderPass` overloads the rest use (`ScreenPasses`, `MeshDraw`, `CloudRenderer`,
-`TexelBatches`, `LightLevelAtlas`). The new forms are also cheaper on Vulkan: a target cleared each frame (ground
-fog's reduced targets) can clear on load, and one read only inside its pass need not be stored. Vanilla uses them only
+`TexelBatches`, `LightLevelAtlas`). Vanilla uses them only
 in `executeOit`. Its frame's other clears still go through `CommandEncoder.clearColorAndDepthTextures` and
 `clearDepthTexture` (`GameRenderer.render` and `render3dHud`, the sky and clouds passes), which Vulkan still does as
-whole-image `vkCmdClearDepthStencilImage`/`vkCmdClearColorImage`, each followed by a memory barrier: the cost behind
-Vulkan's extra GPU time at 4K (BENCHMARKS.md, 2026-12-25) is still there in 26.4.1.
+whole-image `vkCmdClearDepthStencilImage`/`vkCmdClearColorImage`, each followed by a memory barrier. That was
+thought to be Vulkan's extra GPU time at 4K, but doing them as clears on load measured no better on 26.3
+(BENCHMARKS.md, 2026-12-25), so a pass clearing on load is no gain to count on in the port either.

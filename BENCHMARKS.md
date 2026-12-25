@@ -2788,7 +2788,14 @@ each scenario's labels, plain OpenGL / Sodium OpenGL / plain Vulkan / Sodium Vul
   against 0.08). `VulkanCommandEncoder.clearDepthTextureUnsynced` and `clearColorTextureUnsynced` clear the whole
   image outside any pass rather than as a pass's load. Replay times aren't the game's, but a full-image clear writing
   every pixel scales as the gap does, a quarter of it at 1080p. The game's, not ours: none of the clears is our
-  effects'. Vulkan's block atlas animation (270 draws in 5 passes) read 2.0 ms in replay against OpenGL's 0.19, but
+  effects'. **Tried and ruled out the same day:** an experimental mixin (not kept) on `FrontendCommandEncoder` made
+  each whole-texture clear of a render target on Vulkan an empty pass clearing on load (a capture showed all four as
+  `vkCmdBeginRendering(C=Clear, D=Clear)` / `(D=Clear)`, no `vkCmdClear*Image` left). `screen-passes` on NeoForge and
+  Vulkan, without and with, twice each in turn (`build/bench-chain/20261225-121118` to `-125121`): at 1080p no change
+  (frame GPU within 0.007 ms), at 4K 0.04 ms better to 0.14 worse (`desert-off-4k` +0.095, `stack-off-4k` +0.137, CPU
+  up to +0.17), the two baselines within 0.01 ms of each other but in `desert-on-4k`. So the clears' replay times
+  misled, as RenderDoc's can: the clears are not the gap, and what is stays unknown (a per-pixel cost of the game's
+  Vulkan path or AMD's driver, outside our timers). Vulkan's block atlas animation (270 draws in 5 passes) read 2.0 ms in replay against OpenGL's 0.19, but
   rising draw by draw, likely the replay's own doing; it doesn't scale with the screen.
 
 ## Rerunning
