@@ -148,6 +148,7 @@ changes, and check the `createRenderPass` overloads the rest use (`ScreenPasses`
 `TexelBatches`, `LightLevelAtlas`). Vanilla uses them only
 in `executeOit`. Its frame's other clears still go through `CommandEncoder.clearColorAndDepthTextures` and
 `clearDepthTexture` (`GameRenderer.render` and `render3dHud`, the sky and clouds passes), which Vulkan still does as
-whole-image `vkCmdClearDepthStencilImage`/`vkCmdClearColorImage`, each followed by a memory barrier. That was
-thought to be Vulkan's extra GPU time at 4K, but doing them as clears on load measured no better on 26.3
-(BENCHMARKS.md, 2026-12-25), so a pass clearing on load is no gain to count on in the port either.
+whole-image `vkCmdClearDepthStencilImage`/`vkCmdClearColorImage`, each followed by a memory barrier. They are
+most of Vulkan's extra GPU time at 4K, as every image stays in `VK_IMAGE_LAYOUT_GENERAL`, where AMD can't fast clear,
+and 26.4.1 keeps that (`RenderPassCache` ends every attachment in GENERAL): so a pass of ours clearing on load is no
+gain to count on in the port (it measured no better on 26.3; BENCHMARKS.md, 2026-12-25).

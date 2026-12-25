@@ -2794,8 +2794,20 @@ each scenario's labels, plain OpenGL / Sodium OpenGL / plain Vulkan / Sodium Vul
   Vulkan, without and with, twice each in turn (`build/bench-chain/20261225-121118` to `-125121`): at 1080p no change
   (frame GPU within 0.007 ms), at 4K 0.04 ms better to 0.14 worse (`desert-off-4k` +0.095, `stack-off-4k` +0.137, CPU
   up to +0.17), the two baselines within 0.01 ms of each other but in `desert-on-4k`. So the clears' replay times
-  misled, as RenderDoc's can: the clears are not the gap, and what is stays unknown (a per-pixel cost of the game's
-  Vulkan path or AMD's driver, outside our timers). Vulkan's block atlas animation (270 draws in 5 passes) read 2.0 ms in replay against OpenGL's 0.19, but
+  misled, as RenderDoc's can, or so it seemed. **Radeon GPU Profiler** (one capture of `desert-off-4k` on Fabric and
+  Vulkan, held 10 minutes by a scratch scenario, captured from the Developer Panel by hand) put it right: the frame's
+  main command buffer ran 1,259 µs on the GPU (the bench's 1.19 ms), and the clears themselves took about 420 µs of
+  it (150 and 140 µs at the start of the frame, in a compute pass before anything is drawn, and 65 µs for each depth
+  clear before the hand and the GUI), writing memory with no shader work. Barriers: 19, all the game's full flushes,
+  2.1% of the frame, about 75 µs of drain, no decompress, fast clear eliminate or init mask work. The 4K color and
+  depth targets have compression on. The reason the clears cost so much: 26.3's Vulkan backend moves every image to
+  `VK_IMAGE_LAYOUT_GENERAL` at creation (`VulkanGpuTexture`) and renders to and samples it there
+  (`VulkanCommandEncoder`, `VulkanRenderPass`); the optimal layouts are used only for the window's own image
+  (`VulkanGpuSurface`). AMD's fast clear (metadata only) isn't available in GENERAL, so a clear writes every pixel,
+  however it is made, which is why clearing on load changed nothing. OpenGL's driver keeps its own layouts and fast
+  clears. About 0.4 ms of the 0.5-0.66 ms gap at 4K, and a quarter of it at 1080p; the rest is the terrain draws.
+  26.4.1 is the same (its `RenderPassCache` starts an unloaded attachment UNDEFINED, but ends every one in GENERAL).
+  The game's to fix, not ours. Vulkan's block atlas animation (270 draws in 5 passes) read 2.0 ms in replay against OpenGL's 0.19, but
   rising draw by draw, likely the replay's own doing; it doesn't scale with the screen.
 
 ## Rerunning
