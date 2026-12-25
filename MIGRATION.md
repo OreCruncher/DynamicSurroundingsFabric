@@ -139,3 +139,15 @@ Dependencies for 26.4.1 on 2026-12-24 (Modrinth and NeoForge's maven): Fabric AP
 26.4.1.5-beta (betas only), Architectury 23.2.3, Cloth Config 26.4.173, Mod Menu 22.0.0-rc.3, Sodium mc26.4-0.9.4,
 Iris 1.12.5+26.4.1, Simple Voice Chat 2.6.28 (beta), Plasmo Voice 2.2.1, Forge Config API Port 26.4.4, JEI 32.5.0.18
 (beta), and the Glitchfiend mods above. Several are listed for 26.4 only: check each loads on 26.4.1.
+
+Render passes in 26.4 (read from the jars 2026-12-25): `RenderPassDescriptor.Builder` takes a `RenderPassLayout` and
+attachments that say whether they load and store, with a `ClearValue` (color, depth, stencil) for a clear on load
+(`withAttachment(view, clear)`, `withAttachmentDontStore`, `withAttachmentDontLoad`, `withAttachmentDontLoadDontStore`);
+26.3's `withColorAttachment(view, Optional)` and `withDepthAttachment` are gone, so `GroundFogVolume`'s builder
+changes, and check the `createRenderPass` overloads the rest use (`ScreenPasses`, `MeshDraw`, `CloudRenderer`,
+`TexelBatches`, `LightLevelAtlas`). The new forms are also cheaper on Vulkan: a target cleared each frame (ground
+fog's reduced targets) can clear on load, and one read only inside its pass need not be stored. Vanilla uses them only
+in `executeOit`. Its frame's other clears still go through `CommandEncoder.clearColorAndDepthTextures` and
+`clearDepthTexture` (`GameRenderer.render` and `render3dHud`, the sky and clouds passes), which Vulkan still does as
+whole-image `vkCmdClearDepthStencilImage`/`vkCmdClearColorImage`, each followed by a memory barrier: the cost behind
+Vulkan's extra GPU time at 4K (BENCHMARKS.md, 2026-12-25) is still there in 26.4.1.
