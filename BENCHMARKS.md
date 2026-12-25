@@ -2779,6 +2779,17 @@ each scenario's labels, plain OpenGL / Sodium OpenGL / plain Vulkan / Sodium Vul
 - Waiting for Quads shows only in `snow-high-cpu` (drops built on the CPU), and only with Sodium: 0.004 to 0.028 ms on
   OpenGL, 0.011 to 0.056 on Vulkan. The GPU-built drops (the default) don't wait on any setup.
 - Both leak checks finished clean (`leftAfterDimensionChanges` and `leftAfterLeaving` empty).
+- Vulkan's extra GPU time grows with the pixels: 0.07-0.2 ms a frame at 1080p in every scene, 0.5-0.8 ms at 4K, with
+  Sodium or without (Sodium cuts the terrain, which costs the same on both). RenderDoc frames of `desert-off-4k` on
+  Fabric, one each (`renderdoc-frame.py capture`, the label alone): the same passes on both (13 on Vulkan, dynamic
+  rendering, every one loading its targets), the same terrain (2.46 and 2.50 M vertices), one blit to the window
+  (0.13 and 0.18 ms in replay). What differs is the game's clears: OpenGL's `glClear` of the 4K depth took 0.005 ms in
+  replay, Vulkan's four `vkCmdClearDepthStencilImage` 0.12-0.17 ms each, its two color clears 0.05 (about 0.7 ms
+  against 0.08). `VulkanCommandEncoder.clearDepthTextureUnsynced` and `clearColorTextureUnsynced` clear the whole
+  image outside any pass rather than as a pass's load. Replay times aren't the game's, but a full-image clear writing
+  every pixel scales as the gap does, a quarter of it at 1080p. The game's, not ours: none of the clears is our
+  effects'. Vulkan's block atlas animation (270 draws in 5 passes) read 2.0 ms in replay against OpenGL's 0.19, but
+  rising draw by draw, likely the replay's own doing; it doesn't scale with the screen.
 
 ## Rerunning
 
