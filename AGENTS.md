@@ -921,8 +921,10 @@ is known of 26.4.
   - Window frost (`effects/frost`, run by `processing/WindowFrostHandler`): on the outside of glass
     (`effects/frosted_windows` tag; `effects/windows` is all glass, for rain streaks), independent of particle weather.
     Drawn in `IWorldRender.WINDOW_FROST`, its depth tested in the shader against a copy of what the main pass left.
-    "Outside" uses the `MOTION_BLOCKING` heightmap, then sky light on either side (`canSeeSky` is only sky light 15,
-    which a glass roof doesn't reduce). Two styles (`weatherOptions.windowFrostStyle`): Overall, grown in from the
+    "Outside" asks `Shelter.hasRoof` (the heightmap, then `Roofs`: a tree over the window isn't a roof); under a roof,
+    the side the open sky is nearer straight out from, within `FrostFaces.SKY_REACH` (4), through open blocks; only
+    then sky light on either side, which glass doesn't dim, so a hut lit through its other windows reads as bright as
+    its eaves (`canSeeSky` is only sky light 15, which a glass roof doesn't reduce either). Two styles (`weatherOptions.windowFrostStyle`): Overall, grown in from the
     edges over the whole pane (`FrostRenderer.grown`), and Frame (`FrameFrost`, pure, tested): a band along the window's
     edges from a soft minimum of their distances (rounded corners), the middle never frosting, and snow on the sill,
     whose line the shader works out from the vertex color's channels (sides, height over the bottom, packing).

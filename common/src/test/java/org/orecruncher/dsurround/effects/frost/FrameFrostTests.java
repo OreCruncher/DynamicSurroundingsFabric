@@ -18,7 +18,7 @@ public class FrameFrostTests {
      */
     private static FrostFace face(float left, float right, float below, float above, float shown) {
         var face = new FrostFace(0, 65, 0, Direction.NORTH, 0D, 0D, 1D, 65F, 66F,
-                -left, 1D + right, 65F - below, 66F + above, 0, 1F, 0F);
+                -left, 1D + right, 65F - below, 66F + above, 0, 1F, 0F, false);
         face.show(shown);
         return face;
     }

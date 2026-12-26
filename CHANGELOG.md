@@ -39,6 +39,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
 * **Visuals**
   * Beach waves, ground fog and dynamic clouds are no longer experimental
   * Ground fog is drawn at Fast quality by default and in the Medium performance preset, as on 1.12.2: about half the cost of Fancy on a slower card. A quality already chosen is kept; the High preset still sets Fancy
+  * Window frost holds on in the bitter cold: the sun melts a third as much of it, and glass under cover frosts nearly as much as glass in the open. The sun no longer melts frost on glass shaded by eaves or a porch
 * **Sounds**
   * Wooden floors squeak half as often: one step in 20, from one in 10
 * **Performance**
@@ -81,6 +82,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * Village wells, and other shafts where still water sits over flowing water, made froth deep under the water, where it floated against the walls
   * Biome fog colors weren't shown: the fog in swamps, bogs, frozen oceans, deserts and badlands is tinted again, blended over the biomes around the player
   * Damp spots from the rain could hang past the edge of their block, darkening the water by a shore or floating past a ledge
+  * Windows under eaves or a tree often didn't frost: leaves counted as a roof, and a village house lit through its other windows looked as bright as the outside
   * A Vampirism vampire breathed frost in the cold and bubbles under water; vampires don't breathe
 * **Commands and diagnostics**
   * A diagnostics plugin or overlay that failed (often over a mod's block or item) took the overlays after it down, or ended the game while drawing; it now costs only its own lines

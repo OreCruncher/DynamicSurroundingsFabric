@@ -16,7 +16,6 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.effects.DepthCopy;
@@ -38,6 +37,7 @@ import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
 import org.orecruncher.dsurround.lib.time.DayCycle;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
+import org.orecruncher.dsurround.runtime.weather.Shelter;
 import org.orecruncher.dsurround.tags.BlockEffectTags;
 
 import java.util.Optional;
@@ -257,8 +257,9 @@ public class WindowFrostHandler extends AbstractClientHandler {
 
         @Override
         public boolean seesSky(BlockPos pos) {
-            // The client's MOTION_BLOCKING heightmap: glass counts, so a greenhouse roof is a roof
-            return pos.getY() >= this.level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ());
+            // A roof as the weather sees one: glass counts, so a greenhouse roof is a roof, but not the leaves of a
+            // tree over the window (the heightmap alone holds them, and a window under a tree never frosted)
+            return !Shelter.hasRoof(this.level, pos);
         }
 
         @Override

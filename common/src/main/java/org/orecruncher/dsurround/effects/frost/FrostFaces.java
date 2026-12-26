@@ -13,8 +13,8 @@ import java.util.function.Consumer;
 
 /**
  * Finds the sides of a window that frost: the outside of the glass. A side is outside when it is open in front and
- * either nothing above that stops the rain, or more sky light reaches it than the other side (under eaves, or a porch
- * roof). So a window in a house wall frosts on the outside only, a free standing pane on both sides, and glass between
+ * either nothing above that stops the rain, or, under eaves or a porch roof, the open sky is nearer straight out from
+ * it than from the other side (failing that, more sky light reaches it). So a window in a house wall frosts on the outside only, a free standing pane on both sides, and glass between
  * two rooms, or in a greenhouse under its glass roof, on neither of the inner ones.
  * <p>
  * The glass is where the block's shape is: a pane's is in the middle of its block, and spans as much of it as the
@@ -27,6 +27,10 @@ public final class FrostFaces {
      * How far beyond a face its window's edges are looked for: frost grows in from the edges no further than this
      */
     static final float EDGE_REACH = 2F;
+    /**
+     * How far straight out from a window under a roof the open sky is looked for, in blocks: the depth of a porch
+     */
+    static final int SKY_REACH = 4;
     // Just off the glass, so the glass doesn't show through
     static final float LIFT = 0.006F;
     // A face narrower or shorter than this is the edge of a pane, too thin to show frost
@@ -46,7 +50,11 @@ public final class FrostFaces {
         List<AABB> boxes = null;
         for (var side : SIDES) {
             var front = pos.relative(side);
-            if (!isOpen(world, front) || !isOutside(world, pos, side))
+            if (!isOpen(world, front))
+                continue;
+            // A roof over the space in front shades the glass from the sun
+            boolean roofed = !world.seesSky(front);
+            if (roofed && !isOutsideUnderRoof(world, pos, side))
                 continue;
             if (boxes == null) {
                 boxes = state.getShape(blocks, pos).toAabbs();
@@ -62,21 +70,44 @@ public final class FrostFaces {
                 double plane = plane(box, side);
                 if (isCovered(boxes, box, side, plane))
                     continue;
-                out.accept(face(world, pos, side, box, plane, light, skyShare, temperature));
+                out.accept(face(world, pos, side, box, plane, light, skyShare, temperature, roofed));
             }
         }
     }
 
     /**
-     * Whether a side of a window is its outside: in front of it, nothing overhead, or more sky light than behind it
+     * Whether a side of a window with a roof over the space in front of it is its outside (with nothing overhead, it
+     * is): the open sky nearer straight out from it than from its other side; or, where that doesn't settle it, more
+     * sky light in front than behind. Sky light alone can't tell a small room from a porch: glass doesn't dim it, so a
+     * hut with windows on three sides is lit as brightly as its eaves (a village house's window, under a log overhang,
+     * never frosted).
      */
-    static boolean isOutside(IFrostWorld world, BlockPos pos, Direction side) {
+    static boolean isOutsideUnderRoof(IFrostWorld world, BlockPos pos, Direction side) {
         var front = pos.relative(side);
-        if (world.seesSky(front))
-            return true;
+        int out = skyReach(world, pos, side);
+        int in = skyReach(world, pos, side.getOpposite());
+        // Reached from one side only, or nearer from one: that side is outside
+        if (out != in)
+            return out != 0 && (in == 0 || out < in);
         var back = pos.relative(side.getOpposite());
         int behind = isOpen(world, back) ? world.skyLight(back) : 0;
         return world.skyLight(front) > behind;
+    }
+
+    /**
+     * How many blocks straight out from a side of a window the open sky is, through open blocks, up to
+     * {@link #SKY_REACH}; 0 when it isn't reached (a wall, a fence, or a roof all the way)
+     */
+    static int skyReach(IFrostWorld world, BlockPos pos, Direction side) {
+        var cursor = pos.mutable();
+        for (int step = 1; step <= SKY_REACH; step++) {
+            cursor.move(side);
+            if (!isOpen(world, cursor))
+                return 0;
+            if (world.seesSky(cursor))
+                return step;
+        }
+        return 0;
     }
 
     /**
@@ -90,7 +121,7 @@ public final class FrostFaces {
         return state.getFluidState().isEmpty() && state.getCollisionShape(blocks, pos).isEmpty();
     }
 
-    private static FrostFace face(IFrostWorld world, BlockPos pos, Direction side, AABB box, double plane, int light, float skyShare, float temperature) {
+    private static FrostFace face(IFrostWorld world, BlockPos pos, Direction side, AABB box, double plane, int light, float skyShare, float temperature, boolean roofed) {
         var across = acrossAxis(side);
         var lower = Direction.fromAxisAndDirection(across, Direction.AxisDirection.NEGATIVE);
         var upper = lower.getOpposite();
@@ -106,7 +137,7 @@ public final class FrostFaces {
                 u1 + reach(world, pos, side, box, plane, upper),
                 v0 - reach(world, pos, side, box, plane, Direction.DOWN),
                 v1 + reach(world, pos, side, box, plane, Direction.UP),
-                light, skyShare, temperature);
+                light, skyShare, temperature, roofed);
     }
 
     /**
