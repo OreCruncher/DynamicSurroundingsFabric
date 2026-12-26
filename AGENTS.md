@@ -925,7 +925,7 @@ is known of 26.4.
     the side the open sky is nearer straight out from, within `FrostFaces.SKY_REACH` (4), through open blocks; only
     then sky light on either side, which glass doesn't dim, so a hut lit through its other windows reads as bright as
     its eaves (`canSeeSky` is only sky light 15, which a glass roof doesn't reduce either). Two styles (`weatherOptions.windowFrostStyle`): Overall, grown in from the
-    edges over the whole pane (`FrostRenderer.grown`), and Frame (`FrameFrost`, pure, tested): a band along the window's
+    edges over the whole pane (`FrostRenderer.grown`), and Frame (the default; `FrameFrost`, pure, tested): a band along the window's
     edges from a soft minimum of their distances (rounded corners), the middle never frosting, and snow on the sill,
     whose line the shader works out from the vertex color's channels (sides, height over the bottom, packing).
     `/dsweather frost 0-100` holds an amount to look at either.

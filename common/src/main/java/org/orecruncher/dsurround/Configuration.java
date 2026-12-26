@@ -626,8 +626,8 @@ public class Configuration extends ConfigurationData {
         public boolean enableWindowFrost = true;
 
         @Property
-        @Comment("How frost covers a window: OVERALL, in from the edges until the whole pane is frosted, or FRAME, thick along the window's edges and deepest in its corners, the middle staying clear, with snow banked on the sill")
-        public WindowFrostStyle windowFrostStyle = WindowFrostStyle.OVERALL;
+        @Comment("How frost covers a window: FRAME, thick along the window's edges and deepest in its corners, the middle staying clear, with snow banked on the sill, or OVERALL, in from the edges until the whole pane is frosted")
+        public WindowFrostStyle windowFrostStyle = WindowFrostStyle.FRAME;
 
         @Property
         @Comment("A strong wind picks up bits of the plants around: petals, leaf litter, blades of grass and twigs of dead bushes, tumbling them along the ground and carrying them through the air. They settle when the wind drops, and float on water")
