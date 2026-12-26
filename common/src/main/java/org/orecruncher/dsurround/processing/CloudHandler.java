@@ -88,6 +88,11 @@ public class CloudHandler extends AbstractClientHandler {
      * here and there, and building their sections every few ticks costs a third as much
      */
     static final int SECTION_TICKS = 3;
+    /**
+     * The sections found changed are built over this many ticks, a share each frame, so they are done before the next
+     * are found (CloudSections.drain)
+     */
+    static final int SPREAD_TICKS = 2;
     // The fewest and the most cells out from the camera
     private static final int MIN_RADIUS = 16;
     private static final int MAX_RADIUS = 48;
@@ -100,6 +105,9 @@ public class CloudHandler extends AbstractClientHandler {
     // The quads, in sections built again as their cells change; and the tick they were last built on
     private final CloudSections sections = new CloudSections();
     private long sectionsBuilt = -SECTION_TICKS;
+    // The partial tick of the frame that queued the sections waiting, on the tick they were found: the drain's share
+    // counts from it, not from the tick, or the frame queuing them would build up to half at once
+    private float sectionsQueuedPartial;
     private boolean started;
     // The level they were worked out for: another (a new dimension) starts them over
     @Nullable
@@ -153,10 +161,7 @@ public class CloudHandler extends AbstractClientHandler {
             this.reset();
             return;
         }
-        if (level != this.level) {
-            this.reset();
-            this.level = level;
-        }
+        this.level = level;
         // Not until the player's own chunk is there, as on arriving: the clouds anywhere not yet loaded are estimated
         // from the player's biome
         var at = player.blockPosition();
@@ -256,13 +261,34 @@ public class CloudHandler extends AbstractClientHandler {
         int color = this.preparedColor;
         Vec3 camera = this.preparedCamera;
         float partialTick = this.preparedPartialTick;
+        CloudRenderer.RENDER_TIMER.begin();
+        try {
+            this.draw(level, color, camera, partialTick);
+        } finally {
+            CloudRenderer.RENDER_TIMER.end();
+        }
+    }
+
+    private void draw(ClientLevel level, int color, Vec3 camera, float partialTick) {
         double camX = camera.x, camY = camera.y, camZ = camera.z;
 
-        // The quads of the cells that changed, every few ticks: a change's fade is timed from when it happened, so
-        // one built a tick or two late only shows it a little way in
-        if (this.ticks - this.sectionsBuilt >= SECTION_TICKS || this.sections.sections() == 0) {
-            if (this.sections.update(this.field))
-                this.sectionsBuilt = this.ticks;
+        // The quads of the cells that changed: found every few ticks and built over the next few frames, a change's
+        // fade timed from when it happened, so one built a few ticks late only shows it a little way in. A new grid
+        // is built at once. Timed every frame, so its time is a frame's
+        CloudRenderer.SECTIONS_TIMER.begin();
+        try {
+            if (this.sections.sections() == 0) {
+                if (this.sections.update(this.field))
+                    this.sectionsBuilt = this.ticks;
+            } else if (this.ticks - this.sectionsBuilt >= SECTION_TICKS) {
+                if (this.sections.queue(this.field)) {
+                    this.sectionsBuilt = this.ticks;
+                    this.sectionsQueuedPartial = partialTick;
+                }
+            }
+            this.sections.drain(this.field, (this.ticks - this.sectionsBuilt + partialTick - this.sectionsQueuedPartial) / SPREAD_TICKS);
+        } finally {
+            CloudRenderer.SECTIONS_TIMER.end();
         }
 
         this.upperWind.drift(level.getGameTime() + partialTick, this.drawnDrift);
@@ -341,6 +367,7 @@ public class CloudHandler extends AbstractClientHandler {
     }
 
     private void reset() {
+        this.covers.forget();
         if (this.started) {
             this.field.clear();
             this.sections.clear();
@@ -348,6 +375,12 @@ public class CloudHandler extends AbstractClientHandler {
             this.started = false;
         }
         this.level = null;
+    }
+
+    // Another dimension starts them over
+    @Override
+    public void onWorldEnd() {
+        this.reset();
     }
 
     @Override
@@ -424,6 +457,15 @@ public class CloudHandler extends AbstractClientHandler {
             }
         }
 
+        /**
+         * Lets the level go, and what was read of it: kept, the handler (a singleton) held the last level after it
+         * ended, and through it the connection that level was of, every level of it (the leak check, 2026-12-21)
+         */
+        void forget() {
+            this.level = null;
+            this.wetness.clear();
+        }
+
         void drift(double x, double z) {
             this.driftX = x;
             this.driftZ = z;
@@ -445,6 +487,14 @@ public class CloudHandler extends AbstractClientHandler {
         /**
          * Whether the chunk under a cell is loaded: otherwise its clouds are the player's biome's, an estimate
          */
+        @Override
+        public int knownReach() {
+            // The client keeps chunks no more than its render distance and a ring out from the player's chunk: a cell's
+            // middle that far, and the player's chunk and the camera a little off the grid's middle, with room to spare
+            int chunks = GameUtils.getMC().options.renderDistance().get() + 3;
+            return (chunks * 16 + 32) / CloudField.CELL + 1;
+        }
+
         @Override
         public boolean isKnown(int cx, int cz) {
             var current = this.level;

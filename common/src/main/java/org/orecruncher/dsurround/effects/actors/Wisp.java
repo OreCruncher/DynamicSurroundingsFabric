@@ -62,9 +62,8 @@ public final class Wisp implements IActor {
     private int age;
     // How many haunts on from where it would be it has gone to keep away from this player
     private int shift;
-    // Going out (counting down) or showing again (counting up) after moving away from a player; 0 when neither
-    private float goingOut;
-    private float showing = SHOW_TICKS;
+    // Going out as a player comes near, and showing again after moving away from them
+    private final Shyness shyness = new Shyness(GO_OUT_TICKS, SHOW_TICKS);
 
     /**
      * @param age how far into its life it is already, in ticks, for one a player comes upon part way through
@@ -146,7 +145,7 @@ public final class Wisp implements IActor {
 
     // The haunt it is at for this player
     private int haunt() {
-        return Math.floorMod(this.path.hauntAt(this.age) + this.shift, WispPath.HAUNTS);
+        return this.path.haunts().at(this.age, this.shift);
     }
 
     @Override
@@ -157,7 +156,7 @@ public final class Wisp implements IActor {
             return true;
 
         this.keepAway();
-        var shy = this.goingOut > 0F ? this.goingOut / GO_OUT_TICKS : this.showing / SHOW_TICKS;
+        var shy = this.shyness.shown();
         var random = level.getRandom();
         var engine = GameUtils.getParticleManager();
         int haunt = this.haunt();
@@ -188,34 +187,10 @@ public final class Wisp implements IActor {
      * Goes out as a player comes near, then shows again at the haunt farthest from them
      */
     private void keepAway() {
-        if (this.goingOut > 0F) {
-            if (--this.goingOut <= 0F) {
-                this.goingOut = 0F;
-                this.showing = 0F;
-                GameUtils.getPlayer().ifPresent(player -> this.shift = this.farthestFrom(player.getX(), player.getZ()));
-            }
-            return;
-        }
-        this.showing = Math.min(SHOW_TICKS, this.showing + 1F);
-        GameUtils.getPlayer().ifPresent(player -> {
-            if (Mth.lengthSquared(player.getX() - this.x(), player.getZ() - this.z()) < SHY_RANGE * SHY_RANGE)
-                this.goingOut = GO_OUT_TICKS * Math.max(0.1F, this.showing / SHOW_TICKS);
-        });
-    }
-
-    // The shift that puts it at the haunt farthest from a place
-    private int farthestFrom(double x, double z) {
-        int now = this.path.hauntAt(this.age), best = this.shift;
-        double far = -1D;
-        for (int shift = 0; shift < WispPath.HAUNTS; shift++) {
-            int haunt = Math.floorMod(now + shift, WispPath.HAUNTS);
-            var distance = Mth.lengthSquared(this.path.hauntX(haunt) - x, this.path.hauntZ(haunt) - z);
-            if (distance > far) {
-                far = distance;
-                best = shift;
-            }
-        }
-        return best;
+        var player = GameUtils.getPlayer().orElse(null);
+        boolean near = player != null && Mth.lengthSquared(player.getX() - this.x(), player.getZ() - this.z()) < SHY_RANGE * SHY_RANGE;
+        if (this.shyness.tick(near) && player != null)
+            this.shift = this.path.haunts().farthestFirst(this.age, player.getX(), player.getZ())[0];
     }
 
     // The height a light floats from in a column: on top of the ground, or a little under the top of water. Each

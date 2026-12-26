@@ -66,6 +66,14 @@ public class DimensionInfo {
     protected boolean dynamicClouds = true;
     // Whether world actors (dust devils and the like) appear here, in the biomes given them
     protected boolean worldActors = true;
+    // How strong the heat haze is everywhere here, 0 to 1: none unless a rule gives it (the Nether's is 1)
+    protected float heatHaze;
+    // Where the sun always is here for the mod's effects, in degrees (noon 0, midnight 180), for a dimension whose sun
+    // never moves: the Twilight Forest leaves the game's sun angle at its default, noon, under a dark starry sky with
+    // no sun drawn; null where the game's sun angle says
+    protected @Nullable Float sunAngle;
+    // Whether the sun's halo and sun dogs show here: not under a sky with no sun drawn (the Twilight Forest's)
+    protected boolean halos = true;
 
     // The dimension's own cloud height, used unless a rule sets one
     private final int defaultCloudHeight;
@@ -135,6 +143,9 @@ public class DimensionInfo {
             config.groundFog().ifPresent(v -> this.groundFog = v);
             config.dynamicClouds().ifPresent(v -> this.dynamicClouds = v);
             config.worldActors().ifPresent(v -> this.worldActors = v);
+            config.heatHaze().ifPresent(v -> this.heatHaze = v);
+            config.sunAngle().ifPresent(v -> this.sunAngle = v);
+            config.halos().ifPresent(v -> this.halos = v);
         }
     }
 
@@ -206,6 +217,18 @@ public class DimensionInfo {
 
     public boolean worldActors() {
         return this.worldActors;
+    }
+
+    public float heatHaze() {
+        return this.heatHaze;
+    }
+
+    public @Nullable Float sunAngle() {
+        return this.sunAngle;
+    }
+
+    public boolean halos() {
+        return this.halos;
     }
 
 }

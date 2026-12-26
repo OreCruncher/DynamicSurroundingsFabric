@@ -12,6 +12,7 @@ import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.sound.ISoundFactory;
 import org.orecruncher.dsurround.tags.ItemEffectTags;
@@ -37,6 +38,7 @@ public enum ArmorFamily {
     CRYSTAL("crystal", ItemEffectTags.CRYSTAL_ARMOR, List.of(SoundEvents.ARMOR_EQUIP_DIAMOND)),
     HEAVY("heavy", ItemEffectTags.HEAVY_ARMOR, List.of(SoundEvents.ARMOR_EQUIP_NETHERITE));
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<Identifier, ArmorFamily> BY_EQUIP_SOUND = new HashMap<>();
 
     static {

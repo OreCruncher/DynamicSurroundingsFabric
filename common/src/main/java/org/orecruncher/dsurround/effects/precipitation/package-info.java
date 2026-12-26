@@ -20,6 +20,9 @@
  *     {@link org.orecruncher.dsurround.effects.precipitation.SnowFlecks} where snowflakes land, and
  *     {@link org.orecruncher.dsurround.effects.precipitation.WindowStreaks} where rain is blown onto windows), and the
  *     dust storm's sound.</li>
+ *     <li>A dust storm's dust is drawn as large faint puffs, or as motes ({@code dustStyle}): grains in shades of the
+ *     dust's color ({@link org.orecruncher.dsurround.effects.precipitation.DustMotes}, from the 1.12.2 line's dust
+ *     sheets), blown as the puffs are but filling the air as rain does, drawn with the rain as small squares.</li>
  *     <li>{@link org.orecruncher.dsurround.effects.precipitation.AfterRainDrips}: leaves and overhanging edges drip
  *     for a while after the rain, as vanilla's own dripping water. Not drawn here, so it runs with the drops off.</li>
  *     <li>{@link org.orecruncher.dsurround.effects.precipitation.PrecipitationRenderer},

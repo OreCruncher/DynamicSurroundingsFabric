@@ -21,6 +21,7 @@ import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.effects.particles.SoftParticles;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 
@@ -97,6 +98,7 @@ public final class PrecipitationShaders {
     /**
      * All of them, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(DROPS, DUST, DAMP_SPOTS, GPU_DROPS, GPU_DUST, GPU_MARKS, GPU_SPOTS);
 
     public static final RenderTimer RENDER_TIMER = new RenderTimer("Precipitation");
@@ -160,6 +162,16 @@ public final class PrecipitationShaders {
                 .withShaderDefine("KIND_RAIN", (float) PrecipitationField.RAIN)
                 .withShaderDefine("KIND_SNOW", (float) PrecipitationField.SNOW)
                 .withShaderDefine("KIND_DUST", (float) PrecipitationField.DUST)
+                .withShaderDefine("KIND_MOTE", (float) PrecipitationField.MOTE)
+                .withShaderDefine("MOTE_FADE", (float) PrecipitationField.MOTE_FADE)
+                .withShaderDefine("MOTE_MIN_HALF_SIZE", PrecipitationRenderer.MOTE_MIN_HALF_SIZE)
+                .withShaderDefine("MOTE_HALF_SIZE_RANGE", PrecipitationRenderer.MOTE_HALF_SIZE_RANGE)
+                .withShaderDefine("MOTE_ALPHA", PrecipitationRenderer.MOTE_ALPHA)
+                .withShaderDefine("MOTE_CLUSTER_RADIUS", DustMotes.CLUSTER_RADIUS)
+                .withShaderDefine("MOTE_GRAINS", DustMotes.GRAINS)
+                .withShaderDefine("MOTE_WEIGHT_TOTAL", DustMotes.TOTAL)
+                .withShaderDefine("MOTE_NEAR_HIDDEN", PrecipitationRenderer.MOTE_NEAR_HIDDEN)
+                .withShaderDefine("MOTE_NEAR_FADE", PrecipitationRenderer.MOTE_NEAR_FADE)
                 .withShaderDefine("DUST_FADE", (float) PrecipitationField.DUST_FADE)
                 .withShaderDefine("DUST_COVER_TICKS", (float) PrecipitationField.DUST_COVER_TICKS)
                 .withShaderDefine("DUST_MIN_HALF_SIZE", PrecipitationRenderer.DUST_MIN_HALF_SIZE)

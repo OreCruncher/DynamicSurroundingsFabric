@@ -9,6 +9,7 @@ import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.effects.lightning.Strike;
 import org.orecruncher.dsurround.processing.CloudHandler;
 import org.orecruncher.dsurround.processing.GroundFogHandler;
+import org.orecruncher.dsurround.processing.HeatHazeHandler;
 import org.orecruncher.dsurround.processing.LightningHandler;
 import org.orecruncher.dsurround.processing.RainbowHandler;
 import org.orecruncher.dsurround.processing.WindowFrostHandler;
@@ -36,6 +37,20 @@ public class WeatherCommandHandler {
 
     public static Component clear() {
         return clear(simulation());
+    }
+
+    /**
+     * Lets every hold go (the storm's strength, the wind, ground fog, heat haze, clouds, frost and rainbow), as each one's
+     * clear does: the bench does it as each run starts, so one scene's holds don't carry into the runs after it
+     */
+    public static void releaseHolds() {
+        clear();
+        windClear();
+        groundFogClear();
+        hazeClear();
+        cloudsClear();
+        frostClear();
+        rainbowClear();
     }
 
     public static Component windStatus() {
@@ -81,6 +96,35 @@ public class WeatherCommandHandler {
         var wasSet = handler.forced().isPresent();
         handler.clearForced();
         return Component.translatable(KEY + (wasSet ? "groundfog.clear.success" : "groundfog.clear.notset"));
+    }
+
+    public static Component haze(int percent) {
+        return haze(ContainerManager.resolve(HeatHazeHandler.class), percent);
+    }
+
+    public static Component hazeStatus() {
+        return hazeStatus(ContainerManager.resolve(HeatHazeHandler.class));
+    }
+
+    public static Component hazeClear() {
+        return hazeClear(ContainerManager.resolve(HeatHazeHandler.class));
+    }
+
+    static Component hazeStatus(HeatHazeHandler handler) {
+        return handler.forced()
+                .map(strength -> Component.translatable(KEY + "haze.status.set", percent(strength)))
+                .orElseGet(() -> Component.translatable(KEY + "haze.status"));
+    }
+
+    static Component haze(HeatHazeHandler handler, int percent) {
+        handler.setForced(percent / 100F);
+        return Component.translatable(KEY + "haze.success", percent);
+    }
+
+    static Component hazeClear(HeatHazeHandler handler) {
+        var wasSet = handler.forced().isPresent();
+        handler.clearForced();
+        return Component.translatable(KEY + (wasSet ? "haze.clear.success" : "haze.clear.notset"));
     }
 
     public static Component clouds(int percent, float thickness) {

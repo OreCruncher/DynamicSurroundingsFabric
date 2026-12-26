@@ -2,15 +2,15 @@
 // middle of a lava lake built over a desert, walled so it doesn't spill: the bench finds overworld biomes only, and a
 // firespout needs nothing of the Nether but open lava. Its lava is below 100, where a firespout looks down from (no
 // roof is needed). Built 160 blocks west of the scene's place ("offset"), so it roofs no scene there (see README.md).
-// At night, so its light shows. Each is summoned with a fixed seed ("dsactor <kind> <n>"), so every run, on either
-// platform, has the same ones (size, path, life; the held day gives the same wind), and the bigger run's first ones are
+// At night, so its light shows. Each is summoned with a fixed seed and a bearing ("dsactor <kind> <n> 90"), so every
+// run, on either platform, has the same ones (size, path, life) going the same way, and the bigger run's first ones are
 // the smaller run's. Two, as a lake might show, and six, far more than ever start naturally. One lives 40 seconds at
 // least, and takes 10 to grow: the warm-up and the recording fit in that, but it can live 90, so the six have a lake of
-// their own, over plains, or the next run's two find them still there (the off runs clear them). Facing east, downwind
-// on the bench world's day, as in dust-devils.json, and a little up, as they are tall. See README.md.
+// their own, over plains, or the next run's two find them still there (the off runs clear them). Facing east, and they
+// drift east, as in dust-devils.json (which says why the bearing), and a little up, as they are tall. See README.md.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",
@@ -42,8 +42,8 @@
         "setblock ~ ~-1 ~ netherrack"
       ],
       "settledCommands": [
-        "dsactor firespout 1",
-        "dsactor firespout 2"
+        "dsactor firespout 1 90",
+        "dsactor firespout 2 90"
       ],
       "profile": "general"
     },
@@ -62,12 +62,12 @@
         "setblock ~ ~-1 ~ netherrack"
       ],
       "settledCommands": [
-        "dsactor firespout 1",
-        "dsactor firespout 2",
-        "dsactor firespout 3",
-        "dsactor firespout 4",
-        "dsactor firespout 5",
-        "dsactor firespout 6"
+        "dsactor firespout 1 90",
+        "dsactor firespout 2 90",
+        "dsactor firespout 3 90",
+        "dsactor firespout 4 90",
+        "dsactor firespout 5 90",
+        "dsactor firespout 6 90"
       ],
       "profile": "general"
     }

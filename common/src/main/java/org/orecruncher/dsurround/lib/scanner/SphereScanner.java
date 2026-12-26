@@ -107,6 +107,17 @@ public abstract class SphereScanner extends Scanner {
     }
 
     /**
+     * The level is going (a dimension change, leaving): lets go of it and the work queued in it, so nothing holds it
+     * through the loading screen. The next tick, in the new level, starts with a full scan. Subclasses override this
+     * to also let go of what they built from it.
+     */
+    public void forgetWorld() {
+        this.lastWorld = null;
+        this.activeSphere = null;
+        this.jobs.clear();
+    }
+
+    /**
      * Drops all queued work and starts a full scan, without telling subclasses to discard anything. Used when
      * earlier results are still valid but the queue is no longer the best way to bring them up to date: a jump to a
      * new place in the same world, or a backlog bigger than a full scan. Blocks already reported may be reported

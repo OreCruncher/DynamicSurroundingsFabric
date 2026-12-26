@@ -1,0 +1,24 @@
+{
+  "values": [
+    {
+      "id": "#promenade:leaf_piles",
+      "required": false
+    },
+    {
+      "id": "promenade:fallen_fulvous_maple_leaves",
+      "required": false
+    },
+    {
+      "id": "promenade:fallen_mikado_maple_leaves",
+      "required": false
+    },
+    {
+      "id": "promenade:fallen_sap_maple_leaves",
+      "required": false
+    },
+    {
+      "id": "promenade:fallen_vermilion_maple_leaves",
+      "required": false
+    }
+  ]
+}

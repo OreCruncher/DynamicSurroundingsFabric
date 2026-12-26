@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import org.orecruncher.dsurround.effects.particles.PointLights;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.lib.random.Mixers;
 
@@ -37,6 +38,7 @@ public final class BurningLight {
     private static final double MIDDLE = 0.45D;
 
     // This frame's burning mobs, by entity id: where their light is, in the world, how bright and how far it reaches
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "this frame's burning mobs; cleared each frame as the lights are gathered")
     private static final Int2IntOpenHashMap SLOTS = new Int2IntOpenHashMap();
     private static double[] x = new double[16], y = new double[16], z = new double[16];
     private static float[] strength = new float[16], radius = new float[16];

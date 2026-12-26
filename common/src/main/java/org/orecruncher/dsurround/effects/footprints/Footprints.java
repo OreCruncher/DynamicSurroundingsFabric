@@ -26,12 +26,13 @@ import org.joml.Matrix4f;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.config.FootprintStyle;
 import org.orecruncher.dsurround.config.TrackedGround;
+import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.compat.IrisCompat;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.runtime.weather.GroundWetness;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.function.Function;
 
@@ -86,14 +87,13 @@ public final class Footprints {
     private static final double DRAW_RANGE_SQ = 64D * 64D;
 
     private final IWeatherSimulation weather;
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most 1024, oldest dropped; they fade away, and are cleared as the level ends (FootprintHandler.onWorldEnd) and at disconnect")
     private final ArrayDeque<Print> prints = new ArrayDeque<>();
     private int untilCheck = CHECK_INTERVAL;
-    // The level the prints are in: in another (a new dimension) they are dropped. Held weakly, so a world left isn't
-    // kept in memory.
-    private WeakReference<Level> level = new WeakReference<>(null);
 
     public Footprints(IWeatherSimulation weather) {
         this.weather = weather;
+        Lifetimes.watch("Footprints", this.prints::size);
     }
 
     /**
@@ -190,7 +190,6 @@ public final class Footprints {
     private void add(Level level, double x, double y, double z, float yawDegrees, float scale, FootprintStyle style,
                      boolean rightFoot, BlockPos ground, BlockState state, float life, int color, float strength,
                      boolean tracked) {
-        this.inLevel(level);
         if (this.prints.size() >= MAX)
             this.prints.pollFirst();
         // Where the print is: above a full block, in a snow layer
@@ -211,7 +210,6 @@ public final class Footprints {
      * Ages them a tick, dropping those worn away or whose ground has changed.
      */
     public void tick(Level level) {
-        this.inLevel(level);
         if (this.prints.isEmpty())
             return;
         float rain = this.weather.precipitationLevel(level.getRainLevel(1F));
@@ -230,13 +228,6 @@ public final class Footprints {
     /**
      * Drops the prints left in another level than this one
      */
-    private void inLevel(Level level) {
-        if (this.level.get() != level) {
-            this.prints.clear();
-            this.level = new WeakReference<>(level);
-        }
-    }
-
     private static boolean groundHolds(Level level, Print print) {
         return level.isLoaded(print.ground) && level.getBlockState(print.ground) == print.groundState;
     }
@@ -263,6 +254,9 @@ public final class Footprints {
         return this.prints.size();
     }
 
+    /**
+     * Drops every print: as the level ends (a dimension change, leaving), and at disconnect
+     */
     public void clear() {
         this.prints.clear();
     }

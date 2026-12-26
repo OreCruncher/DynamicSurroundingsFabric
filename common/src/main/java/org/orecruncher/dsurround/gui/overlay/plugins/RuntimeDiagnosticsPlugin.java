@@ -9,6 +9,7 @@ import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.ICollectDiagnostics;
 import org.orecruncher.dsurround.gui.overlay.IDiagnosticPlugin;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.runtime.oracle.IMinecraftClock;
 import org.orecruncher.dsurround.lib.events.HandlerPriority;
 import org.orecruncher.dsurround.lib.music.DSurroundMusicManager;
@@ -20,6 +21,7 @@ import java.util.List;
 
 public class RuntimeDiagnosticsPlugin implements IDiagnosticPlugin {
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final List<String> SCRIPTS = ImmutableList.of(
             "'Dim: ' + dim.getId() + '/' + dim.getDimName() + '; isSuperFlat: ' + dim.isSuperFlat()",
             "'Biome: ' + biome.getName() + ' (' + biome.getId() + '); Temp ' + math.round(biome.getTemperature(), 2) + '; rainfall: ' + math.round(biome.getRainfall(), 2)",
@@ -30,6 +32,7 @@ public class RuntimeDiagnosticsPlugin implements IDiagnosticPlugin {
             "'State: isInside ' + state.isInside() + '; inVillage ' + state.isInVillage() + '; isUnderWater ' + state.isUnderWater()"
     );
 
+    @Lifetime(Lifetime.Scope.GAME)
     private final static List<Script> DIAGNOSTIC_SCRIPTS;
 
     static {

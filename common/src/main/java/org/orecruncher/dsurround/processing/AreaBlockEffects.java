@@ -11,6 +11,7 @@ import net.minecraft.world.level.ChunkPos;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.IBlockLibrary;
 import org.orecruncher.dsurround.effects.IEffectSystem;
+import org.orecruncher.dsurround.effects.systems.DisplayTickSamples;
 import org.orecruncher.dsurround.effects.systems.RandomBlockEffectSystem;
 import org.orecruncher.dsurround.effects.systems.SkullFlameEffectSystem;
 import org.orecruncher.dsurround.effects.systems.SteamEffectSystem;
@@ -92,11 +93,25 @@ public class AreaBlockEffects extends AbstractClientHandler {
         this.isConnected = true;
     }
 
+    /**
+     * The level is going: the scanner, its effects (each holding the level, the sounds' and particles' places in it)
+     * and the game's display tick samples let go of it. They held it through the loading screen, until the first
+     * tick in the new level saw another.
+     */
+    @Override
+    public void onWorldEnd() {
+        if (this.effectSystems != null)
+            this.effectSystems.forgetWorld();
+        DisplayTickSamples.clear();
+    }
+
     @Override
     public void onDisconnect() {
         this.isConnected = false;
         this.locus = null;
         this.effectSystems = null;
+        // Lets go of the level the game's display tick samples were read in
+        DisplayTickSamples.clear();
     }
 
     private void clear(ResourceUtilities resourceUtilities, IReloadEvent.Scope scope) {

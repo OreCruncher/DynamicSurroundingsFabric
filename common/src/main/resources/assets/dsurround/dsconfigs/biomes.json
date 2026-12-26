@@ -1,7 +1,7 @@
 [
   {
-    "biomeSelector": "OVERWORLD && !(WINDSWEPT || MOUNTAIN || WASTELAND || def.isArid() || def.isFrozen() || UNDERGROUND)",
-    "_comment": "Storm wind, where the biome has no wind of its own: as loud as the wind blows",
+    "biomeSelector": "!def.isOtherDimension() && !(WINDSWEPT || MOUNTAIN || WASTELAND || def.isArid() || def.isFrozen() || UNDERGROUND)",
+    "_comment": "Storm wind, where the biome has no wind of its own: as loud as the wind blows. Not only OVERWORLD: a biome built late (one another mod hands the level) has only its climate's traits",
     "acoustics": [
       {
         "factory": "biome.wind",
@@ -19,17 +19,17 @@
     ]
   },
   {
-    "biomeSelector": "!MOUNTAIN && (WASTELAND && !SWAMP && !COLD)",
-    "_comment": "Wind for Wasteland",
+    "biomeSelector": "OVERWORLD && WASTELAND && !(MOUNTAIN || SWAMP || COLD || UNDERGROUND || WINDSWEPT || def.isArid())",
+    "_comment": "Wind for Wasteland: above ground in the Overworld, where the biome has no wind of its own (badlands have the desert's), and quiet, as Windswept's (the full wind is a storm's)",
     "acoustics": [
       {
-        "factory": "biome.wind"
+        "factory": "biome.wind.hills"
       }
     ]
   },
   {
-    "biomeSelector": "MOUNTAIN",
-    "_comment": "Wind for Mountain",
+    "biomeSelector": "MOUNTAIN && !(WINDSWEPT || def.isFrozen())",
+    "_comment": "Wind for Mountain: not Windswept, which has its own, nor frozen peaks, which have the arctic wind",
     "acoustics": [
       {
         "factory": "biome.wind.mountains"
@@ -71,9 +71,7 @@
   },
   {
     "biomeSelector": "JUNGLE && !(SPARSE_VEGETATION || SWAMP)",
-    "_comment": "Basic Jungle and Tropical: dense and magical",
-    "priority": 100,
-    "clearSounds": true,
+    "_comment": "Basic Jungle and Tropical: dense and magical, on top of the storm wind, wolves and music other rules give it",
     "acoustics": [
       {
         "factory": "biome.jungle",
@@ -83,9 +81,7 @@
   },
   {
     "biomeSelector": "JUNGLE && (SPARSE_VEGETATION || SWAMP)",
-    "_comment": "Sparse and swampy Jungle",
-    "priority": 100,
-    "clearSounds": true,
+    "_comment": "Sparse and swampy Jungle, on top of the storm wind, wolves and music other rules give it",
     "acoustics": [
       {
         "factory": "biome.jungle.sparse",
@@ -95,9 +91,7 @@
   },
   {
     "biomeSelector": "SAVANNA",
-    "_comment": "Basic Savanna",
-    "priority": 100,
-    "clearSounds": true,
+    "_comment": "Basic Savanna: African bush (the loops are South African), on top of the winds, calls and music other rules give it",
     "acoustics": [
       {
         "factory": "biome.savanna.day",
@@ -112,8 +106,8 @@
     ]
   },
   {
-    "biomeSelector": "PLAINS && !(HOT || COLD)",
-    "_comment": "Basic Plains",
+    "biomeSelector": "PLAINS && !(HOT || COLD || FOREST)",
+    "_comment": "Basic Plains: not wooded plains (an orchard), which a forest loop covers",
     "acoustics": [
       {
         "factory": "biome.plains",
@@ -128,7 +122,7 @@
     ]
   },
   {
-    "biomeSelector": "FOREST && !(DEAD || WASTELAND || SWAMP || SPOOKY || SPARSE_VEGETATION) && def.isTemperate()",
+    "biomeSelector": "FOREST && !(DEAD || WASTELAND || SWAMP || SPOOKY || SPARSE_VEGETATION || JUNGLE) && def.isTemperate()",
     "_comment": "Basic Forest w/Crickets",
     "acoustics": [
       {
@@ -144,7 +138,7 @@
     ]
   },
   {
-    "biomeSelector": "FOREST && SPARSE_VEGETATION && !(DEAD || WASTELAND || SWAMP || SPOOKY) && def.isTemperate()",
+    "biomeSelector": "FOREST && SPARSE_VEGETATION && !(DEAD || WASTELAND || SWAMP || SPOOKY || JUNGLE) && def.isTemperate()",
     "_comment": "Sparse Forest w/Crickets",
     "acoustics": [
       {
@@ -187,13 +181,13 @@
     ]
   },
   {
-    "biomeSelector": "def.isOpenLand()",
-    "_comment": "Animal calls come by the time of day: most in the dawn chorus, fewer at midday and at night (callChance in scripts.json)",
+    "biomeSelector": "def.isOpenLand() || RIVER",
+    "_comment": "Animal calls come by the time of day: most in the dawn chorus, fewer at midday and at night (callChance in scripts.json). Rivers too, for the hawks and eagles over them",
     "moodSoundChance": "def.callChance()"
   },
   {
-    "biomeSelector": "FOREST && !SWAMP && !(COLD || SNOWY || DEAD)",
-    "_comment": "Wolf",
+    "biomeSelector": "FOREST && !SWAMP && !(COLD || SNOWY || DEAD) && !(JUNGLE && !SPARSE_VEGETATION)",
+    "_comment": "Wolf: not in jungles, but for the sparse jungle's spotted wolves",
     "acoustics": [
       {
         "factory": "wolf",
@@ -201,6 +195,11 @@
         "type": "mood"
       }
     ]
+  },
+  {
+    "biomeSelector": "JUNGLE && SPARSE_VEGETATION && !SWAMP",
+    "_comment": "Sparse jungles: the wolves are the only call there, so they take half the usual chance rather than every call (after Animal calls, which sets the chance)",
+    "moodSoundChance": "def.callChance() * 0.5"
   },
   {
     "biomeSelector": "def.isWooded() && (SNOWY || COLD) && !(SWAMP || DEAD || def.isOtherDimension())",
@@ -264,21 +263,13 @@
     ]
   },
   {
-    "biomeSelector": "DEEP_OCEAN",
-    "_comment": "Deep Ocean explicit set",
-    "priority": 100,
-    "clearSounds": true,
+    "biomeSelector": "DEEP_OCEAN && !def.isFrozenOcean()",
+    "_comment": "Deep Ocean: no waves under the ice of the frozen one, which has only the arctic wind",
     "acoustics": [
       {
         "factory": "biome.ocean.deep"
       }
     ]
-  },
-  {
-    "biomeSelector": "biome.getId() == 'minecraft:deep_frozen_ocean'",
-    "_comment": "Deep Frozen Ocean explicit set",
-    "priority": 100,
-    "clearSounds": true
   },
   {
     "biomeSelector": "SWAMP && !FOREST",
@@ -320,8 +311,23 @@
     "fogColor": "#FFEA97"
   },
   {
-    "biomeSelector": "def.isOpenLand() && !(MUSHROOM || SNOWY || SWAMP || JUNGLE || BEACH || WASTELAND || WET)",
-    "_comment": "Coyote",
+    "biomeSelector": "(def.isArid() || (WASTELAND && HOT && DRY)) && !(LUSH || COLD || SNOWY || UNDERGROUND || SYNTHETIC || def.isOtherDimension())",
+    "_comment": "Heat haze at its strongest over deserts, badlands and hot, dry wastelands: how strong it is with the sun high in a clear sky. The sun, the weather and the sky over the player decide how much shows",
+    "heatHaze": 1.0
+  },
+  {
+    "biomeSelector": "(def.isArid() || (WASTELAND && HOT && DRY)) && LUSH && !(COLD || SNOWY || UNDERGROUND || SYNTHETIC || def.isOtherDimension())",
+    "_comment": "Less heat haze over arid land with plants on it",
+    "heatHaze": 0.6
+  },
+  {
+    "biomeSelector": "HOT && DRY && !(def.isArid() || WASTELAND || WET || SWAMP || JUNGLE || BEACH || RIVER || def.isAnyOcean() || COLD || SNOWY || UNDERGROUND || SYNTHETIC || def.isOtherDimension())",
+    "_comment": "Some heat haze over hot, dry land: savannas, scrub",
+    "heatHaze": 0.4
+  },
+  {
+    "biomeSelector": "def.isOpenLand() && !(MUSHROOM || SNOWY || SWAMP || JUNGLE || BEACH || WASTELAND || WET || SAVANNA)",
+    "_comment": "Coyote: North America's, not the African savanna's",
     "acoustics": [
       {
         "factory": "coyote",
@@ -332,7 +338,7 @@
     ]
   },
   {
-    "biomeSelector": "def.isOpenLand() && !(SNOWY || JUNGLE || HOT || BEACH)",
+    "biomeSelector": "def.isOpenLand() && !(SNOWY || JUNGLE || HOT || BEACH || MUSHROOM)",
     "_comment": "Crow",
     "acoustics": [
       {
@@ -343,7 +349,7 @@
     ]
   },
   {
-    "biomeSelector": "def.isOpenLand() && !(DRY || JUNGLE || HOT || BEACH || SWAMP || WASTELAND)",
+    "biomeSelector": "def.isOpenLand() && !(DRY || JUNGLE || HOT || BEACH || SWAMP || WASTELAND || MUSHROOM)",
     "_comment": "Owl",
     "acoustics": [
       {
@@ -381,8 +387,8 @@
     ]
   },
   {
-    "biomeSelector": "FOREST && !(def.isOtherDimension() || def.isShallowOcean() || RIVER)",
-    "_comment": "Woodpecker",
+    "biomeSelector": "FOREST && !(def.isOtherDimension() || def.isShallowOcean() || RIVER || JUNGLE)",
+    "_comment": "Woodpecker: not in jungles, whose loops are full of birds",
     "acoustics": [
       {
         "factory": "woodpecker",
@@ -392,8 +398,8 @@
     ]
   },
   {
-    "biomeSelector": "!(UNDERGROUND || def.isShallowOcean() || def.isOtherDimension()) && !(MUSHROOM || DEAD || SWAMP || JUNGLE || WASTELAND || SNOWY)",
-    "_comment": "Raptors: hawks and eagles, as often as each other, and rarer than the common birds",
+    "biomeSelector": "!(UNDERGROUND || def.isAnyOcean() || def.isOtherDimension()) && !(MUSHROOM || DEAD || SWAMP || JUNGLE || WASTELAND || SNOWY || SAVANNA)",
+    "_comment": "Raptors: hawks and eagles, as often as each other, and rarer than the common birds. Not savannas: these are North America's red-shouldered hawk and bald eagle",
     "acoustics": [
       {
         "factory": "raptor",
@@ -406,6 +412,23 @@
         "conditions": "def.isFairDay()",
         "type": "mood",
         "weight": 2
+      }
+    ]
+  },
+  {
+    "biomeSelector": "SAVANNA",
+    "_comment": "Savannas: black-backed jackals at night, African fish eagles by day. Each is the only call there at its time, so they take half the usual chance rather than every call (after Animal calls, which sets the chance)",
+    "moodSoundChance": "def.callChance() * 0.5",
+    "acoustics": [
+      {
+        "factory": "jackal",
+        "conditions": "def.isFairNight()",
+        "type": "mood"
+      },
+      {
+        "factory": "fish_eagle",
+        "conditions": "def.isFairDay()",
+        "type": "mood"
       }
     ]
   },
@@ -449,8 +472,8 @@
     ]
   },
   {
-    "biomeSelector": "def.isOpenLand() && (SNOWY || COLD) && !(SWAMP || def.isAnyOcean())",
-    "_comment": "Ravens in snowy and cold lands, where crows aren't",
+    "biomeSelector": "def.isOpenLand() && (SNOWY || COLD) && !(SWAMP || BEACH || def.isAnyOcean())",
+    "_comment": "Ravens in snowy and cold lands, where crows aren't; not on beaches",
     "acoustics": [
       {
         "factory": "raven",
@@ -471,8 +494,8 @@
     ]
   },
   {
-    "biomeSelector" : "def.isWooded() && (SNOWY || COLD) && !(FOREST && def.isTemperate() && !(DEAD || WASTELAND || SWAMP))",
-    "_comment": "Silent forest, in cold woods that no other forest loop covers",
+    "biomeSelector" : "def.isWooded() && (SNOWY || COLD) && !SWAMP && !(FOREST && def.isTemperate() && !(DEAD || WASTELAND))",
+    "_comment": "Silent forest, in cold woods that no other forest loop covers; not swamps, which have their own",
     "acoustics": [
       {
         "factory": "biome.forest.silent",

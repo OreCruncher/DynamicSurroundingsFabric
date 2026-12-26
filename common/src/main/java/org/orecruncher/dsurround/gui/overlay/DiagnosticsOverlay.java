@@ -18,6 +18,9 @@ import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.ICollectDiagnostics;
 import org.orecruncher.dsurround.gui.overlay.plugins.*;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.logging.LogThrottle;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
@@ -29,8 +32,11 @@ import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.processing.AreaBlockEffects;
 
 import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /***
@@ -51,8 +57,11 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
     private static final Style BIOME_DIAGNOSTIC_MUSIC_NOT_ELIGIBLE =  Style.EMPTY.withColor(ColorPalette.LGRAY);
 
     private static final Style SPECIAL_MOD_STYLE = Style.EMPTY.withColor(ColorPalette.BRASS).withItalic(true);
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<CollectDiagnosticsEvent.Section, TextColor> COLOR_MAP = new EnumMap<>(CollectDiagnosticsEvent.Section.class);
+    @Lifetime(Lifetime.Scope.GAME)
     private static final ObjectArray<CollectDiagnosticsEvent.Section> RIGHT_SIDE_LAYOUT = new ObjectArray<>();
+    @Lifetime(Lifetime.Scope.GAME)
     private static final ObjectArray<CollectDiagnosticsEvent.Section> LEFT_SIDE_LAYOUT = new ObjectArray<>();
 
     private static final Supplier<List<Component>> SPECIAL_MODS_INSTALLED = Suppliers.memoize(() -> {
@@ -60,8 +69,6 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
         for (var mod : KnownMod.values())
             if (mod.showInDiagnostics())
                 mod.installedId().ifPresent(modId -> builder.add(Component.literal("MOD: " + modId).withStyle(SPECIAL_MOD_STYLE)));
-        for (var conflict : FeatureConflict.values())
-            conflict.describe().ifPresent(line -> builder.add(Component.literal(line).withStyle(SPECIAL_MOD_STYLE)));
         for (var hook : OptionalHook.values())
             hook.describe().ifPresent(line -> builder.add(Component.literal(line).withStyle(SPECIAL_MOD_STYLE)));
         return builder.build();
@@ -103,11 +110,20 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
     private final LoggingTimerEMA diagnostics = new LoggingTimerEMA("Collect Diagnostic");
     private final LoggingTimerEMA rendering = new LoggingTimerEMA("Render Diagnostic");
     private final String branding;
+    @Lifetime(Lifetime.Scope.GAME)
     private final List<IDiagnosticPlugin> plugins;
+    // The plugins whose tick threw this tick, said on the overlay; each one's first failure is logged
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one a plugin, filled anew each tick")
+    private final Set<String> failed = new LinkedHashSet<>();
+    private final LogThrottle<String> failures = LogThrottle.oncePerKey(Library.LOGGER, "diagnostics plugin failures", null);
     private final CollectDiagnosticsEvent reusableEvent = new CollectDiagnosticsEvent();
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "filled anew each tick")
     private final ObjectArray<FormattedCharSequence> left = new ObjectArray<>(64);
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "filled anew each tick")
     private final ObjectArray<FormattedCharSequence> right = new ObjectArray<>(64);
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "filled anew each tick")
     private final ObjectArray<FormattedCharSequence> biomeText = new ObjectArray<>(64);
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one a system, filled anew each tick")
     private final ObjectArray<FormattedCharSequence> effectsLegend = new ObjectArray<>(8);
     private Mode mode = Mode.OFF;
     private boolean renderHud;
@@ -146,6 +162,14 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
      */
     public boolean isShowingEffects() {
         return this.mode == Mode.EFFECTS;
+    }
+
+    /**
+     * Whether its text is on screen: any view but off, in a world, with the F3 screen closed. The performance overlay
+     * stands aside while it is, as both take the left edge.
+     */
+    public boolean isShowingText() {
+        return this.showDiagnosticHud();
     }
 
     @Override
@@ -207,7 +231,7 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
         this.addToTextOutput(null, BIOME_DIAGNOSTIC_HEADER_COLOR);
 
         for (var soundType : SoundEventType.values()) {
-            this.addToTextOutput(soundType.getName().toUpperCase(), BIOME_DIAGNOSTIC_TITLE_COLOR);
+            this.addToTextOutput(soundType.getName().toUpperCase(Locale.ROOT), BIOME_DIAGNOSTIC_TITLE_COLOR);
             var sounds = info.getSounds(soundType);
             if (sounds.isEmpty()) {
                 this.addToTextOutput("Nothing", BIOME_DIAGNOSTIC_COLOR);
@@ -235,8 +259,20 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
     }
 
     private void tickDebugDiagnostic(Minecraft client) {
-        // Perform tick on the plugins
-        this.plugins.forEach(p -> p.tick(client));
+        // Perform tick on the plugins, each guarded: one that throws (often over a mod's block, entity or item) costs
+        // only its own lines. Their collecting is guarded by the event, which runs every subscriber whatever one does
+        this.failed.clear();
+        for (var p : this.plugins) {
+            try {
+                p.tick(client);
+            } catch (VirtualMachineError fatal) {
+                throw fatal;
+            } catch (Throwable t) {
+                var name = p.getClass().getSimpleName();
+                this.failed.add(name);
+                this.failures.error(name, t, "Diagnostics plugin %s failed ticking (logged once)", name);
+            }
+        }
 
         this.reusableEvent.clear();
         this.reusableEvent.add(CollectDiagnosticsEvent.Section.Header, this.branding);
@@ -247,11 +283,16 @@ public final class DiagnosticsOverlay extends AbstractOverlay {
         // Add any special mod indicators
         for (var mod : SPECIAL_MODS_INSTALLED.get())
             this.reusableEvent.add(CollectDiagnosticsEvent.Section.Header, mod);
+        // Asked each time, as the player can have a feature stop standing aside while playing
+        for (var conflict : FeatureConflict.values())
+            conflict.describe().ifPresent(line -> this.reusableEvent.add(CollectDiagnosticsEvent.Section.Header, Component.literal(line).withStyle(SPECIAL_MOD_STYLE)));
 
         this.reusableEvent.add(this.diagnostics);
         this.reusableEvent.add(this.rendering);
 
         ICollectDiagnostics.EVENT.invoker().onCollect(this.reusableEvent);
+        for (var name : this.failed)
+            this.reusableEvent.add(CollectDiagnosticsEvent.Section.Misc, Component.literal(name + " failed: see the log").withStyle(style -> style.withColor(ColorPalette.RED)));
 
         this.left.clear();
         this.right.clear();

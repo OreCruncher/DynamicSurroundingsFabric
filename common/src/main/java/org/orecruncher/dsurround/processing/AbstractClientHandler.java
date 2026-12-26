@@ -69,6 +69,14 @@ abstract class AbstractClientHandler {
     }
 
     /**
+     * Called as the player's level ends (lib/Lifetimes): a dimension change, or leaving, before anything ticks the
+     * next. Let go here of what was kept of the level (its particles, positions found in it, the level itself), rather
+     * than keeping the last level and comparing it.
+     */
+    public void onWorldEnd() {
+    }
+
+    /**
      * Called when the client disconnects from a server. Useful for cleaning up
      * state space.
      */
@@ -86,7 +94,15 @@ abstract class AbstractClientHandler {
         DO NOT HOOK THESE EVENTS!
      */
     final void updateTimer(final long nanos) {
-        this.timer.update(nanos);
+        this.timer.update(nanos + this.otherNanos());
+    }
+
+    /**
+     * Time spent on the handler's effect elsewhere since it was last asked (its particles' ticks), shown with its own
+     * in the performance overlay and advisor; recordings time those apart, so it isn't in theirs
+     */
+    protected long otherNanos() {
+        return 0L;
     }
 
     final void connect0() {
@@ -95,6 +111,10 @@ abstract class AbstractClientHandler {
 
     final void disconnect0() {
         onDisconnect();
+    }
+
+    final void worldEnd0() {
+        onWorldEnd();
     }
 
     @Override

@@ -76,6 +76,12 @@ is known of 26.4.
   `item-mod-survey.py report` lists each mod's armor families, classes and the dump's "needs a look" lines (also in
   `build/item-mods/<version>/report.txt`). Fixes go in `assets/<mod id>/dsconfigs/tags/item/effects/`
   (`is_<family>_armor`, `is_<class>`), each `"required": false`. `/dsdump items <namespace>` dumps one mod's items.
+- Mods that may do what one of our features does, for `FeatureConflict`: `python scripts/overlap-mod-survey.py
+  [--version 26.3] [--min-downloads N] [--slug s ...] [--list] [--copy-to DIR]` searches Modrinth's client mods for the
+  version by each feature's words (past 50k downloads, less libraries, shaders and packs), fetches each (SHA-1 checked,
+  read only as a zip) into `build/overlap-mods/<version>/`, and scores each jar per feature by its en_us text, asset
+  and class names, and the game classes its mixins name (`overlap-report.txt` there; mods `KnownMod` names are marked
+  known). Read the likely ones' settings and files before adding a conflict; CurseForge-only mods aren't searched.
   The scripts reading Modrinth share `scripts/modrinth_api.py` (search past a download count, the hash-checked
   download cache in `build/modpack-cache`, a jar's mod ids): a new one imports it rather than its own copy.
 - Rewriting biome selectors (moving a fragment into `scripts.json`, say): `python scripts/biome-selector-diff.py
@@ -153,6 +159,28 @@ is known of 26.4.
   `Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='javaw.exe'" | Where-Object { $_.CommandLine -match '\\neoforge\\\.gradle\\architectury' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`
   The user may have their own client running: check what is running (and when it started) before killing, and stop
   only the one you launched.
+- Performance advisor (`profiling/PerformanceAdvisor`, 2026-12-14): `/dsperf` and a chat hint once a launch for each effect over 25% (each on its own)
+  (`generalOptions.performanceHints`). Once a second in a world it takes `FrameTimes`' frames (its own buffer, apart
+  from a recording's) and each `RenderTimers.ALL` timer not stale; seconds paused, with a screen open, throttled by
+  vanilla (idle, minimized), in the first minute after joining, while `/dsprofile` or a bench run goes, are left out;
+  a settings change starts it afresh. `PerformanceWindow` (no game classes, tested with the GT 720 recordings' cases)
+  holds the thresholds: budget the frame limit up to 60 fps, over for 30 s, an effect named at 2 ms and 10% of the
+  frame, a hint after 60 s over with one at 25%. `PerformanceAdvice` maps each top-level timer to steps (cheaper
+  first, off last; a test checks every timer has an entry and every step applies): a new render timer needs an
+  entry. The GPU dust moves to the CPU first when it is most of the precipitation and the CPU has room (the 35% chain).
+  Advice applies through `PresetConfirmScreen.ask` (the presets' confirmation); it never changes a setting by itself.
+  Taking advice keeps the minute before (`PerformanceAdvisor.Change`); 30 s after, a chat line sets after against
+  before (any other settings change drops it). Over budget, `/dsperf` and the follow-up offer `/dsprofile` (where JFR
+  is available): the advisor times only our effects, a recording shows everything. The frame total includes other
+  mods' work, so "outside this mod" is all it can say of the rest; the particle layer timers wrap vanilla's loop and
+  take in what another mod hooks there. Without the `FRAME_TIMES` hook nothing is measured, and `/dsperf` says so.
+  `/dsperf overlay on|off` (`gui/overlay/PerformanceOverlay`, session only; rows in `PerformanceGauge`, tested): the
+  frame, GPU and CPU (blue labels, a line under them), the mod's total, each top-level timer, and each tick handler's
+  `TimerEMA` (`Handlers.forEachTickTime`; where beach foam, rings and footprints show, drawn in vanilla's particle
+  layers); a timer gone stale stays 5 s grayed with its last value, out of the total. Hidden while the diagnostics
+  overlay's text shows (`DiagnosticsOverlay.isShowingText`), as both take the left edge. The hint, an over-budget report
+  and the follow-up link the docs page (`PerformanceAdvisor.HELP_URL`, DynamicSurroundingsDocs
+  `troubleshooting/performance.rst`; `/dsperf help` too): a change to the chat or the overlay goes on that page.
 - Profiling: `/dsprofile [scene] [seconds]` records a JFR file, zipped, to `config/dsurround/profiles` with the mod's
   GPU/CPU render timers in it (`dsurround.RenderTimer` events, set against the whole frame's drawing and the frames'
   lengths in `dsurround.Frames`, once a second; a timer of something run on the tick (the clouds' field) is made with
@@ -182,9 +210,14 @@ is known of 26.4.
   (`AbstractSeasonProvider`, final methods over the providers' `temperatureAt`/`precipitationAt`/`precipitates`: Serene
   Seasons answers past the oracle), each timed; which kind is slow says what a pack hooks: shapes for rays, level lookups
   for random samples, biomes for the oracle, the seasons mod for the season questions; the scanner only works while the player moves, and rays need
-  sounds, so compare recordings of alike scenes)); unzip
+  sounds, so compare recordings of alike scenes), and what building chunk sections cost once a second
+  (`dsurround.SectionBuilds`, through `profiling/SectionBuildSamples`: each build timed around `SectionCompiler.compile`
+  from `MixinSectionCompiler`'s `@WrapMethod`s, a build counted once though NeoForge's overload nests in vanilla's; in
+  one section in eight, a thread's, our seasonal colors (the seasonal part, not the game's tint we wrap) and leaf
+  thinning timed a block at a time, those builds kept apart as the timing makes them dearer; Sodium's builds the same
+  way, around its meshing task (`mixins/sodium/MixinSodiumMeshingTask`); none timed when another mod builds chunks); unzip
   it and read it with the JDK's `jfr` (`jfr print --json --events ...`), or summarize it with
-  `python scripts/jfr-summary.py <zip or jfr>` (frames; timers: mean and end of the running averages, share of the frame, and peak (CPU peaks a JVM pause could explain left out: a GC pause inside a timed draw reads as its spike); for a
+  `python scripts/jfr-summary.py <zip or jfr>` (frames; timers: mean and end of the running averages, share of the frame (weighed by the seconds each measured in, of the recording's: `bench-summary.py` weighs its means the same way, so a timer drawn for a moment isn't read as every frame's), and peak (CPU peaks a JVM pause could explain left out: a GC pause inside a timed draw reads as its spike); for a
   timer measured rarely, once a second or less, trust the end, not the mean; handler percentiles per tick (ticks a GC pause or other JVM stop landed in left out) and what
   running them in parallel would gain at best, `--dispatch-us`/`--worth-ms` for its cost and threshold, dependencies
   in `FIRST_HANDLERS`/`HANDLER_CHAINS`; random block effects' rate a block by distance against what
@@ -206,6 +239,19 @@ is known of 26.4.
   throws thousands of Throwables a second). A scene (`ProfileScene`) holds its look only from the start of the recording
   (the weather scene, a full thunderstorm), so a bench run's warm-up isn't its recording's scene: compare recordings
   with recordings. JFR's own cost is within the difference between launches (`BENCHMARKS.md`, 2026-11-17).
+- Client leak check, a step before a release (not part of `build`): `./gradlew :fabric:clientLeakCheck` (or
+  `:neoforge:`) runs `scripts/bench/leak-check.json` in `run-bench` with no seasons mod (its own world,
+  `bench-leaks`: the bench world has Serene Seasons' data pack, and opening it without stops at the game's screen
+  asking): a rainy, windy late-autumn forest with simulated seasons, then to the Nether and the End and back twice,
+  then out to the title screen (about 3 minutes; a window opens and closes by itself). `bench/LeakCheck` follows every
+  level with a weak reference: after the trips only the player's client level may be left, after leaving none; the
+  task fails naming any, with a heap dump (`leak-check.hprof`, about 1.2 GB) in the results folder;
+  `java -Xmx24g scripts/HprofPaths.java <dump> net.minecraft.client.multiplayer.ClientLevel` prints what holds each
+  level (the shortest strong path from a root, about a minute; no heap analyzer needed). Vanilla's own holds
+  are allowed (the session's first level, kept by the connection's recipe search; the last one, by the level
+  renderer's sections until the next world, which the bench resets as vanilla would). Its first runs (2026-12-21) found
+  `CloudHandler`'s covers and `LevelOracle` keeping the last level after leaving, and through its connection the
+  first. Run it after touching anything that keeps state across ticks.
 - Bench scenarios (`scripts/bench/README.md`): `./gradlew :fabric:runClientBench -Pscenario=<file>` (or
   `runClientBenchPotatoCpu`) opens or makes a world in `<platform>/run-bench`, records each run's settings in its scene
   (biomes found and remembered in the world's `dsurround-bench.json`; others marked with `/dsbench mark <name>`) with
@@ -269,6 +315,71 @@ is known of 26.4.
   world it has been in, opened without it, waits on a screen at load that a bench run can't answer (the Fabric
   `bench-ecliptic` world stalled there): give an Ecliptic Seasons scenario a world of its own. `common` compiles against
   its Fabric jar, as the API is the same on both (`lib/seasons/compat/EclipticSeasons`).
+  Without either, `SeasonManager` picks `SimulatedSeasons` (5.4.0), which answers as vanilla while
+  `seasonOptions.simulated.enableSimulatedSeasons` is off (no restart). Its calendar (`lib/seasons/SeasonCalendar`, `SubSeason`)
+  is the overworld clock's day: 12 sub-seasons, three a season of its own `springDays`...`winterDays`, early spring on
+  day 0, worked out once a day, days turning at midnight (`SeasonCalendar.day`: clock + 6000); a season at 0 is skipped, the look eased toward the next season over the last
+  `SeasonCalendar.EASE_DAYS` before the gap (`Place.blended`: colors, thinning, falling leaves and temperature work
+  out both and blend), and with all four at 0 the year stands still in mid spring (the config screen refuses that,
+  through `lib/config/NotAllZero`, but a file or preset can't be stopped);
+  `/time set <ticks>` starts the year again, a named time (`/time set day`) only moves forward. Temperature offsets are
+  eased between sub-seasons' middles, only for biomes from 0.15 to 0.8 in dimensions with sky, days and no roof.
+  Vanilla's rain or snow follows through `MixinClientLevel`'s return hook on `ClientLevel.getPrecipitationAt` (also what
+  `GroundWetness` and the player's `biome.*` precipitation ask). `/dsseason [sub_season|clear]` holds one; the bench
+  lets it go. Run with `-Pseasons=none` to try it.
+  Seasonal colors (`effects/seasons`, `processing/SeasonalTintHandler`): `MixinBlockColors` wraps every tint source as
+  it is registered (`SeasonalTintSource`), and the wrapper learns what a block is from which biome color it asked
+  `ClientLevel.getBlockTint` for (noted by `MixinClientLevel`): grass, foliage (leaves, vines) or dry foliage (leaf
+  litter); fixed-tint leaves (birch) by `#minecraft:leaves`. So chunks, breaking particles and falling leaves all
+  follow, mods' blocks too. The change is scaled by how green the game's color is (`SeasonalColors.greenness`: an
+  autumnal biome keeps its own) and whether the biome has seasons (`#dsurround:no_seasonal_tint` opts out). Autumn
+  colors come from tree-sized Voronoi patches (`LeafPatches`, position only) picking from the leaf block's palette in
+  `dsconfigs/seasonal_leaves.json` (`SeasonalLeaves`), each patch turning on its own day; `effects/evergreen_leaves`
+  never turn. The handler hands a new `Look` over once a day (or on a setting, hold or reload) and marks the sections
+  in view dirty (`setSectionRangeDirty`), so they rebuild keeping their old look until then, a ring of columns at a
+  time from the camera outward over 5 seconds (`effects/seasons/RingRebuild`): all at once held one frame 36-122 ms at
+  each change, the game's next buffer waiting behind thousands of mesh uploads (`seasons-mesh.json`, 2026-12-09).
+  Leaf thinning (`effects/seasons/ThinnedLeaves`, `LeafThinning`): `MixinSpriteLoader` stitches the block atlas with
+  three thinned copies of each leaf texture (named `leaves`, with gaps, not translucent: 25/45/65% of its pixels gone,
+  in 2x2 blobs from its gaps, nested, so holes survive mipmaps), and a leaf block's quads are swapped for a copy's
+  while its chunk is built; past 40% bare some blocks lose their leaf quads altogether, inside the crown first
+  (neighbors read from the section's region), as thinned faces alone left crowns solid at range.
+  Thinning leaves also shade their neighbors' corners less (`MixinBlockModelLighterCache`, where vanilla's lighter and
+  Indigo both read ambient occlusion), or a trunk inside a bare crown stayed nearly black.
+  Settings: Season Options holds what follows any provider (thinning, falling leaves, windstorms); its `simulated`
+  group (`SimulatedSeasonOptions`) the calendar, lengths, temperature and colors, which the seasons mods do
+  themselves. Thinning and falling leaves need a place in the year: `ISeasonalInformation.yearPlace()` (simulated's
+  `Place`; Serene's cycle ticks, `SeasonCalendar.fromCycle`; Ecliptic's solar term and day in it, `fromSolarTerm`),
+  at a day's resolution so chunks rebuild once a day (`SeasonalTintHandler`).
+  Falling leaves (`effects/seasons/LeafFall`, `MixinFallingParticlesLeavesBlock` on the game's chance a display tick
+  drops one): up to about 4.6x while a patch thins, 0.2x once bare (`seasonOptions.seasonalFallingLeaves`), times
+  `1 + 3 * wind²` (the wind's strength at the block as a share of a full storm's, `SceneWind.strength`, with Wind
+  Blows Particles), capped at 30% a sample (a late autumn gale reaches it). `tinted_leaves` and `pale_oak_leaves` are in `wind_blown`, so they drift.
+  Windstorms (`runtime/weather/Windstorms`, `seasonOptions.enableWindstorms`): 30% of autumn days and 35/15/3% of early/mid/late spring's, a
+  dry storm's wind for 3-8 game hours from the clock alone (shared), with any seasons provider, and on 8% of any days
+  with none (`NO_SEASONS_CHANCE`: before, players with no seasons never had one);
+  `Wind.tick` takes the larger of it and the rain's wind, and gusts come closer together. The
+  block comes from `SectionCompiler.compile`'s loop (`MixinSectionCompiler`, both of NeoForge's overloads) and the
+  quads from `SimpleModelWrapper.getQuads` (`MixinSimpleModelWrapper`), not `ModelBlockRenderer`: Fabric API's renderer
+  redirects `tesselateBlock` to its own, which reads quads there too. Mods building chunks themselves or with
+  models of their own keep full leaves. Cutout quads only, and only with Fancy leaves (Fast draws leaves solid).
+  Sodium (`mixins/sodium`, `@Pseudo` mixins applied only with it installed, `DSurroundMixinPlugin.OPTIONAL`, handlers
+  taking only the game's types: nothing is compiled against Sodium): it colors grass and the biome-tinted leaves (oak,
+  jungle, acacia, dark oak, mangrove, vines) with providers of its own that never ask a tint source, so the season's
+  change is made to each corner's color once Sodium has blended it (`MixinSodiumBlendedColorProvider`: once a sample
+  was 16 calls a quad, a forest section 60% dearer); it copies each block's tint sources at the head of
+  `BlockColors.register`, before ours wraps them, so its adapter of them gets them wrapped (`MixinSodiumColorProviders`:
+  birch, spruce and mods' leaves stayed green); its level slice answers biome colors itself, so it notes the resolver
+  as `MixinClientLevel` does (`MixinSodiumLevelSlice`). Thinning: Sodium reads a model's quads through
+  `SimpleModelWrapper.getQuads` too, so only the block being built is noted, from its block renderer
+  (`MixinSodiumBlockRenderer`: the section's level as it is prepared, each block in `renderModel`, let go at release
+  and before the loader's mesh appenders), with its own Fancy/Fast flag; the leaf shade is lifted in its light data
+  (`MixinSodiumLightDataAccess`, the same `BlockState.getShadeBrightness` call). Its hooks are optional
+  (`OptionalHook.SODIUM_*`), its classes loaded at the hook check so a Sodium that changed them shows; checked with
+  Sodium 0.9.4 on both loaders (`neoforge/run-pack/sodium`, `fabric/run-pack/sodium`, `runClientPack -Ppack=sodium`;
+  BENCHMARKS.md, 2026-12-22). Grass stays per block: a grass
+  color resolver (as Serene Seasons does) cost the same under Sodium, which refills its color cache each build, and made
+  vanilla's season change dearer, its tint cache cleared (2026-12-21).
 - Low-end stand-ins (both platforms, IDE configs too): `runClientPotatoCpu` (4 logical CPUs, 2 GB heap),
   `runClientPotatoFill` (3840x2160 window, a slower GPU's load per pixel), `runClientPotato` (both). The Gradle tasks
   pin the CPUs with `scripts/run-affinity.ps1`; after an IDE launch run it by hand (see the script).
@@ -320,6 +431,26 @@ is known of 26.4.
   `IWeatherSimulation`) can't be asked for by itself: it throws, and startup validation reports it, as it would be a
   second instance. Static `ContainerManager.resolve` remains only in
   static helpers, mixin support and codec-created objects, where nothing can inject.
+- Lifetimes (`lib/Lifetimes`, from the 1.12.2 line's): what the client keeps says how long it lives. A cache is
+  `Lifetimes.perWorld(name, ...)` (let go as the player's level ends: a dimension change, or leaving) or
+  `perSession` (as the connection ends); an action is `Lifetimes.onWorldEnd` / `onSessionEnd`. A handler overrides
+  `AbstractClientHandler.onWorldEnd()` (run by `Handlers`, each guarded as its tick is) rather than keeping its last
+  level and comparing it. `eventing/ClientState` is the one place that ends them, at the start of the client tick
+  (before the handlers tick at its end): the level's as `Minecraft.level` is another or gone (a dimension change
+  raises neither connect nor disconnect: the player is never missing in between), the connection's after
+  `IClientDisconnect`. Moved onto it 2026-12-21: wind debris, clouds, window frost, world actors, lightning,
+  footprints, the light level overlay, and ground fog and heat haze, whose fields had kept the last level's columns
+  between two dimensions with fog or haze. `Lifetimes.watch` names a count of what something keeps.
+- What leaked before (here and on the 1.12.2 line), so it isn't written again: a singleton keeping the last level it
+  read from (the clouds' covers, the level oracle's cache: at the title screen they held it, and through its
+  connection every level of it); particles the game drops with the level kept in a list of ours; a key made new each
+  chunk build or each call (a mod's block states, the quad lists a model hands out) in a map that is never emptied;
+  a `WeakHashMap` whose values hold their keys; anything keyed by objects a mod makes new for each level it joins.
+- Every static collection field, and every collection field of a handler or of a class the container keeps one of
+  (what `registerSingleton` and `resolve` are handed, and what those ask for in their constructors), carries
+  `@Lifetime` (`lib/Lifetime`: `GAME`, `WORLD`, `SESSION` or `BOUNDED`, with a `note` saying what lets it go or holds
+  it down; `BOUNDED` needs one), or `LifetimeAnnotationTests` fails naming it: the question a leak comes from is
+  answered as the field is written. From the 1.12.2 line's; the 180 fields there were got their labels 2026-12-21.
 - `ConfigServices` is handed by `BlockLibrary`/`BiomeLibrary` to the `BlockInfo`/`BiomeInfo` they build.
   `BiomeLibrary` resolves the condition evaluator lazily: evaluator → `BiomeVariables` → biome library is a cycle.
 - Shaders: one `effects/ModShader` per `RenderPipeline` (`SoftParticles.SHADER` and `FLAME_SHADER`,
@@ -415,7 +546,10 @@ is known of 26.4.
   pass:
   - Soft particles are drawn inside the open pass, so they read the previous frame's depth, copied in the particle lights
     phase: there is no gap to copy this frame's in, with Improved Transparency off. The copy is one frame old in a fast
-    turn; the fade hides most of it. With it on they read this frame's, copied before its stages
+    turn; the fade hides most of it. It is made only while something reads it: soft particles about, in view or not
+    (`DepthDemand`: each says so as it ticks, or turning toward one would show a frame of hard edges; a new one that
+    isn't a `SoftPuffParticle` calls `SoftParticles.keepDepth()` in its `tick`), or lights or streaks that frame (timer
+    `Scene Depth`). With it on they read this frame's, copied before its stages
     (`SoftParticles.captureBeforeTransparency`), and so does everything else that reads the copy: point lights, ground
     fog, dust. That copy also goes back to the main target before our effects draw, or mist in the depth hides clouds and
     weather behind it in a hole of its shape. So all of them see solid things only: with it on, clouds, rain and fog
@@ -479,7 +613,12 @@ is known of 26.4.
   into the three ambient ones by `@MovedFrom`); every sound `blocks.json` plays, and the waterfalls, has a category too. A sound's category is its `sounds.json` tag
   (`sound/VolumeCategories`); every sound `biomes.json` plays has one (a test checks), the player's own aside, which
   play on the Players slider (their factories). At 0, `BiomeSoundHandler` doesn't play a category's loops and calls at all
-  (`VolumeCategories.isSilenced`), as footstep accents aren't worked out. Footsteps also gather untagged steps (`sound/FootstepSounds`): every block's step sound (gathered in `SoundLibrary.reload`),
+  (`VolumeCategories.isSilenced`), as footstep accents aren't worked out. Biome Tracks (`soundOptions.enableBiomeTracks`)
+  turns the scanned biomes' loops off (`generateBiomeSounds`), the calls and the PLAYER and VILLAGE sounds staying;
+  they stand aside for AmbientSounds (`FeatureConflict.BIOME_TRACKS`) in the dimensions it plays in only:
+  `lib/compat/AmbientSoundsCompat` asks its engine's `getDimension(level)` by reflection each scan (its `silent`
+  fallback, a `mute` dimension, a dimension or its own volume at 0, no engine: silent, ours play); its setting has no
+  `[Off]` mark (`settings()` leaves it out), as they still play there. From 1.12.2. Footsteps also gather untagged steps (`sound/FootstepSounds`): every block's step sound (gathered in `SoundLibrary.reload`),
   `entity.*.step`, sounds a `sounds.json` gives `"ds_volume_category": "footsteps"`, and the accents
   `StepAccentGenerator` marks (armor accents play equip sounds). Each has a slider on the game's Music & Sounds page
   (`MixinSoundOptionsScreen`). No `SoundSource` constant: the class tweaker's `extend-enum` works on Fabric only, as
@@ -522,6 +661,32 @@ is known of 26.4.
   A particle's `tick` isn't always on the client thread: Particle Core ticks particles on several threads at once, and
   Async Particles on a worker. So `tick` touches no shared state unguarded, and no `level.getRandom()` (fine in a
   constructor): an unguarded map in `WaterFoam` crashed with Particle Core (#213).
+- Wind blown debris (2026-12-15): `processing/WindDebrisHandler` lifts pieces from plants tagged
+  `wind_debris_{petals,litter,blades,twigs}` (`BlockEffectTags`) in a disc upwind of the player, as often as the wind
+  there lifts the kind (`effects/debris/DebrisKind`: per-kind thresholds on `SceneWind.strength`; a breeze lifts
+  nothing, its strongest gusts only petals), up to 300 at once (`weatherOptions.windDebrisDensity`), the oldest lying
+  ones faded first. How a piece moves (`DebrisMotion`: flying, sliding, lying, floating, fading; a wall takes the wind
+  from it, so it slides down and rests at the foot) and turns (`DebrisTumble`) are pure, seeded and Java 8 style for the
+  1.12.2 port; `effects/particles/WindDebris` only hands them the wind and the world. It does its own collisions:
+  `Particle.move` sets a private `stoppedByCollision` the first time a fall is stopped and never moves it again. On
+  water it rides `WaterSurface` (shared with `WaterFoam`). Rings and leaves handed over are queued for the handler's
+  tick, as a particle's tick may be off the client thread. Falling leaves in the `effects/settles` particle tag are
+  marked in `MixinParticleEngine` and handed over by `MixinParticle` (any particle class whose tick is like vanilla's `FallingParticle`, Biomes O' Plenty's too) where they land or touch water
+  (`OptionalHook.LEAVES_SETTLE`, `particleTweaks.leavesSettle`). Drawn in vanilla's translucent layers, so the overlay's
+  Wind Debris row is the handler's tick and the pieces' ticks (`DebrisParticle.takeTickNanos`, through
+  `AbstractClientHandler.otherNanos`), not their drawing: an own pipeline's GPU row would time a few hundred quads,
+  nothing, and timing each piece's extract would cost about what it measures (`/dsprofile` has them by kind). Tumbleweeds break off dead bushes (`tumbleweeds` block tag) from
+  `TumbleweedMotion.START` (0.35), up to 8 (`MAX_TUMBLEWEEDS`, by density, never none), each player's own like the
+  debris: `effects/debris/TumbleweedMotion` (pure, as `DebrisMotion`: rolling, bumping, hopping a ledge, bouncing,
+  stopping in a lull; broken against a wall, on water or after 45-75 s), `effects/particles/Tumbleweed` (three crossed
+  planes of the bush's texture, each turned to face the camera) hands its break-up to the handler, which makes its
+  twigs as debris. Plant scraps a dust devil or waterspout throws out (`VortexDebris`) are offered the same way
+  (`drainThrown`): taken while there is room, they go on as debris from where they are and the scrap is removed; not
+  taken, they fall as before. `DebrisCap` (pure, tested) holds the cap: fading pieces counted, room kept for each
+  tumbleweed's twigs, the oldest settled faded first. Both kinds extend `effects/particles/DebrisParticle` (look, light,
+  fade, tick timing, exposure the handler reads again a few a tick, as `Shelter` is client thread only), hand things
+  over through `lib/collections/BoundedQueue`s, and share `DebrisCollisions` (the game's collisions only where the way isn't all air or liquid).
+  `scripts/bench/wind-debris.json` holds a gale over a meadow, a cherry grove and a desert.
 - World actors (`effects/actors`, run by `processing/WorldActorHandler`; dust devils, snowspouts (both `GroundVortex`, a
   `Style` each), waterspouts, firespouts, wisps and apparitions so far):
   client-side things that move through the world, no entities. Every player in a world sees the same ones:
@@ -533,7 +698,7 @@ is known of 26.4.
   rule replaces, a plain 0 removes), dimensions through `worldActors` in `dimensions.json`. A sound that follows one
   needs a range to match its size: a factory volume over 1 carries it further without making it louder (a waterspout
   drifting past 22 blocks was silent). Conditions are evaluated at the
-  player, so a script on the player's own state would make players disagree. `/dsactor [kind] [seed]` summons one ahead (a seed gives the same one every time, as the bench scenes do; without one, the reply names the seed picked).
+  player, so a script on the player's own state would make players disagree. `/dsactor [kind] [seed] [bearing]` summons one ahead (a seed gives the same one every time; without one, the reply names the seed picked). A bearing (compass degrees) has a vortex drift that way rather than with the day's wind, whose day is the level's game time: it goes on while the time of day is held, so a bench scene that left it out saw its vortices go another way each launch.
   Apparitions are the one kind not made of particles: the game's villager model posed by us and written into a
   `QuadWriter` through `ApparitionRenderer`'s own `VertexConsumer` (depth pass, then color), its textures a
   villager's of its biome and a seeded profession, layered in the shader (`ApparitionLook`), drawn from
@@ -551,18 +716,46 @@ is known of 26.4.
   start, the ground its biome is read at, how one is made) and its class: a whirl extends `VortexActor` (life, break-up,
   sound) and gives what is under its foot and what it shows; its particles follow the funnel with a `FunnelOrbit`.
 - Target portrait (`gui/overlay/TargetPortraitOverlay`): framed by height and width (`headBlocks`), with horses set by hand. A mob's effects aren't sent to clients, only the particles of the visible ones, so `TargetEffects` matches those back by color or type.
+- Grids around the player go through `lib/scanner`: `ColumnRing` (columns in slots that wrap as the camera moves, a
+  square or a disc; the columns entering and leaving worked out row by row, flags for the columns told of a change,
+  rows refreshed in turn) under the ground fog, heat haze and precipitation columns; `SectionWindow` (16-cubed
+  sections in a box, dirty ones scanned nearest first) under the window frost and light level overlay; `BiomeCells`
+  (an average over biome cells, each counted by its blocks) under the biome fog and heat haze. A new one starts there
+  rather than with its own copy. What each reads per column stays its own: the ground differs on purpose (fog walks
+  under canopies, rain rises over unmarked solid blocks, shelter and frost take the heightmap as it is).
 - Random block effects: one `effects/systems/RandomBlockEffectSystem` (one effect per block), sampling where
   `RandomBlockSampler` says: vanilla's near (16) and far (32) triangular spreads, 667 each a tick, which also play the
   blocks' sounds; past 32, an effects-only tail out to `blockEffectRange`, kept only where the inner spreads fall short
   of it, so the rate a block falls smoothly with distance (`RandomBlockSamplerTests`). `/dsprofile` recordings carry
   the rate by distance for `jfr-summary.py` to compare.
+  The near and far samples are the game's own: `MixinClientLevel` (an argument change at `doAnimateTick`'s call to
+  `Block.animateTick`, `OptionalHook.DISPLAY_TICK_SAMPLES`) hands each block vanilla's display tick reads, the same
+  spreads around the same block, to `DisplayTickSamples`, and the system takes them the next tick instead of reading
+  them again (from 1.12.2's 025749ce). Where none came (the hook missing, another mod replacing the loop, the game
+  paused) it draws its own; the diagnostics overlay's `[Random]` line says whose.
 - Mixin plugin (`mixinutils/DSurroundMixinPlugin`) skips mixins whose target belongs to a mod that isn't installed
   (currently Cloth Config).
 - Features that turn themselves off for another mod are listed in `lib/platform/FeatureConflict` (checked with
   `isBlocked()`), not by skipping mixins: it logs them at startup and feeds the diagnostics overlay and `/dsconflicts`.
   A new one needs a `dsurround.conflict.<name>` entry in `en_us` (a test checks).
+  The player can have one not stand aside (the other mod's own turned off; the feature's own setting then decides): its id (`beach_waves`) in
+  `compatibilityOptions.useOursAnyway`, a `List<String>` property (the config's one list type, `StringListValue`)
+  shown as a toggle for each conflict whose mod is installed (`@ToggleList(ConflictOverrideChoices.class)`), or
+  `/dsconflicts override <id> true`; presets set the whole list. `isBlocked()` follows the list at once, so ask it each
+  time rather than keeping its answer. A conflict read once at start is `Overriding.RESTART` (the list as it was at
+  start); one where both at once break something (two sound processors, a crashing draw, two calendars) is `NEVER`.
+  The setting's `@Comment` names every conflict that isn't `LIVE` (a test checks). `FeatureConflict.settings()` lists
+  the config paths a conflict turns off; the config screen (`ClothAPIFactory`, which tracks each property's path)
+  puts a red `[Off: <mod>]` after their names and a line in their tooltips (a test checks the paths are booleans).
+  Both follow the Use Ours Anyway toggle as it is flipped, before saving: Cloth asks each entry's requirement as it
+  draws the name every frame, and the marked entries' always-true requirement brings the name's mark up to date. Profiles leave the list out, as they
+  do text: their conflicts show what it did.
   Effects a shader pack keeps off are listed in `lib/compat/ShaderPackFeature`, which `/dsconflicts` reports while one
   is in use (those switched on in the config); a new one needs a `dsurround.shader_pack.<name>` entry (a test checks).
+  It also lists what the fail-safes did this session (`lib/logging/FailSafes`, from 1.12.2): what a `RenderFailSafe`
+  turned off (taken out again by its `reset`), and every error a `LogThrottle` lets through (so `Guard`s, rule
+  failures, handler and entity effect errors), in the log's words, the first 10 kept. A new fail-safe that turns a
+  feature off records it with `FailSafes.turnedOff`; one logging through a `LogThrottle` is recorded already.
 - Script definitions (`dsconfigs/scripts.json`, any namespace; `config/ScriptDefinitionLoader`, `lib/scripting/ScriptDefinitions`):
   `constants`, `biome` and `conditions` sections, names written bare and used as `def.NAME` / `def.name()`. Loaded at
   VERY_HIGH, before the biome library checks its rules; ours first, a later file's name replaces (logged, whatever its
@@ -572,6 +765,18 @@ is known of 26.4.
   take no arguments, may use each other (compiled in dependency order; loops and unknown or other-section names are
   reported and left out with what uses them); one of constants and pure functions folds to a constant. Names ignore
   case, as every script name does. `ConfigFuzz` skips the file; `ScriptDefinitionsTests` fuzzes it.
+  `ExecutionContext`'s caches of compiled scripts are one object each reload replaces whole, once the engine has the
+  new definitions (`Compiled`); a compile keeps its result in the caches it took as it began. Clearing shared maps, a
+  compile on another thread that had checked the definitions were current could store an old result after the
+  clearing, kept until the next reload (`ExecutionContextReloadTests`; found in OreLib 3.7.0's copy, 2026-12-20).
+  An unknown name's error suggests the nearest known one, code names and `def.` names alike (`engine/NameSuggestions`,
+  from OreLib 3.7.0: within a quarter of the name's length in edits, ignoring case): "Unable to locate variable
+  'diurnal.isDayy' (did you mean 'diurnal.isDay'?)", and for a call `RpnConverter` names the function ("Unexpected
+  '(': Unable to locate function 'math.sqr' (did you mean 'math.sqrt'?)").
+  A `Float` from the game (a function's result, a variable's value: `Call`, `Variable`) reaches scripts as the
+  decimal it reads as (`ScriptHelpers.fromGame`/`decimalOf`, `Double.parseDouble(Float.toString(f))` without the
+  text, `GameFloatTests`): widened, a jungle's 0.95F was 0.949999988 and failed `biome.getTemperature() >= 0.95`, 0.4F
+  failed `<= 0.4`, and every game value failed `==` against the number it shows as. Hand floats over as they are.
 - Tags in `dsconfigs/tags/<registry>/...` are client-side tag definitions. Reference other tags with `#`
   (`#c:is_cold`); a plain `c:` entry is a mistake (a test checks).
   Tagging a biome's kind stops `BiomeEffectsAnalyzer` (music, loops, grass) for it altogether, so whatever else that
@@ -636,8 +841,19 @@ is known of 26.4.
     `renderLevel`, the render thread waited for it), for that camera and partial tick, read from the drops packed once a
     tick (`PackedDrops`) and only those inside the view's edges (`PrecipitationRenderer.Sides`); the `IWorldRender` handler uploads and draws them, or writes them on the
     render thread when the camera differs (a mod drawing the level again) or the build isn't done after
-    `DropMeshes.WAIT_NANOS` (2 ms; a starved thread made frames wait 10-30 ms; timed as "- Waiting for Quads"). The tick discards a build before the drops,
-    or what they left, change. The step may read only
+    `DropMeshes.WAIT_NANOS` (2 ms; a starved thread made frames wait 10-30 ms; timed as "- Waiting for Quads"). The
+    rain, snow and motes are built in shares (`DropMeshes.PARTS`: 3, one fewer for each CPU under five; split by work,
+    a mote counted as its grains, `PrecipitationRenderer.shareStart`) on as many `dsurround-PrecipitationQuads` threads
+    and drawn as one (`MeshDraw`'s array `draw`); a share not done in time is written on the render thread alone, and its
+    thread told to stop (checked every 64 drops; a stopped share is never drawn), or it built on into the next frame,
+    whose start waited for it. The tick discards a build before the drops, or what they left, change, stopping every
+    share first. The CPU draws a mote 4 grains (`DustMotes.CPU_GRAINS`; 16 cost 1.2 ms even in shares, BENCHMARKS.md
+    2026-12-16), written as 1.12.2's line writes them. Dust (puffs and motes) and snow blown out of the cylinder come back in on
+    the far side, as high over the ground there as they were (`PrecipitationField.WRAP_INSIDE`): removed and made anew,
+    up to 78% gathered downwind, and a storm looked into was a quarter to half as thick. Rain lands before it is blown
+    out (53% downwind at most), so it isn't wrapped. Anything that would come back in out of the top or bottom of the
+    cylinder goes, and rain and snow above its top go as dust does: held at the edge, or kept, they made a sheet of
+    flakes overhead as the camera came down (seen in game, 2026-12-16). The step may read only
     the columns and `Wind.Snapshot`; what needs the world it leaves as questions that `finish` answers. Tests use
     `tick`, which is both at once.
   - Drops stop at `LevelColumns.groundHeight`: the `MOTION_BLOCKING` heightmap, raised where a block above it is solid as
@@ -662,14 +878,31 @@ is known of 26.4.
     the same clouds: they drift with `runtime/weather/UpperWind` and change shape by the game time alone (never a
     session's ticks or the player's wind), and each cell's cover follows the biome under it. Quads are kept in 4x4-cell
     `CloudSections`, rebuilt only where cells changed (at most every `SECTION_TICKS`), positions from an anchor cell so
-    they survive the grid moving; uploaded as they are (`POSITION_TEX_COLOR`). 1.21.1's Cloud Distance option
+    they survive the grid moving, each section in slots of its own (`CloudArena`, a settled and a changing one: a
+    rebuild copies and uploads only the sections built; packed once a third is free), as `POSITION_TEX_COLOR`. Each
+    slot's used part is drawn as a run of its own in one `multiDrawIndexed` (OpenGL has it); without a multi-draw
+    (Vulkan on AMD's driver) every slot is drawn whole in one draw, the room zeros that draw nothing, as a draw a slot
+    cost 0.2 ms of CPU. In a storm most cells change each turn, so the changed sections found every `SECTION_TICKS`
+    are over half of them: they are queued nearest the camera first and built over the next `SPREAD_TICKS`, a share
+    each frame (`CloudSections.queue`/`drain`, the share counted from the queuing frame's partial tick), and a pack
+    reuses a spare buffer (allocating one each time was its 1-3 ms). Only a new grid is built at once. Timer
+    `- Sections`, under `Clouds`, which times building and drawing.
+    1.21.1's Cloud Distance option
     (`weatherOptions.cloudDistance`) isn't here: vanilla's is.
   - Per dimension (`dimensions.json`): `particleWeather`, `simulateWind`, `groundFog` and `dynamicClouds`, guessed when
     absent (`DimensionInfo.drawsOwnWeather`/`drawsOwnClouds`: NeoForge's custom weather and clouds renderers for the
     dimension; sky light). The sea level is the server's (sent in `CommonPlayerSpawnInfo` since 1.21.2), and below it
     by 8 blocks is underground (`BiomeScanner`), so a `seaLevel` rule is needed only where a dimension's noise settings
     give one that doesn't fit its ground. Up to 1.21.1 the client always had 63, and a low-lying modded dimension
-    played cave sounds everywhere (#118).
+    played cave sounds everywhere (#118). `sunAngle` (degrees, noon 0, midnight 180) holds the sun for a dimension whose
+    sun never moves, for every effect of ours: they all read it through `DayCycle.getCelestialAngle` (the day cycle, so
+    the `diurnal.*` variables and the clock, fog, frost, heat haze, clouds, halos, rainbows, the aurora), which asks
+    `DayCycle.fixedSunAngle` (set by `DimensionOracle`) first; the clock's hours and minutes come from it too
+    (`MinecraftClock.timeOfDay`), its days from the game's time. The Twilight Forest never sets the game's sun angle,
+    whose default is noon, and draws a dark starry sky with no sun or moon: it is held at 180 (1.12.2's fixed 81 read
+    as sunset forever). Nothing of the game's reads it. `halos: false` turns the sun's halo and sun dogs off in a
+    dimension whose sky has no sun drawn (the Twilight Forest's; held at midnight the diagnostics said "sun down", but
+    a mod's sun angle could put it up), as on 1.12.2.
   - `/dsweather` holds the storm strength, the wind's speed and direction, a ground fog thickness, and the clouds'
     coverage and thickness (`clouds 0-100 [thickness]`) for testing;
     disconnecting clears them.
@@ -688,8 +921,41 @@ is known of 26.4.
   - Window frost (`effects/frost`, run by `processing/WindowFrostHandler`): on the outside of glass
     (`effects/frosted_windows` tag; `effects/windows` is all glass, for rain streaks), independent of particle weather.
     Drawn in `IWorldRender.WINDOW_FROST`, its depth tested in the shader against a copy of what the main pass left.
-    "Outside" uses the `MOTION_BLOCKING` heightmap, then sky light on either side (`canSeeSky` is only sky light 15,
-    which a glass roof doesn't reduce).
+    "Outside" asks `Shelter.hasRoof` (the heightmap, then `Roofs`: a tree over the window isn't a roof); under a roof,
+    the side the open sky is nearer straight out from, within `FrostFaces.SKY_REACH` (4), through open blocks; only
+    then sky light on either side, which glass doesn't dim, so a hut lit through its other windows reads as bright as
+    its eaves (`canSeeSky` is only sky light 15, which a glass roof doesn't reduce either). Two styles (`weatherOptions.windowFrostStyle`): Overall, grown in from the
+    edges over the whole pane (`FrostRenderer.grown`), and Frame (the default; `FrameFrost`, pure, tested): a band along the window's
+    edges from a soft minimum of their distances (rounded corners), the middle never frosting, and snow on the sill,
+    whose line the shader works out from the vertex color's channels (sides, height over the bottom, packing).
+    `/dsweather frost 0-100` holds an amount to look at either.
+  - Heat haze (`effects/heathaze`, run by `processing/HeatHazeHandler`, ported from the 1.12.2 line; the package's
+    `package-info.java` has the whole): the scene copied and redrawn over itself bent by rising noise, one screen pass
+    drawn last of our effects (`IWorldRender.HEAT_HAZE`), so weather, fog and particles waver too. Everywhere, the
+    stronger of `heatHaze` in `dimensions.json` (the Nether's 1) and in `biomes.json` (deserts and badlands 1, lush
+    ones 0.6, savannas 0.4), averaged over 41x41 columns and scaled by sun, storm, clouds and sky light
+    (`HeatHazeConditions`, with `ISeasonalInformation.getWetSeason`: Serene Seasons' tropical wet season); and over
+    lava, fluids at 1000 K or more (`lib/platform/FluidTemperature`, which each platform sets: NeoForge's `FluidType`,
+    Fabric API's `FluidVariantAttributes`) and magma near the camera in any dimension (`HeatField`, kept up from
+    `IBlockUpdates` and `IChunkLoad`, handed to the shader as a texture, `HeatGrid`). Off under water or lava, with a
+    shader pack, and in the Low preset. `/dsweather haze 0-100|clear`; `scripts/bench/heat-haze.json`.
+    Each hot column also keeps whether its hot air is under the sky (`HotColumns`: any sky light over the surface, or
+    beside a fall's foot); with the camera out in the open (sky light 8 or more at the eyes,
+    `HeatHazeHandler.OPEN_SKY_LIGHT`) the pass is drawn for those only (`HeatField.hasSurfaces`), in a cave, a closed
+    building or the Nether for any. The field's band reaches 32 to 39 blocks under the eyes, so cave lava under the
+    ground drew the pass over the whole screen for nothing (found on 1.12.2's seasons bench, 2026-12-10; here the plains
+    at night: 0.25 ms of GPU at 1080, 1.3 at 4K). Lava deeper in a cave isn't hazed seen from its mouth.
+
+## Reviews
+- A broad review (of the code base, a feature, a release) covers each of these, each reviewer told which, beside what
+  it was asked for: correctness; threading (the client thread, the section compilers, the sound threads, the voice
+  chat's); the two loaders (common code reaching a loader's classes; a mixin target that differs on NeoForge; all three
+  compile); lifetimes and leaks (what is kept across ticks, levels and connections, and what lets it go;
+  `clientLeakCheck`, `lib/Lifetimes`, `@Lifetime`); names other mods rely on, and the names ours rely on in theirs
+  (reflection in `lib/compat`, mixin targets and the optional hooks, the voice chat and shader pack APIs);
+  performance (per tick, per frame, per section built). A finding says which. From the 1.12.2 line's.
+- Leaks rarely look wrong where they are written: follow what is kept from where it is put to where it is let go,
+  through a dimension change, a disconnect and a resource reload.
 
 ## Environment gotchas
 - Git Bash mangles backslash escapes inside heredocs passed to Python (`'\\'`, `§`, `\s`): use the Edit/Write
@@ -706,7 +972,7 @@ is known of 26.4.
 
 ## Branches
 - `main`: the 26.x line, on 26.3 (NeoForge 26.3.0.119 to build and run, 26.3.0.101+ for players, Architectury 22.0.5, Cloth Config 26.3.159; NeoForge's
-  client launch class is `net.neoforged.fml.startup.Client`). 5.2.0 is the latest release (tag `26.3-5.2.0`); the 26.x line has the
+  client launch class is `net.neoforged.fml.startup.Client`). 5.3.0 is the latest release (tag `26.3-5.3.0`); the 26.x line has the
   realistic aurora, which 1.21.11 doesn't (see Versions). Never rebase it.
   - It came from `OreCruncher/26.2`, the 26.2 port, started from 0.4.5 and carrying 0.4.6 through 0.4.9, moved to 26.3
     and merged into `main` for 5.1.0. Up to then `main` was the 1.21.1 line, which is why its history holds 0.4.9's

@@ -18,13 +18,15 @@ import org.orecruncher.dsurround.eventing.ISkyRender;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
+import org.orecruncher.dsurround.runtime.oracle.IDimensionOracle;
 import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 
 /**
  * The sun's halo and sun dogs (see {@link HaloConditions}): in cold biomes, where it would snow, while it isn't
  * snowing, under a clear sky (with the mod's clouds drawn, fading as they spread), on some stretches of the day. In the
- * Overworld (any dimension with its sky); drawn as part of the sky
+ * Overworld (any dimension with its sky), unless its dimension config turns them off (halos: the Twilight Forest's sky
+ * has no sun); drawn as part of the sky
  * ({@link HaloRenderer}), so the world and the clouds hide it, and dimmed by fog as the aurora is. Drawn in blocks with
  * Sky style Blocky. Not while an Iris shader pack is in use.
  */
@@ -38,6 +40,7 @@ public class HaloHandler extends AbstractClientHandler {
     private final FogHandler fogHandler;
     private final ILevelOracle levelOracle;
     private final CloudHandler cloudHandler;
+    private final IDimensionOracle dimensions;
 
     private float strength;
     private float prevStrength;
@@ -46,12 +49,14 @@ public class HaloHandler extends AbstractClientHandler {
     private String status = "none";
 
     public HaloHandler(IWeatherSimulation weatherSimulation, ISeasonalInformation seasons, FogHandler fogHandler,
-                       ILevelOracle levelOracle, CloudHandler cloudHandler, Configuration config, IModLog logger) {
+                       ILevelOracle levelOracle, CloudHandler cloudHandler, IDimensionOracle dimensions,
+                       Configuration config, IModLog logger) {
         super("Halo Handler", config, logger);
         this.weatherSimulation = weatherSimulation;
         this.seasons = seasons;
         this.fogHandler = fogHandler;
         this.levelOracle = levelOracle;
+        this.dimensions = dimensions;
         this.cloudHandler = cloudHandler;
 
         ISkyRender.EVENT.register(this::renderSky);
@@ -69,6 +74,9 @@ public class HaloHandler extends AbstractClientHandler {
         var blocked = SkyEffects.blocked(options.sky.enableHalos, HaloRenderer.isAvailable(), level);
         if (blocked != null) {
             this.status = blocked;
+        } else if (!this.dimensions.halos()) {
+            // A sky with no sun for them to ring (the Twilight Forest's)
+            this.status = "none in this dimension";
         } else if (this.seasons.getPrecipitationAt(player.blockPosition()) != Biome.Precipitation.SNOW) {
             this.status = "not a cold biome";
         } else if (this.weatherSimulation.intensity() > 0F) {

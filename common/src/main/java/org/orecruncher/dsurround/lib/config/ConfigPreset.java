@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.lib.config;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -321,6 +322,11 @@ public record ConfigPreset(String id, @Nullable String name, @Nullable String de
                 case Boolean b -> new JsonPrimitive(b);
                 case Number n -> new JsonPrimitive(n);
                 case Enum<?> e -> new JsonPrimitive(e.name());
+                case List<?> list -> {
+                    var array = new JsonArray();
+                    list.forEach(name -> array.add(name.toString()));
+                    yield array;
+                }
                 default -> new JsonPrimitive(value.toString());
             });
         }
@@ -410,6 +416,19 @@ public record ConfigPreset(String id, @Nullable String name, @Nullable String de
      * A value from the file as the property's type, or null if it isn't one the property can have.
      */
     static @Nullable Object convert(ConfigElement.PropertyValue<?> property, JsonElement value) {
+        if (property instanceof ConfigElement.StringListValue list) {
+            // A list of names, the whole list: a preset replaces it. Tidied here, as names in another case aren't out
+            // of range.
+            if (!(value instanceof JsonArray array))
+                return null;
+            var names = new ArrayList<String>(array.size());
+            for (var element : array) {
+                if (!(element instanceof JsonPrimitive name) || !name.isString())
+                    return null;
+                names.add(name.getAsString());
+            }
+            return list.clamp(names);
+        }
         if (!(value instanceof JsonPrimitive primitive))
             return null;
         return switch (property) {

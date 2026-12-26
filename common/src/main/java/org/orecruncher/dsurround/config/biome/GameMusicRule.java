@@ -69,7 +69,7 @@ public final class GameMusicRule {
             return Optional.empty();
 
         return Optional.of(new BiomeConfigRule(Script.TRUE, Optional.of(COMMENT), 0, false, List.of(), false, false,
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), acoustics, List.of()));
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), acoustics, List.of()));
     }
 
     // A track already offered isn't offered again under other conditions, which would double its weight

@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 /**
  * Types of SoundEvent acoustics that can be defined for biome.  The play of these sounds is in
@@ -35,6 +36,7 @@ public enum SoundEventType {
      */
     MUSIC("music");
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<String, SoundEventType> BY_NAME = Arrays.stream(values()).collect(Collectors.toMap(SoundEventType::getName, (category) -> category));
     public static final Codec<SoundEventType> CODEC = Codec.STRING.comapFlatMap(DataResult.partialGet(BY_NAME::get, () -> "unknown sound event type"), d -> d.name);
 

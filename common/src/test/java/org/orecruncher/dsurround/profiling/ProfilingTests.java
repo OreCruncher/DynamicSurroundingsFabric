@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipInputStream;
@@ -455,7 +456,7 @@ public class ProfilingTests {
         }
         recorder.join();
 
-        var text = ProfileSummary.of(file).text("storm");
+        var text = ProfileSummary.of(file, List.of()).text("storm");
         assertTrue(text.length() <= ProfileSummary.LIMIT, text.length() + " characters");
         assertTrue(text.startsWith("Dynamic Surroundings profile: storm, "), text);
         assertTrue(text.contains("GPU: Test GPU/PCIe/SSE2 (discrete; OpenGL, driver 4.6.0 Test Driver 1.2.3)"), text);
@@ -515,6 +516,21 @@ public class ProfilingTests {
 
         var text = summary.text("weather");
         assertTrue(text.contains("Clouds 0.36/0.03 (9%/2%), Clouds build 0.00/0.18 (0%/9%)"), text);
+    }
+
+    @Test
+    void aPartIsNamedForItsEffectWhicheverOrderTheyWereRead() {
+        // A second's timers share a timestamp, and a recording file hands those back in any order: the part read first
+        var summary = new ProfileSummary(List.of("Clouds", "- Build", "Weather", "- Sheets"));
+        summary.frame(new ProfileSummary.FrameSecond(100, 10, 12, 14, 4, 2));
+        summary.timer("- Sheets", 0.001, 0.25);
+        summary.timer("Weather", 0.30, 0.13);
+        summary.timer("- Build", 0.001, 0.18);
+        summary.timer("Clouds", 0.36, 0.03);
+
+        var text = summary.text("weather");
+        assertTrue(text.contains("Weather sheets 0.00/0.25"), text);
+        assertTrue(text.contains("Clouds build 0.00/0.18"), text);
     }
 
     @Test
@@ -691,6 +707,36 @@ public class ProfilingTests {
     }
 
     @Test
+    void aSourcesWritesRunOneAtATime() throws InterruptedException {
+        // JFR's periodic thread and the recording's own, as it ends, both run a sampled source's write
+        var inside = new AtomicInteger();
+        var most = new AtomicInteger();
+        var source = ProfileRecording.Source.sampled(ParticlesEvent.class, () -> {
+            most.accumulateAndGet(inside.incrementAndGet(), Math::max);
+            try {
+                Thread.sleep(2);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            inside.decrementAndGet();
+        }, () -> {
+        }, () -> {
+        });
+        var write = Objects.requireNonNull(source.write());
+        Runnable writes = () -> {
+            for (int i = 0; i < 20; i++)
+                write.run();
+        };
+        var a = new Thread(writes);
+        var b = new Thread(writes);
+        a.start();
+        b.start();
+        a.join();
+        b.join();
+        assertEquals(1, most.get());
+    }
+
+    @Test
     void aRecordingHasTheParticles() throws Exception {
         var file = this.folder.resolve("test.jfr");
         var recorder = new Thread(() -> {
@@ -719,17 +765,27 @@ public class ProfilingTests {
                 .filter(e -> e.getEventType().getName().equals("dsurround.Particles"))
                 .toList();
         assertFalse(events.isEmpty());
-        long ticks = 0;
+        // The recording takes its second on a thread of its own, which can come between a tick and its particles, or
+        // between a particle's count and its time: one second then has a particle or three fewer, and the next the
+        // more (the recording's last a few fewer). The counting itself is exact (particlesAreCountedByKindTheModsApartFromAllOthers), so
+        // only that the counts reach the events, each second's within a tick's particles.
+        long ticks = 0, ticked = 0, frames = 0, extracted = 0;
         for (var event : events) {
             assertEquals("ProfilingTests$TestParticle", event.getString("type"));
-            long eventTicks = event.getLong("ticks");
-            assertEquals(3 * eventTicks, event.getLong("ticked"));
-            assertEquals(3 * eventTicks * 20_000, event.getDuration("tickTime").toNanos());
-            assertEquals(3 * event.getLong("frames"), event.getLong("extracted"));
-            assertEquals(3 * event.getLong("frames") * 5_000, event.getDuration("extractTime").toNanos());
-            ticks += eventTicks;
+            long eventTicked = event.getLong("ticked");
+            long eventExtracted = event.getLong("extracted");
+            assertEquals(3 * event.getLong("ticks"), eventTicked, 3);
+            assertEquals(eventTicked * 20_000, event.getDuration("tickTime").toNanos(), 20_000);
+            assertEquals(3 * event.getLong("frames"), eventExtracted, 3);
+            assertEquals(eventExtracted * 5_000, event.getDuration("extractTime").toNanos(), 5_000);
+            ticks += event.getLong("ticks");
+            ticked += eventTicked;
+            frames += event.getLong("frames");
+            extracted += eventExtracted;
         }
         assertTrue(ticks > 0);
+        assertEquals(3 * ticks, ticked, 3, "particles lost between seconds");
+        assertEquals(3 * frames, extracted, 3, "particles lost between seconds");
         // Not recording any more
         assertFalse(ParticleSamples.isRecording());
     }
@@ -840,6 +896,113 @@ public class ProfilingTests {
         } finally {
             BlockQuerySamples.stop();
         }
+    }
+
+    @Test
+    void sectionBuildsAreCountedOnceAndOnlyWhileRecording() {
+        SectionBuildSamples.stop();
+        SectionBuildSamples.take();
+        // Not recording: nothing counted, no clock read for the season work
+        SectionBuildSamples.buildStarted();
+        assertEquals(0L, SectionBuildSamples.workStarted());
+        SectionBuildSamples.buildEnded();
+        var taken = SectionBuildSamples.take();
+        assertEquals(0L, taken.sections() + taken.sampledSections());
+
+        SectionBuildSamples.start();
+        try {
+            // NeoForge's overload inside the vanilla one: one build
+            SectionBuildSamples.buildStarted();
+            SectionBuildSamples.buildStarted();
+            SectionBuildSamples.buildEnded();
+            SectionBuildSamples.buildEnded();
+            taken = SectionBuildSamples.take();
+            assertEquals(1L, taken.sections() + taken.sampledSections());
+
+            // A stop part way through still ends the build it timed, and the next isn't counted
+            SectionBuildSamples.buildStarted();
+            SectionBuildSamples.stop();
+            SectionBuildSamples.buildEnded();
+            SectionBuildSamples.buildStarted();
+            SectionBuildSamples.buildEnded();
+            taken = SectionBuildSamples.take();
+            assertEquals(1L, taken.sections() + taken.sampledSections());
+        } finally {
+            SectionBuildSamples.stop();
+        }
+    }
+
+    @Test
+    void seasonWorkIsTimedInOneSectionInEightAndOnlyInsideABuild() {
+        SectionBuildSamples.start();
+        try {
+            SectionBuildSamples.take();
+            // Outside a build (a particle's color, on this thread): not counted
+            SectionBuildSamples.colorEnded(SectionBuildSamples.workStarted());
+            assertEquals(0L, SectionBuildSamples.take().colorCalls());
+
+            // Two whole rounds of sampling, wherever this thread's count stood: two sampled, in every build a color, a
+            // leaf block's stage and its six faces' quad lists, counted only in the sampled two
+            int builds = 2 * SectionBuildSamples.SAMPLE_EVERY;
+            for (int i = 0; i < builds; i++) {
+                SectionBuildSamples.buildStarted();
+                SectionBuildSamples.colorEnded(SectionBuildSamples.workStarted());
+                SectionBuildSamples.thinningEnded(SectionBuildSamples.workStarted());
+                for (int face = 0; face < 6; face++)
+                    SectionBuildSamples.thinningList();
+                SectionBuildSamples.buildEnded();
+            }
+            // Outside a build, a list isn't counted either
+            SectionBuildSamples.thinningList();
+            var taken = SectionBuildSamples.take();
+            assertEquals(2L, taken.sampledSections());
+            assertEquals(builds - 2L, taken.sections());
+            assertEquals(2L, taken.colorCalls());
+            assertEquals(2L, taken.thinningBlocks());
+            assertEquals(12L, taken.thinningLists());
+            assertTrue(taken.colorNanos() >= 0L && taken.thinningNanos() >= 0L);
+            assertTrue(taken.sampledBuildNanos() >= taken.colorNanos() + taken.thinningNanos());
+        } finally {
+            SectionBuildSamples.stop();
+        }
+    }
+
+    @Test
+    void sectionBuildEventsAreInTheRecording() throws Exception {
+        var file = this.folder.resolve("test.jfr");
+        var recorder = new Thread(() -> {
+            try {
+                ProfileRecording.record(file, Duration.ofSeconds(2), environment());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+        recorder.start();
+        // Builds as the chunk builders would make them, a few a tick
+        while (recorder.isAlive()) {
+            for (int i = 0; i < 4; i++) {
+                SectionBuildSamples.buildStarted();
+                SectionBuildSamples.colorEnded(SectionBuildSamples.workStarted());
+                SectionBuildSamples.buildEnded();
+            }
+            Thread.sleep(50);
+        }
+        recorder.join();
+
+        var events = RecordingFile.readAllEvents(file).stream()
+                .filter(e -> e.getEventType().getName().equals("dsurround.SectionBuilds"))
+                .toList();
+        assertFalse(events.isEmpty());
+        long sections = 0, sampled = 0, colors = 0;
+        for (var event : events) {
+            sections += event.getInt("sections");
+            sampled += event.getInt("sampledSections");
+            colors += event.getLong("colorCalls");
+        }
+        assertTrue(sections > 0);
+        assertTrue(sampled > 0);
+        // One color a build, timed only in the sampled ones
+        assertEquals(sampled, colors);
     }
 
     @Test
@@ -1060,7 +1223,7 @@ public class ProfilingTests {
                     .map(p -> p.getFileName().toString())
                     .sorted()
                     .toList();
-            assertEquals(List.of("AuroraEvent.java", "BlockQueriesEvent.java", "EnhancedSoundsEvent.java", "EnvironmentEvent.java", "FeatureEvent.java", "FramesEvent.java", "HandlerTickEvent.java", "ModEvent.java", "ParticlesEvent.java", "ProfileRecording.java", "ProfileSummary.java", "RandomBlockSamplesEvent.java", "RealisticAuroraEvent.java", "RenderTimerEvent.java"), users);
+            assertEquals(List.of("AuroraEvent.java", "BlockQueriesEvent.java", "EnhancedSoundsEvent.java", "EnvironmentEvent.java", "FeatureEvent.java", "FramesEvent.java", "HandlerTickEvent.java", "ModEvent.java", "ParticlesEvent.java", "ProfileRecording.java", "ProfileSummary.java", "RandomBlockSamplesEvent.java", "RealisticAuroraEvent.java", "RenderTimerEvent.java", "SectionBuildsEvent.java"), users);
         }
     }
 }

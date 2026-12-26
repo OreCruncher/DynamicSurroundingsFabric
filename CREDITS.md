@@ -129,6 +129,10 @@ Others:
 
 * S: [coyote barks and howls](https://www.freesound.org/people/dkaufman/sounds/256533/) by [dkaufman](https://www.freesound.org/people/dkaufman/) | License: Creative Commons 0
 
+*dsurround:jackal*
+
+* S: [Lupulella mesomelas & Corvus albus, 2022-09-24 18h25, Dinokeng, a](https://commons.wikimedia.org/wiki/File:Lupulella_mesomelas_%26_Corvus_albus,_2022-09-24_18h25,_Dinokeng,_a.mp3) by [JMK](https://commons.wikimedia.org/wiki/User:JMK) | License: [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Modified: three calls cut, filtered, denoised, levels matched; the clips are under the same license
+
 *dsurround:biome.village.rooster*
 
 * S: [Village ambience rooster and light birds with wind .wav](https://www.freesound.org/people/Ramston/sounds/331442/) by [Ramston](https://www.freesound.org/people/Ramston/) | License: Creative Commons 0
@@ -226,6 +230,10 @@ Others:
 *dsurround:eagle*
 
 * S: [Bald Eagle Calls / Chirps](https://freesound.org/people/Kinoton/sounds/832476/) by [Kinoton](https://freesound.org/people/Kinoton/) | License: Creative Commons 0 | Modified: four phrases cut, high-passed, highs softened, levels matched
+
+*dsurround:fish_eagle*
+
+* S: [VISARENDE.mp3](https://freesound.org/people/dawidsounds/sounds/130501/) by [dawidsounds](https://freesound.org/people/dawidsounds/) | License: Creative Commons 0 | Modified: three phrases cut, filtered, denoised, gated between calls, highs softened, levels matched
 
 *dsurround:wolf*
 

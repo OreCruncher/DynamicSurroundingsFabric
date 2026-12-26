@@ -9,6 +9,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
 import org.orecruncher.dsurround.Constants;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -91,9 +92,11 @@ public enum BiomeTrait {
     CONIFEROUS("coniferous"),
     DECIDUOUS("deciduous");
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<String, BiomeTrait> BY_NAME = Arrays.stream(values()).collect(Collectors.toMap(BiomeTrait::getName, (category) -> category));
     public static final Codec<BiomeTrait> CODEC = Codec.STRING.comapFlatMap(DataResult.partialGet(BY_NAME::get, () -> "unknown biome trait"), d -> d.name);
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<String, BiomeTrait> mapper = new HashMap<>();
 
     static {

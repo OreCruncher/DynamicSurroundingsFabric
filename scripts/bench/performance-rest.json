@@ -3,10 +3,11 @@
 // is built by its commands on a stage they clear and floor at the player's feet, the same each run whatever the ground
 // was: a wide lava pool just ahead (south) for flame jets (they are short and rare, so it takes many blocks to keep
 // some burning), and water sources 18 blocks up falling to the floor beyond it, in sunflower plains so it isn't where
-// the plains scenes (rain, crowd) are found. The crowd is in plains.
+// the plains scenes (rain, crowd) are found. The crowd is in plains. The dust is drawn as motes, the default, set in
+// its runs as the bench folders' configs differ (Fabric's had motes, NeoForge's puffs).
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",
@@ -104,7 +105,13 @@
     },
     "dust": {
       "biome": "minecraft:desert",
+      // Facing south with the wind held across the view, so every repeat sees the same storm: a wind left to wander
+      // once put twice the motes in view in one repeat as in the other, before dust blown out came back in upwind
+      "yaw": 0,
+      "pitch": 5,
       "commands": [
+        "dsweather wind direction E",
+        "dsweather wind speed 100",
         "time set 6000",
         "season set mid_summer"
       ],
@@ -172,12 +179,16 @@
     },
     {
       "label": "dust-default",
-      "scene": "dust"
+      "scene": "dust",
+      "settings": {
+        "weatherOptions.precipitation.dustStyle": "MOTES"
+      }
     },
     {
       "label": "dust-range20",
       "scene": "dust",
       "settings": {
+        "weatherOptions.precipitation.dustStyle": "MOTES",
         "weatherOptions.precipitation.precipitationRange": 20
       }
     }

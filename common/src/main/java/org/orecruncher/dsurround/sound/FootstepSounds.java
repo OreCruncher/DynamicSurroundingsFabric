@@ -7,6 +7,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -35,8 +36,10 @@ public final class FootstepSounds {
     private static final Pattern ENTITY_STEP = Pattern.compile("entity\\..+\\.step(_[a-z0-9_]+)?");
 
     // The block step sounds and those sounds.json files put among the footsteps, as of the last reload
+    @Lifetime(value = Lifetime.Scope.GAME, note = "replaced on each reload")
     private static volatile Set<Identifier> steps = Set.of();
     // Footstep accents played, until the game lets go of them
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "weak keys: each accent let go as the game drops its sound")
     private static final Set<SoundInstance> ACCENTS = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     private FootstepSounds() {
@@ -80,7 +83,15 @@ public final class FootstepSounds {
      * Whether a sound, by its id, is a footstep, given the block step sounds and the tagged ones
      */
     static boolean isStep(Identifier id, Set<Identifier> steps) {
-        return steps.contains(id) || ENTITY_STEP.matcher(id.getPath()).matches();
+        return steps.contains(id) || isEntityStep(id.getPath());
+    }
+
+    /**
+     * A mob's own step sound. Asked for each sound playing while a category's volume is turned down: the pattern runs
+     * only for a path that could match it, which most don't
+     */
+    private static boolean isEntityStep(String path) {
+        return path.startsWith("entity.") && path.contains(".step") && ENTITY_STEP.matcher(path).matches();
     }
 
     /**

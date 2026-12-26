@@ -12,7 +12,7 @@
 // See README.md for the format.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",
@@ -26,7 +26,7 @@
   "record": 45,
   "repeats": 2,
   "settingSets": {
-    "quiet": {"soundOptions.ambientVolumeScaling": 0}
+    "quiet": {"soundOptions.categoryVolumes.biomes": 0, "soundOptions.categoryVolumes.animals": 0, "soundOptions.categoryVolumes.blockAmbience": 0}
   },
   "scenes": {
     "sound-open": {

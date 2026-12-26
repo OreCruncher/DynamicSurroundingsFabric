@@ -36,6 +36,7 @@ import org.orecruncher.dsurround.effects.QuadWriter;
 import org.orecruncher.dsurround.effects.RenderFailSafe;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.compat.IrisCompat;
 
 import java.util.List;
@@ -74,6 +75,7 @@ public final class LightningRenderer {
     /**
      * All of them, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(CHANNELS, GLOW);
 
     public static final RenderTimer RENDER_TIMER = new RenderTimer("Lightning");
@@ -287,8 +289,11 @@ public final class LightningRenderer {
         var arrival = channel.arrival();
         int depth = channel.depth();
         // Nothing of it lit yet
-        if (strike.channelBrightness(depth, arrival[0], age) * seen < MIN_LIGHT)
+        float first = strike.channelBrightness(depth, arrival[0], age);
+        if (first * seen < MIN_LIGHT)
             return;
+        // Past the leader a channel is lit the same all along it: worked out once, not for each point
+        boolean leader = strike.inLeader(age);
         float width = CORE_HALF_WIDTH * (float) Math.pow(BRANCH_WIDTH, depth);
 
         float sideX = 0F, sideY = 0F, sideZ = 1F;
@@ -312,7 +317,7 @@ public final class LightningRenderer {
             float taper = depth == 0 ? 1F : 1F - 0.6F * along;
             float fade = depth == 0 ? 1F : 1F - 0.85F * along;
             float half = Math.max(width * taper, distance * MIN_CORE_ANGLE) * HALO;
-            float light = strike.channelBrightness(depth, arrival[i], age) * seen * fade;
+            float light = (leader ? strike.channelBrightness(depth, arrival[i], age) : first) * seen * fade;
 
             float lx = px - sideX * half, ly = py - sideY * half, lz = pz - sideZ * half;
             float rx = px + sideX * half, ry = py + sideY * half, rz = pz + sideZ * half;
@@ -505,8 +510,11 @@ public final class LightningRenderer {
             return;
         var arrival = channel.arrival();
         int depth = channel.depth();
-        if (strike.channelBrightness(depth, arrival[0], age) * seen < MIN_LIGHT)
+        float first = strike.channelBrightness(depth, arrival[0], age);
+        if (first * seen < MIN_LIGHT)
             return;
+        // Past the leader a channel is lit the same all along it: worked out once, not for each point
+        boolean leader = strike.inLeader(age);
         float width = CORE_HALF_WIDTH * (float) Math.pow(BRANCH_WIDTH, depth);
         int layers = LAYER_WIDTH.length;
         // Each layer's last corners, left then right, and alpha
@@ -528,7 +536,7 @@ public final class LightningRenderer {
             float taper = depth == 0 ? 1F : 1F - 0.6F * along;
             float fade = depth == 0 ? 1F : 1F - 0.85F * along;
             float half = Math.max(width * taper, distance * MIN_CORE_ANGLE) * HALO;
-            float light = strike.channelBrightness(depth, arrival[i], age) * seen * fade;
+            float light = (leader ? strike.channelBrightness(depth, arrival[i], age) : first) * seen * fade;
             if (light < MIN_LIGHT)
                 light = 0F;
             for (int l = 0; l < layers; l++) {

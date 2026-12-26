@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.Constants;
@@ -66,7 +67,7 @@ public class WaterStepEffectSystem extends AbstractEffectSystem {
 
     @Override
     public boolean isEnabled() {
-        return this.config.waterfallOptions.enableWaterfalls && this.config.waterfallOptions.enableFroth;
+        return this.config.waterfallOptions.enableWaterfalls && WaterfallEffect.frothOn();
     }
 
     @Override
@@ -81,12 +82,20 @@ public class WaterStepEffectSystem extends AbstractEffectSystem {
     }
 
     private static boolean isWaterStep(Level world, BlockPos pos) {
-        return TAG_LIBRARY.is(FluidTags.WATERFALL_SOURCE, world.getFluidState(pos)) && WaterfallColumn.isStep(world, pos);
+        return isWaterStep(world, pos, world.getFluidState(pos));
+    }
+
+    /**
+     * With the fluid at {@code pos} already in hand: a scan passes its block state's, rather than the world being read
+     * again (twice for water) for every block scanned. Most blocks hold no fluid, which settles it at once
+     */
+    private static boolean isWaterStep(Level world, BlockPos pos, FluidState fluid) {
+        return !fluid.isEmpty() && TAG_LIBRARY.is(FluidTags.WATERFALL_SOURCE, fluid) && WaterfallColumn.isStep(world, pos, fluid);
     }
 
     @Override
     public void blockScan(Level world, BlockState state, BlockPos pos) {
-        if (isWaterStep(world, pos)) {
+        if (isWaterStep(world, pos, state.getFluidState())) {
             if (!this.hasSystemAtPosition(pos))
                 this.systems.put(pos.asLong(), new WaterStepEffect(world, pos));
         } else {

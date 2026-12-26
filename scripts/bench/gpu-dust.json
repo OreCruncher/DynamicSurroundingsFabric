@@ -1,9 +1,11 @@
 // A dust storm with its puffs built on the CPU against made on the GPU (weatherOptions.precipitation.gpuDrops), at the
 // default range (14) and High's (20). The scene is performance-rest.json's dust storm: a desert at noon in midsummer,
 // a full storm held by the weather profile. The rain and snow are tried in gpu-drops.json. See README.md for the format.
+// Drawn as puffs (dustStyle), set in every run as the bench folders' configs differ, so the numbers follow on from
+// those before motes became the default; dust-motes.json compares the two styles.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",
@@ -18,7 +20,13 @@
   "scenes": {
     "dust": {
       "biome": "minecraft:desert",
+      // Facing south with the wind held across the view, so every repeat sees the same storm: a wind left to wander
+      // once put twice the motes in view in one repeat as in the other, before dust blown out came back in upwind
+      "yaw": 0,
+      "pitch": 5,
       "commands": [
+        "dsweather wind direction E",
+        "dsweather wind speed 100",
         "time set 6000",
         "season set mid_summer"
       ],
@@ -26,12 +34,18 @@
     }
   },
   "runs": [
-    {"label": "dust-14-cpu", "scene": "dust", "settings": {"weatherOptions.precipitation.gpuDrops": false}},
-    {"label": "dust-14-gpu", "scene": "dust", "settings": {"weatherOptions.precipitation.gpuDrops": true}},
+    {"label": "dust-14-cpu", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "PUFFS", "weatherOptions.precipitation.gpuDrops": false
+    }},
+    {"label": "dust-14-gpu", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "PUFFS", "weatherOptions.precipitation.gpuDrops": true
+    }},
     {"label": "dust-20-cpu", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "PUFFS",
       "weatherOptions.precipitation.precipitationRange": 20, "weatherOptions.precipitation.gpuDrops": false
     }},
     {"label": "dust-20-gpu", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "PUFFS",
       "weatherOptions.precipitation.precipitationRange": 20, "weatherOptions.precipitation.gpuDrops": true
     }}
   ]

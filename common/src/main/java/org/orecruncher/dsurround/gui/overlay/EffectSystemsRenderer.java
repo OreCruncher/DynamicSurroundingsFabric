@@ -9,6 +9,7 @@ import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.processing.AreaBlockEffects;
 
@@ -37,6 +38,7 @@ public final class EffectSystemsRenderer {
     private static final int BOX_ALPHA = 0x40;
     private static final float OUTLINE_WIDTH = 1F;
 
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "filled anew for each effect labeled")
     private static final List<String> LINES = new ArrayList<>();
 
     private EffectSystemsRenderer() {

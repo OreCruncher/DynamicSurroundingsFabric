@@ -33,7 +33,9 @@ import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.QuadWriter;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -83,20 +85,23 @@ public final class ApparitionRenderer {
     /**
      * All of them, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(DEPTH, COLOR);
 
     public static final RenderTimer RENDER_TIMER = new RenderTimer("Apparitions");
 
     // Two draws for each one drawn in a frame, as each has its own textures, and a draw's buffer is written once a frame
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "one pair per apparition drawn at once, as many as there have been at most; apparitions are capped")
     private static final List<MeshDraw[]> DRAWS = new ArrayList<>(1);
     private static final ModelWriter WRITER = new ModelWriter();
     @Nullable
     private static QuadWriter quads;
-    // The villager model, made from the models the game has now: made again when they are reloaded
+    // The villager model, made from the models the game has now: made again when they are reloaded. The set it was
+    // made from is only compared, so held weakly: held, the reloaded game's old set of models stayed until the next
+    // apparition, which may never come
     @Nullable
     private static ModelPart model;
-    @Nullable
-    private static EntityModelSet madeFrom;
+    private static WeakReference<EntityModelSet> madeFrom = new WeakReference<>(null);
 
     private ApparitionRenderer() {
     }
@@ -197,9 +202,9 @@ public final class ApparitionRenderer {
 
     private static ModelPart model() {
         var models = Minecraft.getInstance().getEntityModels();
-        if (model == null || madeFrom != models) {
+        if (model == null || madeFrom.get() != models) {
             model = models.bakeLayer(ModelLayers.VILLAGER);
-            madeFrom = models;
+            madeFrom = new WeakReference<>(models);
         }
         return model;
     }

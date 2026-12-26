@@ -3,6 +3,8 @@
 
 package org.orecruncher.dsurround.profiling;
 
+import org.orecruncher.dsurround.lib.Lifetime;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +58,7 @@ public final class ParticleSamples {
     record Second(long ticks, long frames, List<Taken> types) {
     }
 
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one a particle class of ours, the rest counted together")
     private static final Map<String, Counters> BY_TYPE = new ConcurrentHashMap<>();
     private static final Counters OTHER = counters(OTHERS);
     private static final ClassValue<Counters> OF_CLASS = new ClassValue<>() {

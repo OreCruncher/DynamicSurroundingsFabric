@@ -18,6 +18,13 @@ label averaged over the repeats; `--spread` adds the lowest and highest); `pytho
 
 Without `-Pscenario`, `runClientBench` is a plain client in the bench folder, for marking scenes.
 
+With Sodium: `-Psodium` adds it (Modrinth, `sodium_<platform>_version`) to any dev client, the bench's included, and
+`python scripts/bench-chain.py --gradle-arg=-Psodium` runs a whole chain with it, which also checks that every optional
+hook applies beside it (a development run stops at the first that doesn't). Its results go in the same folder as
+those without; the manifest's `renderingMods` names it (as `sodium@<version>`, Iris or Oculus too), and
+`bench-summary.py` prints it, as its frame times don't compare with the game's own: run a chain without it on the same
+commit to compare. The scenes' mod list (`modChangesSinceScenes`) shows it added; their biomes are checked anyway.
+
 A scenario run that never reaches the bench is stopped, and the task fails: a loader's error screen (a mod's missing
 dependency, on NeoForge or Fabric) comes before any of our code runs, and would wait there for good. Until the game's
 log says `Bench: running`, the Gradle task watches it for the loaders' failures, and gives up after 10 minutes
@@ -29,7 +36,7 @@ steps have time limits.
 ```jsonc
 {
   "world": "bench",            // folder in saves; made if missing (creative, cheats on)
-  "seed": 20261030,            // seed to make it with
+  "seed": 20261208,            // seed to make it with
   "setup": ["gamerule advance_time false"],   // commands once the world is open
   "warmup": 15,                // seconds after the terrain is drawn, before recording
   "record": 60,                // seconds recorded a run
@@ -56,7 +63,9 @@ steps have time limits.
 - **Settings** are dotted config paths, as presets use. Before each run, every path any run sets is put back to what it
   was when the session started, so runs don't leak into each other, and again at the end; settings needing a restart are
   refused up front. A session killed partway leaves `bench-results/settings-to-restore.json`, and the next one puts those
-  back first.
+  back first. `/dsweather` holds (the storm's strength, wind, ground fog, heat haze, clouds, frost, rainbow) are let go
+  before each run and at the end too, so a scene that holds one sets it in its own commands; another scene's no longer
+  carries into it.
 - **Commands** are typed as the player would: the server's (`time`, `weather`, `gamerule`, `summon`) run on the
   built-in server with full permission, as the player and where they stand; the mod's (`dsweather ...`) on the client.
   1.21.11's gamerules are snake case (`advance_time`, `advance_weather`, `spawn_mobs`). A server command that fails
@@ -69,6 +78,33 @@ steps have time limits.
 - **Shot commands**: a scene's `"shotCommands"` run just before its screenshot, as `commands` are, and `"shotDelay"`
   is how many ticks the shot then waits for what they start to show (2 at least): `["dsweather lightning"]` with a delay
   of 6 to 10 catches a strike in the shot.
+- **Timed commands**: a scene's `"recordCommands"`, `[{"at": 10, "commands": ["dsseason late_autumn"]}]`, run that
+  many seconds into the recording, as `commands` are, for what a change costs as it happens: a new season rebuilds
+  every section in view (`seasons-mesh.json`). The manifest lists when each ran. A hitch shows in `bench-summary.py`'s
+  "p95 worst" (the worst second's 95th percentile) and "longest" frame columns.
+- **Window size a run**: a run's `"video": {"width": 3840, "height": 2160}` sets the window for it alone, and the
+  scenario's size comes back for the runs after it, so one scenario compares 1080p with 4K (`screen-passes.json`). A
+  screen smaller than the window may hold it back: the recording's width and height (`jfr-summary.py`'s "Recorded on")
+  say what it got.
+- **Made once**: a run with `"once": true` is made a single time, before every repeat of the others, wherever it is in
+  the list. The session's first run reads high (the game settling, longer GC pauses), and with A B, B A it is always
+  the first label's first repeat: give a scenario that compares frame spikes a throwaway first run
+  (`seasons-mesh.json`'s `prime`, which also generates its flight's terrain). A once-run's recording is in the results
+  like any other; leave its label out of comparisons.
+- **Render distance**: `"renderDistance"` in the scenario's `"video"`, or in a run's, sets it in chunks for those runs
+  (`seasons-far.json`); the session's own comes back at the end, so the next scenario isn't drawn farther.
+- **Dimension**: a scene's `"dimension": "minecraft:the_nether"` finds it there (`nether-haze.json`); the Overworld if
+  not given. Under a roof, where the heightmap is the roof, the player stands on the ground nearest a little above the
+  sea level (the Nether's lava sea's shores), on a sturdy block with room overhead and no fluid.
+- **Leak check**: `"leakCheck": {"dimensions": ["minecraft:the_nether", "minecraft:the_end"], "cycles": 2, "stay": 10,
+  "heapDump": true}` (each optional; these are the defaults; from the 1.12.2 line's) runs after the runs (a scenario
+  with one needs none): to each dimension and back to the overworld, `cycles` times, `stay` seconds in each, then out to
+  the title screen as the pause menu's button does. The manifest's `leakCheck` names the levels still in memory after
+  the dimension changes (any client level but the player's) and after leaving (any level), `passed`, the counts
+  `lib/Lifetimes` watches at each point (`sizes`), and the heap dump written when a level was left
+  (`leak-check.hprof`, a gigabyte or so; `scripts/HprofPaths.java` prints the shortest strong path from the garbage
+  collector's roots to each level left, or open it in Eclipse MAT or VisualVM). `leak-check.json` is the one `./gradlew :fabric:clientLeakCheck` (or `:neoforge:`)
+  runs, with no seasons mod, and fails on a level left.
 - **Boats**: a scene's `"boatSpeed"` keeps the boats near the player going around them, in blocks a tick, from the
   warm-up on, on the built-in server, as no one is there to row them (`boats.json`).
 - **Offset**: a scene's `"offset": [x, z]` has the player arrive that many blocks east and south of its place, on the
@@ -82,12 +118,14 @@ steps have time limits.
   `minecraft:block.beacon.ambient`), at places evenly through the shell from `minRadius` to `radius` (default 0 to 8);
   `volume` and `pitch` default to 1. Places and variants come from `seed`, so every run of a scene hears the same. A
   sound of volume 1 is heard out to 16 blocks, and one whose volume works out to 0 isn't played at all: the scenario's
-  `"volume"` sets the master volume for the session (0.05 is quiet). Each run's manifest says whether processing ran
+  `"volume"` sets the master volume for the session (0.05 is quiet; without it, 0.1). Each run's manifest says whether processing ran
   (`enhancedSounds`: not without a sound device, or with it off), `soundsPlayed`, and `soundsMuted` if the blocks'
   volume is 0. Enhanced sounds on or off, and the reverb rays and bounces, need a restart, so can't be compared in one
   scenario.
-- **Listening**: the scenario's `"musicVolume"` sets the music volume (0 stops what is playing too), for a scenario
-  listened to rather than measured (`rain-surfaces.json`). It stays set in the bench folder's options, as `"volume"`
+- **Listening**: the scenario's `"musicVolume"` sets the music volume (0 stops what is playing too; without it,
+  0.01), for a scenario listened to rather than measured (`rain-surfaces.json`). Without `"volume"` and
+  `"musicVolume"` every scenario plays at 10% master and 1% music, low for whoever wears the headset; the volume
+  changes nothing measured as long as it isn't 0. It stays set in the bench folder's options, as `"volume"`
   does. Each run's name shows in chat and over the hotbar as its warm-up starts, and a run's `"caption"` (its label if
   not given) under the recording's line at the top of the screen, through the warm-up and the recording: what is being
   captured, in a few words ("iron, roof above, surface sounds off").

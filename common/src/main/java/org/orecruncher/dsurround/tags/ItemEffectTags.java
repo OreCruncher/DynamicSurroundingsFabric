@@ -7,12 +7,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import org.orecruncher.dsurround.Constants;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.HashSet;
 
 public class ItemEffectTags {
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Collection<TagKey<Item>> TAGS = new HashSet<>();
 
     public static final TagKey<Item> AXES = of("is_axe");

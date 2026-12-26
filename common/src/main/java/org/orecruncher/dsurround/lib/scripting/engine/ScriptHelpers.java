@@ -5,6 +5,50 @@ package org.orecruncher.dsurround.lib.scripting.engine;
 
 public class ScriptHelpers {
 
+    // 10^0 to 10^22, each exact as a double
+    private static final double[] POWERS_OF_TEN = new double[23];
+
+    static {
+        POWERS_OF_TEN[0] = 1D;
+        for (int i = 1; i < POWERS_OF_TEN.length; i++)
+            POWERS_OF_TEN[i] = POWERS_OF_TEN[i - 1] * 10D;
+    }
+
+    /**
+     * A value from the game as scripts see it: a {@link Float} as the decimal it reads as ({@link #decimalOf}), the
+     * rest as they are. Every function's result and variable's value comes through here.
+     */
+    public static Object fromGame(Object value) {
+        return value instanceof Float f ? decimalOf(f) : value;
+    }
+
+    /**
+     * A float as the double nearest the decimal it reads as: 0.95F is 0.95, as the script's literal 0.95 is. Widened
+     * as it is, 0.95F is 0.949999988, so a jungle's temperature failed {@code >= 0.95}, 0.4F (0.400000006) failed
+     * {@code <= 0.4}, and any game value failed {@code ==} against the number it shows as. The same double as
+     * {@code Double.parseDouble(Float.toString(value))}, without the text: the shortest decimal of 6 to 9 significant
+     * digits that reads back as the float. An integer divided by an exact power of ten rounds once, to that decimal's
+     * nearest double. Outside some 1e-13 to 1e27 in size, where the exact powers of ten run out, the widened value
+     * (no game value comes near).
+     */
+    public static double decimalOf(float value) {
+        if (value == 0F || !Float.isFinite(value))
+            return value;
+        double widened = value;
+        int exponent = (int) Math.floor(Math.log10(Math.abs(widened)));
+        for (int digits = 6; digits <= 9; digits++) {
+            int shift = digits - 1 - exponent;
+            if (shift >= POWERS_OF_TEN.length || -shift >= POWERS_OF_TEN.length)
+                return widened;
+            double rounded = shift >= 0
+                    ? Math.rint(widened * POWERS_OF_TEN[shift]) / POWERS_OF_TEN[shift]
+                    : Math.rint(widened / POWERS_OF_TEN[-shift]) * POWERS_OF_TEN[-shift];
+            if ((float) rounded == value)
+                return rounded;
+        }
+        return widened;
+    }
+
     public static boolean toBoolean(Object value) {
         var result = tryToBoolean(value);
         if (result == null)

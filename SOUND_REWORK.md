@@ -237,3 +237,29 @@ made with it, so the gap was the uploader's missing grant, not IK's terms.
   Standalone basis" (no creative effort added); a pack playing it as biome music is the use a game makes of a track,
   so it was kept. Whether it is Kevin MacLeod's incompetech piece (CC BY 4.0) wasn't settled: incompetech's lists
   need a browser.
+
+## Savanna calls: sources searched (2026-12-09, 5.4.0)
+Savannas lost the coyote and the raptors (a red-shouldered hawk and a bald eagle, both North American) when their
+clear was taken out; the loops are South African (reinsamba's Marloth Park), so the calls wanted are a black-backed
+jackal at night and a tawny eagle by day.
+- Jackal: Freesound has golden jackals only (denkmal's in Greece, Babadeda's and djfroyd's in mountains), the wrong
+  species and continent. Wikimedia Commons has two black-backed jackals by JMK, CC BY-SA 4.0 (ShareAlike: our clips
+  would be CC BY-SA too, as the Seasons pack's Four Seasons is):
+  [Dinokeng, howling after sunset](https://commons.wikimedia.org/wiki/File:Lupulella_mesomelas_%26_Corvus_albus,_2022-09-24_18h25,_Dinokeng,_a.mp3)
+  (34.5 s, eleven howls at 0.8-2 kHz up to 26 dB over the floor, nothing under 200 Hz; recorded by a roost of over
+  40 pied crows, which may be heard) and
+  [Skeerpoort, calling at dusk](https://commons.wikimedia.org/wiki/File:Lupulella_mesomelas,_roep_met_skemer,_Skeerpoort,_2022-01-01,_a.mp3)
+  (12.9 s, one calling bout; low rumble and a thump at 4.2-4.8 s, a fiery-necked nightjar behind it).
+- Tawny eagle: none under a commercial-use license on Freesound or Commons. xeno-canto has some, but blocks scripted
+  requests (a JavaScript challenge), and its recordings are mostly CC BY-NC-SA; a person browsing would have to find
+  a CC BY or BY-SA one. MichiJung's golden eagles (CC BY 4.0) are a related eagle, but not a savanna bird.
+- Stand-in: the African fish eagle, the best-known call of the African bush, heard by rivers and lakes:
+  [dawidsounds' fish eagles, Ndumo, South Africa](https://freesound.org/people/dawidsounds/sounds/130501/) (CC0,
+  10.8 s, a duet's calls at 1-1.3 kHz up to 32 dB over the floor; something at 3-5 kHz, 8.3-10.4 s, may be another
+  bird).
+- Chosen and installed (2026-12-09): `jackal`, three of the Dinokeng clips, denoised (floor -12 dB) after the
+  filters (recipe `jackal`, CC BY-SA 4.0 as ShareAlike asks), at volume 0.3 like the wolf and owls; `fish_eagle`,
+  three phrases, filtered, denoised (-12 dB), gated between calls as the barred owl is and softened -6 dB above 2 kHz
+  (recipe `fish_eagle`): filters alone and the denoise alone left the background audible. Both have a pitch factory
+  (0.9-1.1). They play in a `SAVANNA` rule of their own after Animal calls, at half the call chance, since each is
+  the only call at its time of day (a quarter, first tried, was too rare: a fish eagle every 2.4 minutes at midday).

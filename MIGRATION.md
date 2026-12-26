@@ -102,3 +102,53 @@ link. Everything above still holds; new since snapshot 7:
 
 Plan: ship on 26.3, wait for NeoForge and Architectury, run `version-compat.py` again on the release, and start with
 the frame's order.
+
+### Release (checked 2026-12-09)
+
+26.4 came out 2026-12-08. `version-compat.py` gives the same list for the release as for snapshot 10: 60 of the mod's
+1174 classes don't link (the mod has grown since). Between snapshot 10 and the release nothing changed in
+`LevelRenderer`, the sky, weather, cloud, fog or OIT classes, or the shaders. So everything above still holds. Changed
+since then:
+
+- **Sounds.** `SoundEventListener.onPlaySound` takes a `boolean` as well, and `SimpleSoundInstance.forUI` lost its
+  volume and pitch overloads. The mod uses neither.
+- **Block sounds in detail.** `BlockSoundSet` (`world.level.block.sounds`) is a record of optional sound holders and
+  a registry (`BlockSoundSets`, `#block_sound_set` tags such as `sounds_wooden`). A state gives a `ResourceKey`
+  (`getSounds()`) or resolves it through a `LevelReader`, so the sets are world data, not constants. What sorts blocks
+  by sound type (`RainSurface`, `FootstepSounds`, `BlockInfoBuilder`, `SoundLibrary`'s step sounds, `/dsdump blocks`)
+  has to work from keys or tags and gather once the world's registries are in.
+- **Game data.** `ice_caves` is the only new biome. 38 new vanilla tags (ice caves and icicles, `pathfinding/*`,
+  `worldgen/biome/is_cave`), and `freeze_immune_entity_types` and `ignores_poison_and_regen` are gone. Data pack 129.
+- **Dependencies** were all out on 2026-12-09: Fabric API 0.169.3+26.4, NeoForge 26.4.0.4-beta (betas only),
+  Architectury 23.0.1, Cloth Config 26.4.162, Sodium, Iris and Simple Voice Chat. Serene Seasons, Ecliptic Seasons and
+  Biomes O' Plenty had none then. By 2026-12-24 (Modrinth, published 2026-12-12/13, all three loaders): Biomes O' Plenty
+  26.3.0.0.31 (a release; Glitchfiend's own numbering, listed for 26.4 only), Serene Seasons 26.1.2.0.13 (beta),
+  GlitchCore 26.3.0.0.6 and TerraBlender 26.3.0.0.10 (betas). So the NeoForge dev client and the bench's seasons
+  scenarios (Serene's `season set`) can run. Ecliptic Seasons still has none, so the Fabric dev client, which plays with
+  it, needs `-Pseasons=serene` or `-Pseasons=none` until it does.
+
+### 26.4.1 (checked 2026-12-24): the port's target
+
+26.4.1 came out 2026-12-17, and the port targets it rather than 26.4. `version-compat.py` gives 26.3 → 26.4.1 the same
+list as 26.3 → 26.4 (62 of the mod's 1258 classes don't link: the mod has grown since 2026-12-09, the list hasn't), and
+26.4 → 26.4.1 nothing. Its one new class is `ClearLevelChunkHeightmapsFix`, a datafixer for saved chunks' heightmaps;
+the mod reads only the heightmaps the client is sent, but glance at it in the decompiled source. Behavior changes in
+the hotfix aren't covered: look in the dev client once the port compiles.
+
+Dependencies for 26.4.1 on 2026-12-24 (Modrinth and NeoForge's maven): Fabric API 0.170.1+26.4.1, NeoForge
+26.4.1.5-beta (betas only), Architectury 23.2.3, Cloth Config 26.4.173, Mod Menu 22.0.0-rc.3, Sodium mc26.4-0.9.4,
+Iris 1.12.5+26.4.1, Simple Voice Chat 2.6.28 (beta), Plasmo Voice 2.2.1, Forge Config API Port 26.4.4, JEI 32.5.0.18
+(beta), and the Glitchfiend mods above. Several are listed for 26.4 only: check each loads on 26.4.1.
+
+Render passes in 26.4 (read from the jars 2026-12-25): `RenderPassDescriptor.Builder` takes a `RenderPassLayout` and
+attachments that say whether they load and store, with a `ClearValue` (color, depth, stencil) for a clear on load
+(`withAttachment(view, clear)`, `withAttachmentDontStore`, `withAttachmentDontLoad`, `withAttachmentDontLoadDontStore`);
+26.3's `withColorAttachment(view, Optional)` and `withDepthAttachment` are gone, so `GroundFogVolume`'s builder
+changes, and check the `createRenderPass` overloads the rest use (`ScreenPasses`, `MeshDraw`, `CloudRenderer`,
+`TexelBatches`, `LightLevelAtlas`). Vanilla uses them only
+in `executeOit`. Its frame's other clears still go through `CommandEncoder.clearColorAndDepthTextures` and
+`clearDepthTexture` (`GameRenderer.render` and `render3dHud`, the sky and clouds passes), which Vulkan still does as
+whole-image `vkCmdClearDepthStencilImage`/`vkCmdClearColorImage`, each followed by a memory barrier. They are
+most of Vulkan's extra GPU time at 4K, as every image stays in `VK_IMAGE_LAYOUT_GENERAL`, where AMD can't fast clear,
+and 26.4.1 keeps that (`RenderPassCache` ends every attachment in GENERAL): so a pass of ours clearing on load is no
+gain to count on in the port (it measured no better on 26.3; BENCHMARKS.md, 2026-12-25).

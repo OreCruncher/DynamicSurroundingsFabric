@@ -9,6 +9,7 @@ import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -35,6 +36,7 @@ import java.util.function.Function;
  */
 public final class CreditsFinder {
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final List<String> ROOT_FILES = List.of("CREDITS.md", "credits.md");
     static final String ASSET_FILE = "credits.md";
     // The id the game gives a pack from the resource pack folder (FolderRepositorySource)

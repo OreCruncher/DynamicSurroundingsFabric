@@ -7,12 +7,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import org.orecruncher.dsurround.Constants;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.HashSet;
 
 public class EntityEffectTags {
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Collection<TagKey<EntityType<?>>> TAGS = new HashSet<>();
 
     public static final TagKey<EntityType<?>> BOW_PULL = of("bow_pull");

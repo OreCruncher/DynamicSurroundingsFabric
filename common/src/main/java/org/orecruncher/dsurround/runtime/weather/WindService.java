@@ -15,6 +15,7 @@ import org.orecruncher.dsurround.eventing.IClientDisconnect;
 import org.orecruncher.dsurround.eventing.IClientTickEnd;
 import org.orecruncher.dsurround.eventing.ICollectDiagnostics;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.random.IRandomizer;
 import org.orecruncher.dsurround.lib.random.Randomizer;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
@@ -23,7 +24,8 @@ import java.util.Locale;
 
 /**
  * The one wind of the scene. Particle rain, snow and dust are carried by it, and other effects lean with it through
- * {@link SceneWind}. It blows with the storm, a light breeze between storms, and harder in a dust storm; it ticks
+ * {@link SceneWind}. It blows with the storm, a light breeze between storms, harder in a dust storm, and as hard as
+ * a storm in a windstorm ({@link Windstorms}: autumn and early spring, or now and then with no seasons); it ticks
  * whether or not particle rain is on, so the other effects have it either way.
  */
 public final class WindService {
@@ -34,11 +36,18 @@ public final class WindService {
     private final ISeasonalInformation seasons;
     private final IBiomeLibrary biomeLibrary;
     private final Configuration.WeatherOptions options;
+    private final Configuration.SeasonOptions seasonOptions;
     private final IDimensionOracle dimensionInformation;
     private final Wind wind = new Wind();
+    // The storm day last seen, its chance as last seen, and the chance of the day before it (see windstorm)
+    private long chanceDay = Long.MIN_VALUE;
+    private float dayChance;
+    private float yesterdayChance;
 
     public WindService(IWeatherSimulation weatherSimulation, ISeasonalInformation seasons, IBiomeLibrary biomeLibrary,
-                       Configuration.WeatherOptions options, IDimensionOracle dimensionInformation) {
+                       Configuration.WeatherOptions options, Configuration.SeasonOptions seasonOptions,
+                       IDimensionOracle dimensionInformation) {
+        this.seasonOptions = seasonOptions;
         this.dimensionInformation = dimensionInformation;
         this.weatherSimulation = weatherSimulation;
         this.seasons = seasons;
@@ -51,6 +60,8 @@ public final class WindService {
             this.wind.clearSet();
         });
         ICollectDiagnostics.EVENT.register(this::gatherDiagnostics);
+        // Another level's days are not this one's: its yesterday is not carried into the next level joined
+        Lifetimes.onWorldEnd(() -> this.chanceDay = Long.MIN_VALUE);
     }
 
     /**
@@ -102,7 +113,8 @@ public final class WindService {
      */
     static String diagnosticText(Wind wind) {
         return String.format(Locale.ROOT, "Wind: %.2f toward %s (%.0f)%s%s", wind.speed(), Wind.compassPoint(wind.bearing()),
-                wind.bearing(), wind.isGusting() ? " gusting" : "", wind.isSet() ? " (set)" : "");
+                wind.bearing(), wind.isGusting() ? " gusting" : "", wind.isSet() ? " (set)" : "")
+                + (wind.isWindstorm() ? " windstorm" : "");
     }
 
     private void tick(Minecraft client) {
@@ -124,7 +136,24 @@ public final class WindService {
                 && DustStorms.enabled(this.options)
                 && DustStorms.isDusty(this.seasons.getPrecipitationAt(at), level.getBiome(at).value(), this.biomeLibrary);
         this.wind.setReach(this.options.precipitation.precipitationRange);
-        this.wind.tick(rainLevel, level.isThundering(), dusty, level.getDefaultClockTime() / SharedConstants.TICKS_PER_GAME_DAY, RANDOM);
+        var clock = level.getDefaultClockTime();
+        var windstorm = this.seasonOptions.enableWindstorms ? this.windstorm(clock) : 0F;
+        this.wind.tick(rainLevel, level.isThundering(), dusty, windstorm, clock / SharedConstants.TICKS_PER_GAME_DAY, RANDOM);
         SceneWind.update(this.wind, pos.x, pos.z);
+    }
+
+    private float windstorm(long clock) {
+        var chance = Windstorms.chance(this.seasons.hasSeasons(), this.seasons.isSpring(), this.seasons.isAutumn(),
+                this.seasons.isEarly() ? 0 : this.seasons.isMiddle() ? 1 : 2);
+        // Yesterday's storm, blowing on past the day's turn, is judged by yesterday's chance as last seen: a seasons mod
+        // can't be asked where in the year yesterday was. Today's is asked each tick, so a season that arrives late
+        // (a seasons mod's sync after joining) corrects it. Joined in the middle of a day, yesterday's is today's
+        long day = Windstorms.dayOf(clock);
+        if (day != this.chanceDay) {
+            this.yesterdayChance = day == this.chanceDay + 1 ? this.dayChance : chance;
+            this.chanceDay = day;
+        }
+        this.dayChance = chance;
+        return Windstorms.strength(clock, chance, this.yesterdayChance);
     }
 }

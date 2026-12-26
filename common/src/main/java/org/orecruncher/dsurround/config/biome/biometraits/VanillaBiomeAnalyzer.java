@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.config.biome.biometraits;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.orecruncher.dsurround.config.BiomeTrait;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collections;
 import java.util.EnumSet;
@@ -21,6 +22,7 @@ import static org.orecruncher.dsurround.config.BiomeTrait.*;
  */
 public final class VanillaBiomeAnalyzer implements IBiomeTraitAnalyzer {
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Map<String, Set<BiomeTrait>> VANILLA_TRAITS = Map.<String, Set<BiomeTrait>>ofEntries(
             entry("plains", traits(OVERWORLD, PLAINS, TEMPERATE, SPARSE_VEGETATION)),
             entry("sunflower_plains", traits(OVERWORLD, PLAINS, TEMPERATE, FLORAL, SPARSE_VEGETATION)),

@@ -17,6 +17,8 @@ import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.effects.entity.EntityEffectInfo;
 import org.orecruncher.dsurround.eventing.IConfigChangedEvent;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
+import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.config.ConfigurationData;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.effects.IEntityEffect;
@@ -48,9 +50,12 @@ public class EntityEffectLibrary implements IEntityEffectLibrary {
     private final ITagLibrary tagLibrary;
     private final IModLog logger;
 
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one per entity type, cleared on each reload")
     private final Reference2ObjectOpenHashMap<EntityType<?>, Set<EntityEffectType>> entityEffects = new Reference2ObjectOpenHashMap<>();
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "entities in range only: the rest dropped each tick by cleanCache, all on disconnect")
     private final Int2ObjectOpenHashMap<EntityEffectInfo> entityInfoCache = new Int2ObjectOpenHashMap<>(128);
     // Reused by cleanCache()
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "emptied at the end of each cleanCache")
     private final IntArrayList toRemove = new IntArrayList();
 
     // An effect type that fails to produce for an entity is reported once per reload, not once per entity per tick
@@ -66,6 +71,7 @@ public class EntityEffectLibrary implements IEntityEffectLibrary {
         this.produceFailures = LogThrottle.oncePerKey(this.logger, "entity effect failures", "the next reload");
         this.effectFailures = LogThrottle.oncePerKey(this.logger, "entity effect errors", "the next reload");
         this.defaultInfo = EntityEffectInfo.createDefault(this.version);
+        Lifetimes.watch("Entity effects: entities", this.entityInfoCache::size);
 
         // Whether an effect type is produced depends on config, so cached entity info is rebuilt when it changes
         IConfigChangedEvent.EVENT.register(cfg -> this.invalidate());

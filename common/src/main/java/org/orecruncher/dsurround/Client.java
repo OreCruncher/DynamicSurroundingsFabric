@@ -58,9 +58,11 @@ import org.orecruncher.dsurround.lib.version.IVersionChecker;
 import org.orecruncher.dsurround.lib.version.VersionCheckException;
 import org.orecruncher.dsurround.lib.version.VersionChecker;
 import org.orecruncher.dsurround.lib.version.VersionResult;
+import org.orecruncher.dsurround.mixinutils.DSurroundMixinPlugin;
 import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.processing.Handlers;
 import org.orecruncher.dsurround.profiling.BenchHook;
+import org.orecruncher.dsurround.profiling.PerformanceAdvisor;
 import org.orecruncher.dsurround.profiling.ProfileFiles;
 import org.orecruncher.dsurround.runtime.ConditionEvaluator;
 import org.orecruncher.dsurround.runtime.IConditionEvaluator;
@@ -110,6 +112,8 @@ public final class Client {
         // on the event hook.  (ModMenu can trigger this when it looks for
         // the hook in our mod before we had a chance to initialize.)
         Config = ConfigurationData.getConfig(Configuration.class);
+        // The features the player has not stand aside for another mod that does them (their own settings decide)
+        FeatureConflict.setOverrides(() -> Config.compatibilityOptions.useOursAnyway);
         ModLog.setDebug(Config.diagnostics.enableDebugLogging);
         ModLog.setTraceMask(Config.diagnostics.traceMask);
 
@@ -153,6 +157,9 @@ public final class Client {
 
         // Scenario runs and /dsbench, in development runs only
         BenchHook.start();
+
+        // Which effects cost the most of each frame on this machine: /dsperf, and a hint when the game runs slowly
+        PerformanceAdvisor.initialize();
 
         // Register the resource listener
         ReloadListenerRegistry.register(PackType.CLIENT_RESOURCES, new ReloadListener(), Constants.asId("reload_listener"));
@@ -274,7 +281,18 @@ public final class Client {
     private static void checkOptionalHooks() {
         var hooked = List.of(ClientLevel.class, LevelRenderer.class, WeatherEffectRenderer.class, SkyRenderer.class, FogRenderer.class,
                 AtmosphericFogEnvironment.class, ParticleEngine.class, Particle.class, LightningBoltRenderer.class);
-        Library.LOGGER.debug("Checking the optional hooks in %d classes", hooked.size());
+        // Sodium's, when it is installed: loaded without being initialized, so their mixins are applied before the check
+        // (its section builder's are otherwise first loaded with a world). Without it they aren't there.
+        int sodium = 0;
+        for (var name : DSurroundMixinPlugin.targetsIn("net.caffeinemc.mods.sodium.")) {
+            try {
+                Class.forName(name, false, Client.class.getClassLoader());
+                sodium++;
+            } catch (ClassNotFoundException | LinkageError ignored) {
+                // Not installed, or not this version's class
+            }
+        }
+        Library.LOGGER.debug("Checking the optional hooks in %d classes, %d of them Sodium's", hooked.size() + sodium, sodium);
         OptionalHook.check(Library.LOGGER, Platform.isDevelopmentEnvironment());
     }
 

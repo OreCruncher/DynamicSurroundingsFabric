@@ -94,7 +94,80 @@ public enum KnownMod {
      * Proximity voice chat; its voices get the mod's enhanced sound processing through
      * {@code runtime.audio.voicechat.PlasmoVoiceAddon}, loaded only when it is installed
      */
-    PLASMO_VOICE(true, "plasmovoice");
+    PLASMO_VOICE(true, "plasmovoice"),
+    /**
+     * Draws rain, frost, snow and dust on windows itself, so the mod's window frost and rain streaks stand aside
+     */
+    WEATHER_GLASS(true, "weatherglass"),
+    /**
+     * Realistic Waves (Whitecap in game): a moving sea surface with surf of its own, where the mod's beach waves would
+     * lie on the flat water under it
+     */
+    REALISTIC_WAVES(true, "whitecap"),
+    /**
+     * Draws its own sky: layered clouds, branching lightning and northern lights
+     */
+    CIRRUS(true, "cirrus"),
+    /**
+     * Draws clouds of its own
+     */
+    BETTER_CLOUDS(true, "betterclouds"),
+    /**
+     * Wakes and Wakes Reforged (the same id): wakes behind boats and swimmers
+     */
+    WAKES(true, "wakes"),
+    /**
+     * Its own falling leaves, piling up on the ground
+     */
+    RUSTLING_LEAVES(true, "rustling_leaves"),
+    /**
+     * Light, air and small moving details: among them auroras, foam rolling in on the shores, mist where waterfalls land, and ripples from raindrops, players, mobs and boats
+     */
+    LIVING_HORIZONS(true, "livinghorizons"),
+    /**
+     * Visual effects of its own: among them foam along the shores, weather, fog and auroras
+     */
+    IMMERSIVE_VFX(true, "immersivevfx"),
+    /**
+     * Its own falling leaves, in place of vanilla's (3.x through the seasons and the wind)
+     */
+    FALLING_LEAVES(true, "fallingleaves"),
+    /**
+     * Falling Leaves Plus: leaves of its own falling from each kind of tree, with twigs, acorns and cones
+     */
+    FALLING_LEAVES_PLUS(true, "fallingleavesplus"),
+    /**
+     * SuperFancyClouds: clouds of its own in place of vanilla's, changing with the weather
+     */
+    SUPER_FANCY_CLOUDS(true, "sfcr"),
+    /**
+     * Fog: reworks the fog itself (rain, underground, biome colors)
+     */
+    FOG(true, "fog"),
+    /**
+     * Waves on beaches and rivers, and among its effects boat wakes, ripples from mobs and rain, and waterfall mist
+     */
+    WAVIFY(true, "wavify"),
+    /**
+     * Subtle Effects: small details of its own, among them falling leaves that land on the ground and on water
+     */
+    SUBTLE_EFFECTS(true, "subtle_effects"),
+    /**
+     * Wilder Wild: among much else, tumbleweeds of its own rolling through deserts and badlands
+     */
+    WILDER_WILD(true, "wilderwild"),
+    /**
+     * Particular Reforged: small effects of its own, among them bushes tumbling across dry sandy biomes
+     */
+    PARTICULAR(true, "particular"),
+    /**
+     * AmbientSounds (CreativeMD's): biome loops of its own, so the mod's biome tracks stand aside where it plays
+     */
+    AMBIENT_SOUNDS(true, "ambientsounds"),
+    /**
+     * Vampirism (NeoForge): its vampires, players among them, don't breathe, so they show no breath
+     */
+    VAMPIRISM(true, "vampirism");
 
     private final boolean showInDiagnostics;
     private final List<String> ids;

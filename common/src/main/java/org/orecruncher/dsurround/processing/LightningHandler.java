@@ -20,6 +20,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.mixinutils.OptionalHook;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.Constants;
@@ -30,6 +31,7 @@ import org.orecruncher.dsurround.effects.lightning.Strikes;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.random.IRandomizer;
 import org.orecruncher.dsurround.lib.random.Randomizer;
@@ -84,16 +86,21 @@ public class LightningHandler extends AbstractClientHandler {
     private final WindService windService;
     private final CloudHandler clouds;
     private final FogHandler fogHandler;
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "cleared in onWorldEnd and on disconnect; at most MAX_STRIKES")
     private final List<Active> strikes = new ArrayList<>();
     // The game's bolts drawn as strikes: each one's entity id, by its seed, until it is gone. Vanilla draws a bolt from
     // its render state, which carries the seed but not the entity.
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "bolts gone pruned each second; cleared in onWorldEnd and on disconnect")
     private final Long2IntMap bolts = new Long2IntOpenHashMap();
-    // The level the strikes are in, held weakly so a world left isn't kept in memory
+    // The level the strikes are in, held weakly. The level's end is seen at the next client tick's start, after the new
+    // level is in: a bolt of the new level coming before then was dropped with the old strikes, and the old strikes
+    // were drawn in the new level's sky until then
     private WeakReference<ClientLevel> level = new WeakReference<>(null);
     private float intensity;
     private String status = "none";
     private int drawn;
     // Handed to the renderer each frame
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "refilled from the strikes each frame; cleared with them")
     private final List<Strike> toDraw = new ArrayList<>();
 
     private static final class Active {
@@ -122,7 +129,7 @@ public class LightningHandler extends AbstractClientHandler {
      */
     public boolean isActive() {
         // Drawn from the world effects hook: without it vanilla's stay, or there would be none at all
-        return this.config.scaryContent.lightningAllowed() && LightningRenderer.isUsable()
+        return this.config.scaryContent.lightningAllowed() && !FeatureConflict.LIGHTNING.isBlocked() && LightningRenderer.isUsable()
                 && OptionalHook.WORLD_EFFECTS.status() != OptionalHook.Status.MISSING;
     }
 
@@ -134,11 +141,15 @@ public class LightningHandler extends AbstractClientHandler {
     public void process(final Player player) {
         if (!(player.level() instanceof ClientLevel level))
             return;
-        this.inLevel(level);
         if (!this.isActive()) {
             this.clear();
             this.intensity = 0F;
-            this.status = this.config.scaryContent.lightningAllowed() ? "off (shader unavailable, failed, or a shader pack in use)" : "off";
+            if (!this.config.scaryContent.lightningAllowed())
+                this.status = "off";
+            else if (FeatureConflict.LIGHTNING.isBlocked())
+                this.status = "off (%s installed)".formatted(FeatureConflict.LIGHTNING.blockingMod().orElseThrow().installedId().orElseThrow());
+            else
+                this.status = "off (shader unavailable, failed, or a shader pack in use)";
             return;
         }
 
@@ -221,6 +232,7 @@ public class LightningHandler extends AbstractClientHandler {
      * thunder, unless it stands in for one of the game's bolts, which have their own
      */
     private void add(ClientLevel level, Strike.Kind kind, double x, double z, float intensity, int boltId, IRandomizer random) {
+        this.inLevel(level);
         var camera = cameraPosition();
         boolean flicker = !hideFlashes();
         // The base of the mod's clouds, which a storm lowers, or else of vanilla's
@@ -330,7 +342,6 @@ public class LightningHandler extends AbstractClientHandler {
     public void onBolt(LightningBolt bolt) {
         if (!this.isActive() || !(bolt.level() instanceof ClientLevel level))
             return;
-        this.inLevel(level);
         this.add(level, Strike.Kind.GROUND, bolt.getX(), bolt.getZ(), Math.max(BOLT_INTENSITY, this.intensity), bolt.getId(),
                 Randomizer.create(bolt.seed));
         this.bolts.put(bolt.seed, bolt.getId());
@@ -347,7 +358,7 @@ public class LightningHandler extends AbstractClientHandler {
      * Whether there is lightning to draw this frame
      */
     public boolean hasStrikes() {
-        return !this.strikes.isEmpty() && this.isActive();
+        return !this.strikes.isEmpty() && this.isActive() && GameUtils.getWorld().orElse(null) == this.level.get();
     }
 
     /**
@@ -461,8 +472,18 @@ public class LightningHandler extends AbstractClientHandler {
     }
 
     /**
-     * Drops the strikes of another level than this one (a new dimension): they were in its sky, and its bolts' ids are
+     * Drops the level's strikes as it ends (a dimension change, leaving): they were in its sky, and its bolts' ids are
      * its own
+     */
+    @Override
+    public void onWorldEnd() {
+        // Kept if a bolt of the new level has already come
+        if (GameUtils.getWorld().orElse(null) != this.level.get())
+            this.clear();
+    }
+
+    /**
+     * Drops the strikes of a level other than this one, which they are in from now on
      */
     private void inLevel(ClientLevel level) {
         if (this.level.get() != level) {
@@ -474,6 +495,7 @@ public class LightningHandler extends AbstractClientHandler {
     private void clear() {
         this.strikes.clear();
         this.bolts.clear();
+        this.toDraw.clear();
         this.drawn = 0;
     }
 

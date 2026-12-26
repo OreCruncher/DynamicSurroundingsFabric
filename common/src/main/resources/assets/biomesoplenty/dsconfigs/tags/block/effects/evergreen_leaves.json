@@ -1,0 +1,36 @@
+{
+  "values": [
+    {
+      "id": "biomesoplenty:fir_leaves",
+      "required": false
+    },
+    {
+      "id": "biomesoplenty:pine_leaves",
+      "required": false
+    },
+    {
+      "id": "biomesoplenty:redwood_leaves",
+      "required": false
+    },
+    {
+      "id": "biomesoplenty:cypress_leaves",
+      "required": false
+    },
+    {
+      "id": "biomesoplenty:umbran_leaves",
+      "required": false
+    },
+    {
+      "id": "biomesoplenty:palm_leaves",
+      "required": false
+    },
+    {
+      "id": "biomesoplenty:mahogany_leaves",
+      "required": false
+    },
+    {
+      "id": "biomesoplenty:bramble_leaves",
+      "required": false
+    }
+  ]
+}

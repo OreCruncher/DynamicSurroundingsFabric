@@ -1,0 +1,33 @@
+// Ground fog field cost: standing in a swamp's mist, and flying over swamp country (the field's area moving every
+// tick). A world of its own: the first flight generates the terrain, so only later repeats compare
+{
+  "world": "bench-fogfield",
+  "seed": 20261030,
+  "setup": [
+    "gamemode creative",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false"
+  ],
+  "video": {"width": 1920, "height": 1080, "vsync": false, "maxFps": 260},
+  "warmup": 10,
+  "record": 30,
+  "repeats": 3,
+  "scenes": {
+    "swamp-still": {
+      "biome": "minecraft:swamp",
+      "commands": ["time set 23500", "execute positioned over motion_blocking_no_leaves run tp @s ~ ~0.1 ~"],
+      "profile": "ground_fog"
+    },
+    "swamp-flying": {
+      "biome": "minecraft:swamp",
+      "commands": ["time set 23500"],
+      "flySpeed": 0.4,
+      "profile": "ground_fog"
+    }
+  },
+  "runs": [
+    {"label": "still", "scene": "swamp-still", "settings": {"fogOptions.enableGroundFog": true, "fogOptions.groundFogQuality": "FANCY"}},
+    {"label": "flying", "scene": "swamp-flying", "settings": {"fogOptions.enableGroundFog": true, "fogOptions.groundFogQuality": "FANCY"}}
+  ]
+}

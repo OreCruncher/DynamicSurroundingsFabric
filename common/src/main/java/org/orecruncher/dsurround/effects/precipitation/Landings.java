@@ -28,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.runtime.weather.StormSounds;
 import org.orecruncher.dsurround.runtime.weather.Wind;
 import org.orecruncher.dsurround.tags.BlockEffectTags;
@@ -98,6 +99,20 @@ public final class Landings {
     }
 
     /**
+     * Whether rain runs down windows: on in the settings, and no other mod drawing it there
+     */
+    private boolean streaksOn() {
+        return this.options.precipitation.enableWindowStreaks && !FeatureConflict.WINDOW_STREAKS.isBlocked();
+    }
+
+    /**
+     * Whether rain soaking into soft ground leaves a damp spot: no other mod wetting the ground itself
+     */
+    private static boolean dampSpotsOn() {
+        return !FeatureConflict.DAMP_SPOTS.isBlocked();
+    }
+
+    /**
      * Where rain drops landed in the field's last tick: a splash, as vanilla's, or a puff of smoke on something hot,
      * or a damp spot on soft ground; one blown against a window runs down it. Where snowflakes landed, a fleck that
      * melts away, except on water, on something hot, or on snow, where it would not show; one blown in from the side
@@ -139,7 +154,7 @@ public final class Landings {
             } else if (fluid.is(FluidTags.LAVA) || isHot(state)) {
                 level.addParticle(ParticleTypes.SMOKE, x, y, z, 0D, 0D, 0D);
             } else if (fluid.isEmpty() && this.tagLibrary.is(BlockEffectTags.RAIN_ABSORBING, state)) {
-                if (spots++ < maxSpots)
+                if (spots++ < maxSpots && dampSpotsOn())
                     dampSpots.add(x, y, z, field.landingSize(i), random);
             } else if (!fluid.isEmpty() || random.nextFloat() < splashChance(field.landingSize(i))) {
                 // On water, the mod's ripple takes the splash's place. Every drop makes one there: drizzle on a
@@ -201,13 +216,15 @@ public final class Landings {
             var state = level.getBlockState(hit.getBlockPos());
             if (isHot(state) || state.getFluidState().is(FluidTags.LAVA))
                 level.addParticle(ParticleTypes.SMOKE, at.x, at.y, at.z, 0D, 0D, 0D);
-            else if (state.getFluidState().isEmpty() && this.tagLibrary.is(BlockEffectTags.RAIN_ABSORBING, state))
-                dampSpots.add(at.x, at.y, at.z, field.landingSize(i), random);
+            else if (state.getFluidState().isEmpty() && this.tagLibrary.is(BlockEffectTags.RAIN_ABSORBING, state)) {
+                if (dampSpotsOn())
+                    dampSpots.add(at.x, at.y, at.z, field.landingSize(i), random);
+            }
             else if (!state.getFluidState().isEmpty() || random.nextFloat() < splashChance(field.landingSize(i)))
                 level.addParticle(ParticleTypes.RAIN, at.x, at.y, at.z, 0D, 0D, 0D);
             return;
         }
-        if (!this.options.precipitation.enableWindowStreaks || !hit.getDirection().getAxis().isHorizontal())
+        if (!this.streaksOn() || !hit.getDirection().getAxis().isHorizontal())
             return;
         var state = level.getBlockState(hit.getBlockPos());
         if (!this.tagLibrary.is(BlockEffectTags.WINDOWS, state))
@@ -225,7 +242,7 @@ public final class Landings {
      */
     public void seedWindows(ClientLevel level, IColumnSource columns, double cameraX, double cameraY, double cameraZ, float rainLevel,
                             Wind wind, WindowStreaks streaks, RandomSource random) {
-        if (!this.options.precipitation.enableWindowStreaks || rainLevel <= 0F)
+        if (!this.streaksOn() || rainLevel <= 0F)
             return;
         float windShare = Mth.clamp(wind.speed() / Wind.speedOfPercent(100), 0F, 1F);
         float wanted = WINDOW_SEED_TRIES * Math.min(rainLevel, 1F) * Mth.lerp(windShare, WINDOW_SEED_CALM_SHARE, 1F);

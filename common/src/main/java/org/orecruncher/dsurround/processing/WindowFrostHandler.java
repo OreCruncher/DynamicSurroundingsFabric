@@ -16,7 +16,6 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.effects.DepthCopy;
@@ -34,9 +33,11 @@ import org.orecruncher.dsurround.eventing.ILightUpdate;
 import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
 import org.orecruncher.dsurround.lib.seasons.ISeasonalInformation;
 import org.orecruncher.dsurround.lib.time.DayCycle;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
+import org.orecruncher.dsurround.runtime.weather.Shelter;
 import org.orecruncher.dsurround.tags.BlockEffectTags;
 
 import java.util.Optional;
@@ -88,7 +89,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
      * Whether frost is drawn on windows
      */
     public boolean isActive() {
-        return this.config.weatherOptions.enableWindowFrost && FrostRenderer.isAvailable() && GameUtils.isInGame();
+        return this.config.weatherOptions.enableWindowFrost && !FeatureConflict.WINDOW_FROST.isBlocked() && FrostRenderer.isAvailable() && GameUtils.isInGame();
     }
 
     @Override
@@ -97,11 +98,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
             this.clear();
             return;
         }
-        // Another dimension: nothing found in the last one applies
-        if (current != this.level) {
-            this.field.clear();
-            this.level = current;
-        }
+        this.level = current;
 
         var pos = player.blockPosition();
         boolean isForced = !Float.isNaN(this.forced);
@@ -126,7 +123,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
     /**
      * Draws the frost once the level's main pass is closed, tested in the shader against a copy of the depth the pass
      * left, which is the only time one can be made. The particles are drawn before it; the breath writes no depth (it
-     * is drawn soft, see FrostBreathParticle), so it doesn't cut holes in the frost, though a particle that does write
+     * is drawn in the mist's layer, see FrostBreathParticle), so it doesn't cut holes in the frost, though a particle that does write
      * depth (vanilla's smoke) still can.
      */
     private void render() {
@@ -161,7 +158,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
         FrostRenderer.RENDER_TIMER.begin();
         try {
             FrostRenderer.SHADER.run(() -> {
-                drawn[0] = FrostRenderer.build(this.field, this.quads, camera);
+                drawn[0] = FrostRenderer.build(this.field, this.quads, camera, this.config.weatherOptions.windowFrostStyle);
                 this.frostDraw.draw(this.quads, FrostRenderer.SHADER.pipeline(), target, pass -> {
                     pass.setUniform("Sampler0", texture, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR, true));
                     pass.setUniform("Sampler2", lightmap, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
@@ -195,6 +192,12 @@ public class WindowFrostHandler extends AbstractClientHandler {
         this.clearForced();
     }
 
+    // Another dimension: nothing found in the last one applies
+    @Override
+    public void onWorldEnd() {
+        this.clear();
+    }
+
     private void clear() {
         this.field.clear();
         this.level = null;
@@ -226,6 +229,8 @@ public class WindowFrostHandler extends AbstractClientHandler {
         String text;
         if (!this.config.weatherOptions.enableWindowFrost)
             text = "Window frost: off";
+        else if (FeatureConflict.WINDOW_FROST.isBlocked())
+            text = "Window frost: off (%s installed)".formatted(FeatureConflict.WINDOW_FROST.blockingMod().orElseThrow().installedId().orElseThrow());
         else if (!FrostRenderer.isAvailable())
             text = "Window frost: off (shader unavailable, failed, or a shader pack in use)";
         else
@@ -252,8 +257,9 @@ public class WindowFrostHandler extends AbstractClientHandler {
 
         @Override
         public boolean seesSky(BlockPos pos) {
-            // The client's MOTION_BLOCKING heightmap: glass counts, so a greenhouse roof is a roof
-            return pos.getY() >= this.level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ());
+            // A roof as the weather sees one: glass counts, so a greenhouse roof is a roof, but not the leaves of a
+            // tree over the window (the heightmap alone holds them, and a window under a tree never frosted)
+            return !Shelter.hasRoof(this.level, pos);
         }
 
         @Override

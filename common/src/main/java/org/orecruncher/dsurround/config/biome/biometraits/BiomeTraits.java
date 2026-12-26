@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.biome.Biome;
 import org.orecruncher.dsurround.config.BiomeTrait;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 
@@ -35,9 +36,11 @@ public final class BiomeTraits {
     // The mods' biome files, read once each: their jars don't change while the game runs
     private static final BiomeDefinitions DEFINITIONS = new BiomeDefinitions(IDefinitionFiles.installedMods());
     // Kinds whose trees say nothing of what grows there
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Set<BiomeTrait> TREES_DONT_COUNT = EnumSet.of(BiomeTrait.CAVE, BiomeTrait.UNDERGROUND,
             BiomeTrait.OCEAN, BiomeTrait.DEEP_OCEAN, BiomeTrait.RIVER);
     // Guesses, most trusted first
+    @Lifetime(Lifetime.Scope.GAME)
     private static final List<Map.Entry<TraitSource, IBiomeTraitAnalyzer>> GUESSES = List.of(
             Map.entry(TraitSource.DEFINITION, BiomeDefinitionAnalyzer.vegetation()),
             Map.entry(TraitSource.EFFECTS, new BiomeEffectsAnalyzer()),

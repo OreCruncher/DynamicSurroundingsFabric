@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector4f;
 import org.orecruncher.dsurround.effects.FrameBlock;
 import org.orecruncher.dsurround.config.GroundFogQuality;
+import org.orecruncher.dsurround.effects.IdleRelease;
 import org.orecruncher.dsurround.effects.LevelProjection;
 import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.NoiseTexture;
@@ -34,6 +35,7 @@ import org.orecruncher.dsurround.effects.ScreenPasses;
 import org.orecruncher.dsurround.effects.particles.SoftParticles;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 import java.util.Optional;
@@ -125,6 +127,7 @@ public final class GroundFogVolume {
     /**
      * All of them, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(SHADER, SMOOTH, COMPOSITE);
 
     /**
@@ -140,6 +143,8 @@ public final class GroundFogVolume {
      * How deep the mist is over the ground, in blocks: it thins to nothing at this height
      */
     static final float MIST_DEPTH = 1.8F;
+    // How far along a line of sight the mist is marched, at most (ground_fog_volume.fsh's MAX_DISTANCE)
+    static final float MAX_DISTANCE = 48F;
     /**
      * How quickly the mist hides what is behind it, for each block of it looked through at full thickness
      */
@@ -185,6 +190,8 @@ public final class GroundFogVolume {
     private static GpuTexture distances;
     @Nullable
     private static GpuTextureView distancesView;
+    // Let go with the mist's targets once it hasn't been drawn for a while
+    private static final IdleRelease.Use DISTANCES_USE = IdleRelease.register(GroundFogVolume::releaseDistances);
 
     private GroundFogVolume() {
     }
@@ -229,6 +236,13 @@ public final class GroundFogVolume {
             gridVersion = field.version();
         }
 
+        var cam = camera.position();
+        var frame = GroundFogFrame.of(field, cam.x, cam.y, cam.z, gridBaseY, gridHighest, LevelProjection.get(), RenderSystem.getModelViewMatrixCopy(),
+                target.width, target.height, quality, strength, driftX, driftZ, seconds, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
+        // No line of sight reaches the mist: no depth copy, nor three passes over the screen
+        if (frame == null)
+            return;
+
         // How far each pixel's line of sight goes: the scene's depth, water's surface included. All the passes read it
         if (!SoftParticles.captureDepth(target))
             return;
@@ -237,9 +251,7 @@ public final class GroundFogVolume {
         var reduced = MARCHED.of(target, scale);
         var smoothedReduced = SMOOTHED.of(target, scale);
         var distance = distancesFor(reduced);
-        var cam = camera.position();
-        BLOCK.write(GroundFogFrame.of(field, cam.x, cam.y, cam.z, gridBaseY, gridHighest, LevelProjection.get(), RenderSystem.getModelViewMatrixCopy(),
-                target.width, target.height, quality, strength, driftX, driftZ, seconds, RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()));
+        BLOCK.write(frame);
         // Made the first time it is used, which can't be while a render pass is open
         var noiseView = noiseTexture().getTextureView();
         var lightmap = GameUtils.getMC().gameRenderer.lightmap();
@@ -311,11 +323,8 @@ public final class GroundFogVolume {
      * The texture the march writes each pixel's distance to, created or made again to match {@code reduced}'s size
      */
     private static GpuTextureView distancesFor(TextureTarget reduced) {
-        if (distances != null && (distances.getWidth(0) != reduced.width || distances.getHeight(0) != reduced.height)) {
-            distancesView.close();
-            distances.close();
-            distances = null;
-        }
+        if (distances != null && (distances.getWidth(0) != reduced.width || distances.getHeight(0) != reduced.height))
+            releaseDistances();
         if (distances == null) {
             var device = RenderSystem.getDevice();
             distances = device.createTexture(() -> "Dynamic Surroundings ground fog distances",
@@ -323,7 +332,17 @@ public final class GroundFogVolume {
                     reduced.width, reduced.height, 1, 1);
             distancesView = device.createTextureView(distances);
         }
+        DISTANCES_USE.used();
         return distancesView;
+    }
+
+    private static void releaseDistances() {
+        if (distances != null) {
+            distancesView.close();
+            distances.close();
+            distances = null;
+            distancesView = null;
+        }
     }
 
     /**

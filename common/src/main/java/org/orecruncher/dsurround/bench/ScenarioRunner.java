@@ -9,14 +9,20 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.architectury.event.events.client.ClientTickEvent;
+import dev.architectury.platform.Platform;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.Screenshot;
 import net.minecraft.util.Mth;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -33,7 +39,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Configuration;
+import org.orecruncher.dsurround.commands.handlers.SeasonCommandHandler;
+import org.orecruncher.dsurround.commands.handlers.WeatherCommandHandler;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.config.ConfigPreset;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.platform.DevExit;
@@ -76,6 +85,10 @@ import java.util.stream.Collectors;
  */
 public final class ScenarioRunner {
 
+    // The session's master and music volumes where the scenario gives none: low, for whoever wears the headset. The
+    // volume changes nothing measured as long as it isn't 0 (a sound that works out to 0 isn't played, nor processed)
+    private static final double QUIET_MASTER = 0.10D;
+    private static final double QUIET_MUSIC = 0.01D;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     // How long each wait may take before the run is given up
     // A modpack of a hundred mods or more can take minutes to load
@@ -102,6 +115,9 @@ public final class ScenarioRunner {
     private final Path results;
     private final Deque<Step> steps = new ArrayDeque<>();
     private final JsonObject manifest = new JsonObject();
+    // Mods that draw in the game's place, named in the manifest (renderingMods)
+    @Lifetime(Lifetime.Scope.GAME)
+    private static final List<String> RENDERING_MODS = List.of("sodium", "iris", "oculus");
     private final JsonArray runResults = new JsonArray();
     private final Map<String, SceneLocations.Location> sessionScenes = new HashMap<>();
     // What a command says when it fails only because there was nothing to change: a scene's building commands, once
@@ -115,6 +131,11 @@ public final class ScenarioRunner {
     private static final double FLY_HEIGHT = 230D;
     private double flySpeed;
     private Vec3 boatMiddle = Vec3.ZERO;
+    // The window size the bench set last (0 until it sets one)
+    private int windowWidth;
+    private int windowHeight;
+    // The render distance the session started with, put back at its end (0 until read)
+    private int sessionRenderDistance;
     // Server commands that failed, from the server's thread
     private final Set<String> commandFailures = ConcurrentHashMap.newKeySet();
     private final JsonArray failedCommands = new JsonArray();
@@ -128,10 +149,13 @@ public final class ScenarioRunner {
     private @Nullable ConfigPreset baseline;
     // The scene's sounds while a run warms up and records
     private @Nullable BenchSounds sounds;
+    // The leak check, if the scenario asks for one: following every level from the start
+    private final @Nullable LeakCheck leaks;
 
     private ScenarioRunner(Scenario scenario, Path results) {
         this.scenario = scenario;
         this.results = results;
+        this.leaks = scenario.leakCheck() != null ? new LeakCheck() : null;
     }
 
     /**
@@ -187,6 +211,7 @@ public final class ScenarioRunner {
         this.manifest.addProperty("scenario", file.toAbsolutePath().toString());
         this.manifest.addProperty("started", LocalDateTime.now().toString());
         this.manifest.addProperty("world", this.scenario.world());
+        this.manifest.add("renderingMods", renderingMods());
         this.manifest.add("runs", this.runResults);
         this.manifest.add("failedCommands", this.failedCommands);
         this.manifest.addProperty("finished", false);
@@ -210,6 +235,8 @@ public final class ScenarioRunner {
         try {
             if (this.sounds != null)
                 this.sounds.tick();
+            if (this.leaks != null)
+                this.leaks.follow(Minecraft.getInstance().level);
             if (this.boatSpeed > 0D)
                 BenchBoats.tick(server(), this.boatMiddle, this.boatSpeed);
             var flying = Minecraft.getInstance().player;
@@ -304,15 +331,15 @@ public final class ScenarioRunner {
         if (this.scenario.improvedTransparency() != null)
             mc.options.improvedTransparency().set(this.scenario.improvedTransparency());
         this.scenario.maxFps().ifPresent(fps -> mc.options.framerateLimit().set(fps));
-        this.scenario.volume().ifPresent(volume -> mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(volume));
-        this.scenario.musicVolume().ifPresent(volume -> {
-            mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(volume);
-            // What was already playing stops too
-            if (volume <= 0)
-                mc.getMusicManager().stopPlaying();
-        });
+        mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(this.scenario.volume().orElse(QUIET_MASTER));
+        var musicVolume = this.scenario.musicVolume().orElse(QUIET_MUSIC);
+        mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(musicVolume);
+        // What was already playing stops too
+        if (musicVolume <= 0)
+            mc.getMusicManager().stopPlaying();
         if (this.scenario.width().isPresent() && this.scenario.height().isPresent())
-            mc.getWindow().setWindowed(this.scenario.width().getAsInt(), this.scenario.height().getAsInt());
+            this.setWindow(this.scenario.width().getAsInt(), this.scenario.height().getAsInt());
+        this.sessionRenderDistance = mc.options.renderDistance().get();
         // Its hints would sit in every screenshot
         mc.getTutorial().setStep(TutorialSteps.NONE);
         mc.options.save();
@@ -336,7 +363,119 @@ public final class ScenarioRunner {
         var order = this.scenario.order();
         for (int i = 0; i < order.size(); i++)
             this.queueRun(i, order.get(i));
+        if (this.leaks != null && this.scenario.leakCheck() != null)
+            this.queueLeakCheck(this.leaks, this.scenario.leakCheck());
         return true;
+    }
+
+    // How long the garbage is collected for before a leak check looks, and the longest the server may take to stop
+    private static final int COLLECT_SECONDS = 5;
+    private static final int SERVER_STOP_SECONDS = 120;
+
+    /**
+     * The leak check, after the runs: to each of its dimensions and back to the overworld, so many times, staying a
+     * while in each; then every client level but the player's should be collectable. Then out to the title screen,
+     * after which every level should be. See {@link LeakCheck}
+     */
+    private void queueLeakCheck(LeakCheck leaks, Scenario.LeakCheckSpec spec) {
+        var home = new double[3];
+        this.step("leak check: start", () -> {
+            this.flySpeed = 0D;
+            this.boatSpeed = 0D;
+            this.stopSounds();
+            var player = Minecraft.getInstance().player;
+            home[0] = player.getX();
+            home[1] = player.getY();
+            home[2] = player.getZ();
+            leaks.followServer(server());
+            leaks.noteSizes("start");
+            return true;
+        }, 0);
+        for (int cycle = 1; cycle <= spec.cycles(); cycle++) {
+            for (var dimension : spec.dimensions()) {
+                this.travel("leak check %d: to %s".formatted(cycle, dimension), leaks, dimension,
+                        () -> new double[]{0.5D, 100D, 0.5D}, spec.stay());
+                this.travel("leak check %d: back to the overworld".formatted(cycle), leaks, OVERWORLD, () -> home,
+                        spec.stay());
+            }
+        }
+        this.collectGarbage("leak check: collect the garbage");
+        this.step("leak check: after the dimension changes", () -> {
+            leaks.checkAfterDimensionChanges();
+            leaks.noteSizes("afterDimensionChanges");
+            return true;
+        }, 0);
+        this.step("leak check: leave the world", () -> {
+            var mc = Minecraft.getInstance();
+            // As the pause menu's button does; run as a task of the game's, outside this tick, as that button is:
+            // leaving waits for the built-in server to stop, drawing frames meanwhile
+            mc.schedule(mc.wrapRunnable(() -> mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE)));
+            return true;
+        }, 0);
+        this.step("leak check: wait for the server to stop", () -> {
+            var mc = Minecraft.getInstance();
+            if (mc.level != null || mc.player != null || mc.getSingleplayerServer() != null)
+                return false;
+            for (var thread : Thread.getAllStackTraces().keySet())
+                if ("Server thread".equals(thread.getName()) && thread.isAlive())
+                    return false;
+            // Vanilla's level renderer keeps the last level's sections (and the level, through their last builds)
+            // until it next draws a level, when LevelExtractor resets its render data; reset here, as it would be
+            // then (see LeakCheck)
+            mc.levelRenderer.resetLevelRenderData();
+            return true;
+        }, SERVER_STOP_SECONDS * TICKS_PER_SECOND);
+        this.collectGarbage("leak check: collect the garbage again");
+        this.step("leak check: after leaving", () -> {
+            leaks.checkAfterLeaving();
+            leaks.noteSizes("afterLeaving");
+            this.manifest.add("leakCheck", leaks.finish(this.results, spec.heapDump()));
+            return true;
+        }, 0);
+    }
+
+    /**
+     * To a dimension, at a place, then a stay there once the player is in it
+     */
+    private void travel(String name, LeakCheck leaks, String dimension, java.util.function.Supplier<double[]> where,
+                        int staySeconds) {
+        var stayed = new int[1];
+        this.step(name, () -> {
+            var at = where.get();
+            this.serverCommand(String.format(Locale.ROOT, "execute in %s run tp @a %.2f %.2f %.2f",
+                    dimension, at[0], at[1], at[2]));
+            return true;
+        }, 0);
+        this.step(name + ": stay", () -> {
+            var mc = Minecraft.getInstance();
+            if (mc.level == null || mc.player == null || mc.player.level() != mc.level || mc.gui.screen() != null
+                    || !mc.level.dimension().identifier().toString().equals(dimension))
+                return false;
+            if (stayed[0] == 0)
+                leaks.followServer(server());
+            return ++stayed[0] >= staySeconds * TICKS_PER_SECOND;
+        }, (ARRIVE_SECONDS + staySeconds) * TICKS_PER_SECOND);
+    }
+
+    /**
+     * Collects the garbage once a second for {@link #COLLECT_SECONDS}
+     */
+    private void collectGarbage(String name) {
+        var ticks = new int[1];
+        this.step(name, () -> {
+            if (ticks[0]++ % TICKS_PER_SECOND == 0)
+                LeakCheck.collect();
+            return ticks[0] >= COLLECT_SECONDS * TICKS_PER_SECOND;
+        }, 0);
+    }
+
+    /**
+     * The window's size, remembered so a run of the same size as the last doesn't resize it again
+     */
+    private void setWindow(int width, int height) {
+        Minecraft.getInstance().getWindow().setWindowed(width, height);
+        this.windowWidth = width;
+        this.windowHeight = height;
     }
 
     private void queueRun(int index, Scenario.Run run) {
@@ -357,6 +496,10 @@ public final class ScenarioRunner {
             int shotTick;
             boolean shot;
             boolean recorded;
+            // The step's tick the recording started at (the first recording since the game started waits longer), and
+            // how many of the scene's timed commands have run
+            int recordingTick;
+            int timedRun;
         };
 
         this.step(tag + ": settings", () -> {
@@ -365,6 +508,20 @@ public final class ScenarioRunner {
             problems += config.applyPreset(new ConfigPreset(run.label(), null, null, false, run.settings()));
             if (problems > 0)
                 throw new IllegalStateException(problems + " settings didn't apply (see the log)");
+            // The last scene's /dsweather holds go with it: on 1.12.2 a ground fog held at 100% carried into the runs
+            // after it (the fog's field then asked no biomes). This scene's commands, run on arriving, set its own again
+            WeatherCommandHandler.releaseHolds();
+            SeasonCommandHandler.releaseHold();
+            // The run's window size, or the scenario's again after a run that had its own
+            var width = run.width().isPresent() ? run.width() : this.scenario.width();
+            var height = run.height().isPresent() ? run.height() : this.scenario.height();
+            if (width.isPresent() && height.isPresent() && (width.getAsInt() != this.windowWidth || height.getAsInt() != this.windowHeight))
+                this.setWindow(width.getAsInt(), height.getAsInt());
+            // The run's render distance, or the scenario's, or the session's own again
+            var distance = run.renderDistance().orElse(this.scenario.renderDistance().orElse(this.sessionRenderDistance));
+            var renderDistance = Minecraft.getInstance().options.renderDistance();
+            if (distance > 0 && renderDistance.get() != distance)
+                renderDistance.set(distance);
             result.addProperty("started", LocalDateTime.now().toString());
             // In the manifest from the start, so a run that fails says how far it got
             this.runResults.add(result);
@@ -376,7 +533,7 @@ public final class ScenarioRunner {
                 // Arriving to one side of the place, if the scene says so: its ground loaded before its commands run
                 if (scene.offsetX() != 0 || scene.offsetZ() != 0) {
                     var server = server();
-                    found = found.thenCompose(l -> server.submit(() -> SceneFinder.offset(server.overworld(), l, scene.offsetX(), scene.offsetZ())));
+                    found = found.thenCompose(l -> server.submit(() -> SceneFinder.offset(levelOf(server, l.dimension()), l, scene.offsetX(), scene.offsetZ())));
                 }
                 arrival.found = found;
             }
@@ -463,6 +620,23 @@ public final class ScenarioRunner {
                     throw new IllegalStateException("the profile didn't start: " + said.stream().map(c -> c.getString()).toList());
                 return false;
             }
+            // The scene's timed commands, counted from when the recording started, each listed in the manifest
+            if (arrival.recordingTick == 0 && Profiler.state() == Profiler.State.RECORDING)
+                arrival.recordingTick = this.stepTicks;
+            while (arrival.recordingTick > 0 && arrival.timedRun < scene.recordCommands().size()) {
+                var timed = scene.recordCommands().get(arrival.timedRun);
+                if (this.stepTicks - arrival.recordingTick < Math.round(timed.seconds() * TICKS_PER_SECOND))
+                    break;
+                for (var command : timed.commands())
+                    this.command(command);
+                var ran = new JsonObject();
+                ran.addProperty("at", timed.seconds());
+                ran.addProperty("tick", this.stepTicks - arrival.recordingTick);
+                if (!result.has("recordCommands"))
+                    result.add("recordCommands", new JsonArray());
+                result.getAsJsonArray("recordCommands").add(ran);
+                arrival.timedRun++;
+            }
             // The screenshot as recording starts, without the HUD (chat, the profile's indicator): hidden for a couple of
             // ticks, so a frame is drawn without it, then taken and the HUD shown again. The scene's shot commands run
             // as the HUD is hidden, and the shot waits their delay
@@ -504,8 +678,10 @@ public final class ScenarioRunner {
         var server = server();
         var remembered = this.locations.get(name);
         return server.submit(() -> {
-            var level = server.overworld();
-            if (remembered != null && (remembered.marked() || SceneFinder.stillThere(level, remembered))) {
+            var level = levelOf(server, scene.dimension() != null ? scene.dimension() : OVERWORLD);
+            // A place remembered in another dimension (the scene's has changed) is found again
+            if (remembered != null && remembered.dimension().equals(level.dimension().identifier().toString())
+                    && (remembered.marked() || SceneFinder.stillThere(level, remembered))) {
                 result.addProperty("how", remembered.marked() ? "marked" : "remembered");
                 return remembered;
             }
@@ -662,6 +838,20 @@ public final class ScenarioRunner {
         }
     }
 
+    private static final String OVERWORLD = "minecraft:overworld";
+
+    /**
+     * The server's level for a dimension's name
+     *
+     * @throws IllegalArgumentException if the world has no such dimension
+     */
+    private static ServerLevel levelOf(MinecraftServer server, String dimension) {
+        var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension)));
+        if (level == null)
+            throw new IllegalArgumentException("this world has no dimension " + dimension);
+        return level;
+    }
+
     private static MinecraftServer server() {
         var server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null)
@@ -727,6 +917,17 @@ public final class ScenarioRunner {
         this.finished = true;
         Profiler.setCaption(null);
         this.stopSounds();
+        try {
+            WeatherCommandHandler.releaseHolds();
+            SeasonCommandHandler.releaseHold();
+        } catch (Exception e) {
+            Library.LOGGER.warn("Bench: unable to let the /dsweather and /dsseason holds go: %s", e);
+        }
+        // The render distance a run set, back to the session's, so the next scenario isn't drawn farther
+        if (this.sessionRenderDistance > 0 && Minecraft.getInstance().options.renderDistance().get() != this.sessionRenderDistance) {
+            Minecraft.getInstance().options.renderDistance().set(this.sessionRenderDistance);
+            Minecraft.getInstance().options.save();
+        }
         if (this.baseline != null) {
             try {
                 ContainerManager.resolve(Configuration.class).applyPreset(this.baseline);
@@ -779,6 +980,21 @@ public final class ScenarioRunner {
         } catch (IOException e) {
             Library.LOGGER.error(e, "Bench: unable to write the manifest");
         }
+    }
+
+    /**
+     * The mods loaded that draw in the game's place, id@version (Sodium builds and draws the terrain, Iris and Oculus
+     * draw with shader packs): their frame times don't compare with the game's own, and a chain run with one
+     * (scripts/bench-chain.py --gradle-arg=-Psodium) puts its results beside those without. Empty: the game's own.
+     */
+    private static JsonArray renderingMods() {
+        var mods = new JsonArray();
+        for (var id : RENDERING_MODS) {
+            var mod = Platform.isModLoaded(id) ? Platform.getMod(id) : null;
+            if (mod != null)
+                mods.add(id + "@" + mod.getVersion());
+        }
+        return mods;
     }
 
     /**

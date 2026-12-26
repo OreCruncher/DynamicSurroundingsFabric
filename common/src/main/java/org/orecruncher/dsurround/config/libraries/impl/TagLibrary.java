@@ -31,6 +31,7 @@ import org.orecruncher.dsurround.eventing.IClientConnect;
 import org.orecruncher.dsurround.eventing.IClientDisconnect;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.ModLog;
 import org.orecruncher.dsurround.lib.registry.RegistryUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
@@ -62,6 +63,7 @@ public class TagLibrary implements ITagLibrary {
 
     // Registries whose mod tags are cached as sets of the member objects. These registries are fixed for the
     // session, so the objects stay valid.
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Set<ResourceKey<? extends Registry<?>>> OBJECT_REGISTRIES = Set.of(
             Registries.BLOCK, Registries.ITEM, Registries.FLUID, Registries.ENTITY_TYPE, Registries.PARTICLE_TYPE);
 

@@ -1,0 +1,38 @@
+// The leak check (./gradlew :fabric:clientLeakCheck or :neoforge:clientLeakCheck, README.md), from the 1.12.2 line's:
+// a short run in a rainy, windy forest in late autumn with simulated seasons on (the task runs with no seasons mod), so
+// the effects have something kept (wind debris, falling leaves, the block scan, the seasonal colors and thinning), then
+// to the Nether and the End and back twice, a while in each; every client level left behind but the player's should
+// then be collectable, and after leaving to the title screen every level. Fancy leaves, the bench's default: thinning
+// needs them. No screenshots, and nothing in the run is measured. A world of its own, which a seasons mod has never
+// been in: the bench world has Serene Seasons' data pack, and opening it without stops at the game's screen asking.
+{
+  "world": "bench-leaks",
+  "seed": 20261208,
+  "setup": [
+    "gamemode creative",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false"
+  ],
+  "warmup": 5,
+  "record": 10,
+  "repeats": 1,
+  "screenshots": false,
+  "scenes": {
+    "forest": {
+      "biome": "minecraft:forest",
+      "pitch": 5,
+      "commands": ["time set 6000", "weather rain", "dsweather wind speed 80", "dsseason late_autumn"],
+      "profile": "general"
+    }
+  },
+  "runs": [
+    {"label": "rainy-forest", "scene": "forest", "settings": {"seasonOptions.simulated.enableSimulatedSeasons": true}}
+  ],
+  "leakCheck": {
+    "dimensions": ["minecraft:the_nether", "minecraft:the_end"],
+    "cycles": 2,
+    "stay": 10,
+    "heapDump": true
+  }
+}

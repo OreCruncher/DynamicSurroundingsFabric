@@ -12,6 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.mixins.core.MixinLivingEntityAccessor;
 
 import java.util.ArrayList;
@@ -28,7 +29,9 @@ import java.util.Map;
  */
 final class TargetEffects {
 
+    @Lifetime(value = Lifetime.Scope.GAME, note = "built from the effect registry, again if it grows")
     private static final Int2ObjectOpenHashMap<Holder<MobEffect>> BY_COLOR = new Int2ObjectOpenHashMap<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "built from the effect registry, again if it grows")
     private static final Map<ParticleType<?>, Holder<MobEffect>> BY_TYPE = new HashMap<>();
     // How many effects were looked at to build them: mods add theirs before a world is joined
     private static int known;

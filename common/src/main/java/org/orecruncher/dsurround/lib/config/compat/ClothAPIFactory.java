@@ -9,6 +9,7 @@ import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import me.shedaniel.clothconfig2.impl.builders.FieldBuilder;
 import me.shedaniel.clothconfig2.gui.AbstractConfigScreen;
+import me.shedaniel.clothconfig2.gui.entries.BooleanListEntry;
 import me.shedaniel.clothconfig2.impl.builders.SubCategoryBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,18 +26,24 @@ import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.lib.text.Localization;
 import org.orecruncher.dsurround.lib.config.ConfigElement;
 import org.orecruncher.dsurround.lib.config.ConfigPreset;
+import org.orecruncher.dsurround.lib.config.ConfigProcessor;
 import org.orecruncher.dsurround.lib.config.ConfigurationData;
 import org.orecruncher.dsurround.lib.config.IScreenFactory;
+import org.orecruncher.dsurround.lib.config.IToggleChoices;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.gui.GuiHelpers;
 import org.orecruncher.dsurround.lib.gui.TooltipDelay;
+import org.orecruncher.dsurround.lib.platform.FeatureConflict;
+import org.orecruncher.dsurround.lib.platform.KnownMod;
 import org.orecruncher.dsurround.lib.random.Randomizer;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -44,6 +51,12 @@ import java.util.function.Supplier;
  * Builds a Cloth Config screen for a configuration from its specification.
  */
 public class ClothAPIFactory implements IScreenFactory<Screen> {
+
+    // The values of each group of settings that may not all be 0 (NotAllZero), as the screen being built has them
+    private final Map<String, Map<String, Integer>> zeroGroups = new HashMap<>();
+    // The screen's toggles of names in a list, by name (Use Ours Anyway's, by conflict id): a setting a conflict turns
+    // off follows its toggle as it is flipped, before saving
+    private final Map<String, BooleanListEntry> listToggles = new HashMap<>();
 
     private static final Identifier[] BACKGROUNDS = {
             Identifier.parse("minecraft:textures/block/cobblestone.png"),
@@ -104,6 +117,8 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
                     }
                 });
 
+        this.zeroGroups.clear();
+        this.listToggles.clear();
         ConfigCategory root = builder.getOrCreateCategory(title);
         ConfigEntryBuilder entryBuilder = builder.entryBuilder();
         root.addEntry(docsLink(entryBuilder, "dsurround.config.docs.page", DOCS_URL));
@@ -116,9 +131,9 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
             root.addEntry(this.presetButtons(group, presets.stream().filter(p -> p.group().equals(group)).toList(), nameWidth, parent));
         for (var prop : this.configData.getSpecification()) {
             if (prop instanceof ConfigElement.PropertyGroup group) {
-                root.addEntry(this.generate(entryBuilder, group, this.configData, docsUrl(group)).build());
+                root.addEntry(this.generate(entryBuilder, group, this.configData, docsUrl(group), group.fieldName()).build());
             } else if (prop instanceof ConfigElement.PropertyValue<?> pv) {
-                var result = this.generate(entryBuilder, pv, this.configData);
+                var result = this.generate(entryBuilder, pv, this.configData, pv.fieldName());
                 if (result != null)
                     root.addEntry(result.build());
             }
@@ -131,23 +146,24 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
      *
      * @param docsUrl where the group's name links to: the documentation has a section for each top-level group only,
      *                so a group within one links to its top-level group's section
+     * @param path    the group's path in the configuration ({@code weatherOptions.sky})
      */
-    private SubCategoryBuilder generate(ConfigEntryBuilder builder, ConfigElement.PropertyGroup propertyGroup, Object instance, String docsUrl) {
+    private SubCategoryBuilder generate(ConfigEntryBuilder builder, ConfigElement.PropertyGroup propertyGroup, Object instance, String docsUrl, String path) {
         // The name ends with a link to the group's documentation. Cloth doesn't act on clicks in a group's name, so
         // MixinClothCategoryLabelWidget does.
         var name = text(propertyGroup.getLanguageKey(), nameStyle(propertyGroup, GROUP_STYLE))
                 .append(" ")
                 .append(Component.literal(LINK_ICON).withStyle(linkStyle(LINK_ICON_STYLE, docsUrl)));
-        SubCategoryBuilder categoryBuilder = builder
-                .startSubCategory(name)
+        // Ours rather than builder.startSubCategory's: asks for a restart only for a change that needs one
+        SubCategoryBuilder categoryBuilder = new ExactRestartSubCategory.Builder(builder.getResetButtonKey(), name)
                 .setTooltipSupplier(delayed(description(propertyGroup).toArray(new Component[0])));
 
         var groupInstance = propertyGroup.getInstance(instance);
         for (var prop : propertyGroup.getChildren()) {
             if (prop instanceof ConfigElement.PropertyGroup group) {
-                categoryBuilder.add(this.generate(builder, group, groupInstance, docsUrl).build());
+                categoryBuilder.add(this.generate(builder, group, groupInstance, docsUrl, path + "." + group.fieldName()).build());
             } else if (prop instanceof ConfigElement.PropertyValue<?> pv) {
-                var result = this.generate(builder, pv, groupInstance);
+                var result = this.generate(builder, pv, groupInstance, path + "." + pv.fieldName());
                 if (result != null)
                     categoryBuilder.add(result.build());
             }
@@ -157,11 +173,39 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
     }
 
     @SuppressWarnings("unchecked")
-    private @Nullable FieldBuilder<?, ? extends AbstractConfigListEntry<?>, ?> generate(ConfigEntryBuilder builder, ConfigElement.PropertyValue<?> pv, Object instance) {
+    /**
+     * @param path the property's path in the configuration ({@code blockEffects.enableBeachWaves}), for the features
+     *             another mod turns off ({@link FeatureConflict#settings()})
+     */
+    private @Nullable FieldBuilder<?, ? extends AbstractConfigListEntry<?>, ?> generate(ConfigEntryBuilder builder, ConfigElement.PropertyValue<?> pv, Object instance, String path) {
         FieldBuilder<?, ? extends AbstractConfigListEntry<?>, ?> fieldBuilder = null;
 
         var name = text(pv.getLanguageKey(), nameStyle(pv, PROPERTY_STYLE));
-        var tooltip = tooltip(pv);
+        var described = tooltip(pv);
+        Supplier<Component[]> tooltip = () -> described;
+        // A setting another mod turns off says so, after its name and at the end of its tooltip, as its Use Ours
+        // Anyway toggle now stands (saved or not)
+        var conflicts = FeatureConflict.forSetting(path);
+        Runnable markName = null;
+        if (!conflicts.isEmpty()) {
+            tooltip = () -> {
+                var lines = new ArrayList<>(List.of(described));
+                for (var conflict : conflicts) {
+                    var blocked = this.blockedOnScreen(conflict);
+                    lines.add(EMPTY_LINE);
+                    lines.addAll(wrap(conflictNote(conflict, modIdOf(conflict), blocked), blocked ? RESTART_STYLE : TOOLTIP_STYLE));
+                }
+                return lines.toArray(new Component[0]);
+            };
+            // Cloth draws a copy of the name each frame, so changing it shows at once
+            markName = () -> {
+                name.getSiblings().clear();
+                for (var conflict : conflicts)
+                    if (this.blockedOnScreen(conflict))
+                        name.append(" ").append(Component.translatable("dsurround.config.conflict.marker", modIdOf(conflict)).withStyle(RESTART_STYLE));
+            };
+            markName.run();
+        }
 
         switch (pv) {
             case ConfigElement.IntegerValue v -> {
@@ -173,13 +217,25 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
                             .setDefaultValue(v::defaultValue)
                             .setSaveConsumer(value -> v.setValue(instance, value));
                 } else {
-                    fieldBuilder = builder
+                    var field = builder
                             .startIntField(name, v.getValue(instance))
                             .setTooltipSupplier(delayed(tooltip))
                             .setDefaultValue(v.defaultValue())
                             .setMin(v.getMinValue())
                             .setMax(v.getMaxValue())
                             .setSaveConsumer(value -> v.setValue(instance, value));
+                    v.notAllZero().ifPresent(rule -> {
+                        // Each entry of the group notes its value as it is checked (Cloth checks every entry before
+                        // allowing a save), and is in error while it and all the others are 0
+                        var values = this.zeroGroups.computeIfAbsent(instance.getClass().getName() + "/" + rule.value(), _ -> new HashMap<>());
+                        values.put(v.getLanguageKey(), v.getValue(instance));
+                        field.setErrorSupplier(value -> {
+                            values.put(v.getLanguageKey(), value);
+                            boolean allZero = values.values().stream().allMatch(i -> i == 0);
+                            return allZero ? Optional.of(Component.translatable(rule.message())) : Optional.empty();
+                        });
+                    });
+                    fieldBuilder = field;
                 }
             }
             case ConfigElement.DoubleValue v -> {
@@ -218,6 +274,16 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
                     .setTooltipSupplier(delayed(tooltip))
                     .setDefaultValue(v.defaultValue())
                     .setSaveConsumer(value -> v.setValue(instance, value));
+            case ConfigElement.StringListValue v -> {
+                var choices = v.toggleChoices();
+                if (choices.isPresent())
+                    return this.toggles(builder, v, instance, name, ConfigProcessor.createPrototype(choices.get()));
+                fieldBuilder = builder
+                        .startStrList(name, v.getValue(instance))
+                        .setTooltipSupplier(delayed(tooltip))
+                        .setDefaultValue(v.defaultValue())
+                        .setSaveConsumer(value -> v.setValue(instance, value));
+            }
             case ConfigElement.EnumValue v -> fieldBuilder = builder
                     .startEnumSelector(name, (Class<Enum<?>>) v.getEnumClass(), v.getValue(instance))
                     .setEnumNameProvider(ConfigElement.EnumValue::displayName)
@@ -232,9 +298,49 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
         // restart (leave and rejoin) is explained in the tooltip instead.
         if (fieldBuilder != null) {
             fieldBuilder.requireRestart(pv.isClientRestartRequired());
+            // Cloth asks whether an entry is enabled each frame as it draws its name: the moment to bring the mark
+            // up to date with the toggle. It always is enabled.
+            if (markName != null) {
+                var mark = markName;
+                fieldBuilder.setRequirement(() -> {
+                    mark.run();
+                    return true;
+                });
+            }
         }
 
         return fieldBuilder;
+    }
+
+    /**
+     * A list of names shown as a toggle for each choice on offer, in a group of their own named for the property: a
+     * choice is in the list while its toggle is on. Names not on offer stay in the list. Cloth saves every entry in
+     * turn, so each toggle puts its own name in or takes it out of the list as it then is.
+     */
+    private SubCategoryBuilder toggles(ConfigEntryBuilder builder, ConfigElement.StringListValue v, Object instance,
+                                       Component name, IToggleChoices provider) {
+        var group = new ExactRestartSubCategory.Builder(builder.getResetButtonKey(), name).setTooltipSupplier(delayed(description(v).toArray(new Component[0])));
+        var choices = provider.choices();
+        if (choices.isEmpty())
+            group.add(builder.startTextDescription(provider.noChoices().copy().withStyle(TOOLTIP_STYLE)).build());
+        for (var choice : choices) {
+            var lines = wrap(choice.name(), PROPERTY_STYLE);
+            lines.addAll(wrap(choice.description().copy()));
+            if (choice.restart()) {
+                lines.add(EMPTY_LINE);
+                lines.add(CLIENT_RESTART_REQUIRED);
+            }
+            var toggle = builder
+                    .startBooleanToggle(choice.name().copy().withStyle(PROPERTY_STYLE), v.getValue(instance).contains(choice.id()))
+                    .setTooltipSupplier(delayed(lines.toArray(new Component[0])))
+                    .setDefaultValue(v.defaultValue().contains(choice.id()))
+                    .setSaveConsumer(on -> v.setValue(instance, ConfigElement.StringListValue.with(v.getValue(instance), choice.id(), on)));
+            toggle.requireRestart(choice.restart());
+            var entry = toggle.build();
+            this.listToggles.put(choice.id(), entry);
+            group.add(entry);
+        }
+        return group;
     }
 
     /**
@@ -270,7 +376,7 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
         if (current instanceof AbstractConfigScreen screen && screen.isEdited())
             message.append("\n\n").append(Component.literal(Localization.load(root + ".presets.confirm.unsaved")).withStyle(RESTART_STYLE));
 
-        GameUtils.setScreen(new PresetConfirmScreen(title, message, changes.isEmpty() ? null : changeList(changes), apply -> {
+        GameUtils.setScreen(new PresetConfirmScreen(title, message, changes.isEmpty() ? null : PresetConfirmScreen.changeList(changes), apply -> {
             if (!apply) {
                 GameUtils.setScreen(current);
                 return;
@@ -282,38 +388,6 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
             }
             GameUtils.setScreen(this.create(parent));
         }));
-    }
-
-    /**
-     * A preset's changes, a line each ("Name: old -> new"), under the name of the group they are in. Groups are in
-     * the order the preset first lists one of their settings.
-     */
-    @SuppressWarnings("unchecked")
-    private static Component changeList(List<ConfigPreset.Change> changes) {
-        var groups = new LinkedHashMap<Optional<ConfigElement.PropertyGroup>, List<ConfigPreset.Change>>();
-        for (var change : changes)
-            groups.computeIfAbsent(Optional.ofNullable(change.group()), g -> new ArrayList<>()).add(change);
-
-        // A value with a color of its own (Yes and No) keeps it; the rest take the tooltip's
-        var text = Component.empty().withStyle(TOOLTIP_STYLE);
-        var lines = new ArrayList<Component>();
-        for (var entry : groups.entrySet()) {
-            if (!lines.isEmpty())
-                lines.add(Component.empty());
-            entry.getKey().ifPresent(group -> lines.add(text(group.getLanguageKey(), GROUP_STYLE)));
-            for (var change : entry.getValue()) {
-                var property = (ConfigElement.PropertyValue<Object>) change.property();
-                lines.add(Component.literal("  ")
-                        .append(text(property.getLanguageKey(), PROPERTY_STYLE))
-                        .append(": ")
-                        .append(property.displayValue(change.from()))
-                        .append(" → ")
-                        .append(property.displayValue(change.to())));
-            }
-        }
-        for (int i = 0; i < lines.size(); i++)
-            text.append(i == 0 ? Component.empty() : Component.literal("\n")).append(lines.get(i));
-        return text;
     }
 
     /**
@@ -341,13 +415,50 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
     }
 
     /**
+     * What a setting's tooltip says of a feature another mod turns off: that it is off and how to have it use its
+     * setting, that it can't be, or that it uses its setting anyway
+     */
+    private static Component conflictNote(FeatureConflict conflict, String modId, boolean blocked) {
+        // One read at start only changes with a restart: say so while the toggle differs from what is running
+        if (conflict.overriding() == FeatureConflict.Overriding.RESTART && blocked != conflict.isBlocked())
+            return Component.translatable(blocked ? "dsurround.config.tooltip.conflict.restart"
+                    : "dsurround.config.tooltip.conflict.overridden.restart", modId);
+        if (!blocked)
+            return Component.translatable("dsurround.config.tooltip.conflict.overridden", modId);
+        return conflict.overriding() == FeatureConflict.Overriding.NEVER
+                ? Component.translatable("dsurround.config.tooltip.conflict.never", modId)
+                : Component.translatable("dsurround.config.tooltip.conflict", modId);
+    }
+
+    /**
      * A tooltip that only shows once the mouse has rested on its entry for a moment, and not while a slider is being
      * dragged (see {@link TooltipDelay}). Each entry gets its own: Cloth asks only the entry under the mouse.
      */
     private static Supplier<Optional<Component[]>> delayed(Component[] tooltip) {
+        return delayed(() -> tooltip);
+    }
+
+    /**
+     * As {@link #delayed(Component[])}, the lines made as the tooltip shows
+     */
+    private static Supplier<Optional<Component[]>> delayed(Supplier<Component[]> tooltip) {
         var delay = new TooltipDelay();
-        var shown = Optional.of(tooltip);
-        return () -> delay.ready() ? shown : Optional.empty();
+        return () -> delay.ready() ? Optional.of(tooltip.get()) : Optional.empty();
+    }
+
+    /**
+     * Whether a conflict turns its feature off as the screen now stands: its Use Ours Anyway toggle's value, saved or
+     * not, where it has one, else as it is
+     */
+    private boolean blockedOnScreen(FeatureConflict conflict) {
+        if (conflict.overriding() == FeatureConflict.Overriding.NEVER)
+            return conflict.isBlocked();
+        var toggle = this.listToggles.get(conflict.id());
+        return toggle == null ? conflict.isBlocked() : !toggle.getValue();
+    }
+
+    private static String modIdOf(FeatureConflict conflict) {
+        return conflict.blockingMod().flatMap(KnownMod::installedId).orElseThrow();
     }
 
     /**
@@ -373,10 +484,14 @@ public class ClothAPIFactory implements IScreenFactory<Screen> {
     }
 
     /**
-     * An element's description for its tooltip, followed by a notice if it is experimental. The list can be added to.
+     * An element's name, as its label shows it, then its description for its tooltip, followed by a notice if it is
+     * experimental. The list can be added to.
      */
     private static List<Component> description(ConfigElement<?> element) {
-        var lines = wrap(element.getTooltip(TOOLTIP_STYLE));
+        var fallback = element instanceof ConfigElement.PropertyGroup ? GROUP_STYLE : PROPERTY_STYLE;
+        // Wrapping keeps only the style it is given, so the name's goes to it
+        var lines = wrap(text(element.getLanguageKey(), Style.EMPTY), nameStyle(element, fallback));
+        lines.addAll(wrap(element.getTooltip(TOOLTIP_STYLE)));
         if (element.isExperimental()) {
             lines.add(EMPTY_LINE);
             lines.addAll(wrap(EXPERIMENTAL, EXPERIMENTAL_STYLE));

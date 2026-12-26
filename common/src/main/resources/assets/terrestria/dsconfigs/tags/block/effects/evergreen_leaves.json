@@ -1,0 +1,32 @@
+{
+  "values": [
+    {
+      "id": "terrestria:cypress_leaves",
+      "required": false
+    },
+    {
+      "id": "terrestria:hemlock_leaves",
+      "required": false
+    },
+    {
+      "id": "terrestria:redwood_leaves",
+      "required": false
+    },
+    {
+      "id": "terrestria:jungle_palm_leaves",
+      "required": false
+    },
+    {
+      "id": "terrestria:yucca_palm_leaves",
+      "required": false
+    },
+    {
+      "id": "terrestria:rubber_leaves",
+      "required": false
+    },
+    {
+      "id": "terrestria:rainbow_eucalyptus_leaves",
+      "required": false
+    }
+  ]
+}
