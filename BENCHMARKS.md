@@ -2807,7 +2807,19 @@ each scenario's labels, plain OpenGL / Sodium OpenGL / plain Vulkan / Sodium Vul
   however it is made, which is why clearing on load changed nothing. OpenGL's driver keeps its own layouts and fast
   clears. About 0.4 ms of the 0.5-0.66 ms gap at 4K, and a quarter of it at 1080p; the rest is the terrain draws.
   26.4.1 is the same (its `RenderPassCache` starts an unloaded attachment UNDEFINED, but ends every one in GENERAL).
-  The game's to fix, not ours. Vulkan's block atlas animation (270 draws in 5 passes) read 2.0 ms in replay against OpenGL's 0.19, but
+  The game's to fix, not ours. Tried the same day with `MixinVulkanCommandEncoderExperiment` (uncommitted, kept;
+  a flag file's word picks the variant), each checked with an RGP capture of the same scene:
+  - The clears in `TRANSFER_DST_OPTIMAL` (from UNDEFINED, back to GENERAL after): the depth clears still wrote every
+    pixel (131, 96, 60, 60 µs against 143, 135, 63, 64), no fast clear and nothing for the driver to resolve
+    after; `screen-passes` on NeoForge Vulkan (base/fix/base/fix) no better, 4K a little worse (GPU +0.04 to +0.08 ms).
+    The baseline's split: depth 405 µs a frame at 4K, color 67 µs (the color clears are mostly fast already).
+  - Depth cleared on load by an empty pass in `DEPTH_STENCIL_ATTACHMENT_OPTIMAL` (`depthpass`): the clears became
+    AMD's fast clear (`CmdRenderPassDepthStencilClear`, about 2 µs each, 11 µs for the four), but moving the image
+    back to GENERAL then took a depth decompress (140, 117, 65, 65 µs): the same full write, moved into the barrier.
+  So it is GENERAL itself: AMD keeps depth in GENERAL decompressed, and every clear in or return to it writes the
+  whole 4K image (about 0.4 ms a frame). The fix is the backend tracking each image's layout and keeping depth
+  targets in the depth attachment layout (read-only ones while sampled), which is Mojang's to do; nothing a mod
+  can wrap around one call. 26.4.1 still ends every attachment in GENERAL. Vulkan's block atlas animation (270 draws in 5 passes) read 2.0 ms in replay against OpenGL's 0.19, but
   rising draw by draw, likely the replay's own doing; it doesn't scale with the screen.
 
 ## Rerunning
