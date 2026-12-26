@@ -40,6 +40,7 @@ SKIPPED = {
     "record-ducking": "for listening to",
     "steam": "for looking at",
     "waterfall-mist": "for looking at",
+    "storm-sky": "for looking at",
     "compat": "a visual pass for modpacks",
     "item-dump": "for item-mod-survey.py",
     "gc": "for comparing collectors, run as its comment says",

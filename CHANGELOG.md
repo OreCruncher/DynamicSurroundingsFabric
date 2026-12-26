@@ -40,6 +40,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * Beach waves, ground fog and dynamic clouds are no longer experimental
   * Ground fog defaults to Fast quality, also in the Medium preset, at about half the cost of Fancy on a slower card. A quality you already chose is kept
   * Window frost lasts longer in the bitter cold, and frost under eaves or a porch no longer melts in the sun
+  * The sky, fog, clouds and daylight darken as much as the storm is strong, so a light rain leaves the sky brighter than a downpour (with Storm Simulation)
 * **Sounds**
   * Wooden floors squeak half as often (one step in 20)
 * **Performance**

@@ -299,6 +299,7 @@
   "dsurround.hook.precipitation": "Particle rain and snow",
   "dsurround.hook.vanilla_weather_skipped": "Vanilla's rain and snow left unprepared under particle rain and snow",
   "dsurround.hook.storm_rain": "Storm strength in vanilla's rain and snow",
+  "dsurround.hook.storm_sky": "Storm strength in the darkening of the sky, fog, clouds and light",
   "dsurround.hook.rain_sounds": "Storm rain sounds",
   "dsurround.hook.spray_ripples": "Ripples where spray falls on water",
   "dsurround.hook.rain_splashes": "Hiding vanilla's rain splashes under particle rain",

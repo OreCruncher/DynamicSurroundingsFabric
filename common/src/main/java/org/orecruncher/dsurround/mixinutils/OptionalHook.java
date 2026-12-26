@@ -55,6 +55,11 @@ public enum OptionalHook {
             site("core.MixinClientLevel", "dsurround$rainTick"),
             site("core.MixinLevel", "dsurround$stormRainLevelTicked"),
             site("core.MixinAtmosphericFogEnvironment", "dsurround$stormRainFog")),
+    STORM_SKY("Storm strength in the darkening of the sky, fog, clouds and light",
+            site("core.MixinEnvironmentAttributeSystem", "dsurround$stormWeather"),
+            site("core.MixinWeatherAttributes", "dsurround$worldSkyLight"),
+            site("core.MixinAtmosphericFogEnvironment", "dsurround$stormSkyDarken"),
+            site("core.MixinSkyRenderer", "dsurround$stormRainBrightness")),
     // Ticked rain is hooked around tickWeatherEffects and on what it calls, not inside it, which a mod that wraps the
     // method would take away (see MixinHelpers.rainTickThread): each needs the method wrapped
     RAIN_SOUNDS("Storm rain sounds",

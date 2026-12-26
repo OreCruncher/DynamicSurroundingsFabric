@@ -21,6 +21,8 @@ import net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.world.attribute.EnvironmentAttributeSystem;
+import net.minecraft.world.attribute.WeatherAttributes;
 import org.orecruncher.dsurround.commands.Commands;
 import org.orecruncher.dsurround.config.PresetLoader;
 import org.orecruncher.dsurround.config.ScriptDefinitionLoader;
@@ -280,7 +282,8 @@ public final class Client {
      */
     private static void checkOptionalHooks() {
         var hooked = List.of(ClientLevel.class, LevelRenderer.class, WeatherEffectRenderer.class, SkyRenderer.class, FogRenderer.class,
-                AtmosphericFogEnvironment.class, ParticleEngine.class, Particle.class, LightningBoltRenderer.class);
+                AtmosphericFogEnvironment.class, ParticleEngine.class, Particle.class, LightningBoltRenderer.class,
+                EnvironmentAttributeSystem.class, WeatherAttributes.class);
         // Sodium's, when it is installed: loaded without being initialized, so their mixins are applied before the check
         // (its section builder's are otherwise first loaded with a world). Without it they aren't there.
         int sodium = 0;

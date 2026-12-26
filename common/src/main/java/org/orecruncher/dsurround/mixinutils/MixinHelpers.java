@@ -19,6 +19,7 @@ import org.orecruncher.dsurround.processing.PrecipitationHandler;
 import org.orecruncher.dsurround.processing.WindowFrostHandler;
 import org.orecruncher.dsurround.runtime.weather.IWeatherSimulation;
 import org.orecruncher.dsurround.runtime.weather.RainSurfaceTally;
+import org.orecruncher.dsurround.runtime.weather.StormSky;
 
 /**
  * Static class definitions with mixins do not work well. Any statics have been placed
@@ -135,6 +136,21 @@ public class MixinHelpers {
         } catch (Throwable t) {
             STORM_RAIN_LEVEL_GUARD.failed(t);
             return vanillaLevel;
+        }
+    }
+
+    /**
+     * The thunder level for the storm's darkening of the sky, the fog, the clouds and the light: the thunder's share
+     * of the rain laid over the storm's strength (see StormSky.thunderLevel). The game's level, if working it out fails.
+     *
+     * @param stormRain the storm's level in place of the rain's, from {@link #fallingRainLevel}
+     */
+    public static float skyThunderLevel(float vanillaThunder, float vanillaRain, float stormRain) {
+        try {
+            return StormSky.thunderLevel(vanillaThunder, vanillaRain, stormRain);
+        } catch (Throwable t) {
+            STORM_RAIN_LEVEL_GUARD.failed(t);
+            return vanillaThunder;
         }
     }
 

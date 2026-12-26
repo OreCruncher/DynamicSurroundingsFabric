@@ -799,7 +799,14 @@ is known of 26.4.
   - `WeatherSimulation.rainLevel(vanilla)` is the storm's strength: use it, not the world's rain level, for anything
     that should follow the storm (fog, sounds, scripts, particles, aurora). Mixins feed it into vanilla's weather:
     drawn (`MixinWeatherEffectRenderer`), ticked with its splashes and sounds (`ClientLevel.tickWeatherEffects`), and
-    its rain fog (`MixinAtmosphericFogEnvironment`). The mod's weather fog adds only a dust storm's. The tick is hooked
+    its rain fog (`MixinAtmosphericFogEnvironment`). The darkening of the sky, fog color, clouds, stars, sunset and
+    lightmap follows it too (`OptionalHook.STORM_SKY`): 26.3 does all of that in the environment attributes' weather
+    layers (`WeatherAttributes`), which read the level through one `WeatherAccess`; a client level's is
+    `mixinutils/StormWeatherAccess` (as much as falls, and the thunder's share laid over it, `StormSky`), but for
+    `SKY_LIGHT_LEVEL` (`Level.skyDarken`: the server's spawning light, which the light level overlay predicts), and
+    the two places that read the level directly (`AtmosphericFogEnvironment.applyWeatherDarken`, the sky's
+    `rainBrightness`) are redirected the same way. `isRaining()` and the server stay the world's. Shots of each in
+    `scripts/bench/storm-sky.json`. The mod's weather fog adds only a dust storm's. The tick is hooked
     around the method (`@WrapMethod`, `MixinHelpers.rainTickThread`) and on what it calls (`Level.getRainLevel`,
     `ClientLevel.addParticle` and `playLocalSound`), not inside it: a mod wrapping the method (as Iris 1.10 does to
     1.21.11's `tickRainParticles`) leaves hooks inside it nothing to attach to. The wrapper has an early `order` so that

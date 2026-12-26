@@ -1,0 +1,64 @@
+// The sky, the fog, the clouds and the light darkened by the storm's strength (StormWeatherAccess): a light storm and a
+// downpour, rain and thunder, against the world's own darkening (storm simulation off, vanilla's level). For the
+// screenshots: the strong storms should match vanilla's, the weak ones be brighter. Lightning off, so no flash lands
+// in a shot. See README.md for the format.
+{
+  "world": "bench",
+  "seed": 20261208,
+  "setup": [
+    "gamemode creative",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false"
+  ],
+  "video": {"width": 1920, "height": 1080, "vsync": false, "maxFps": 260},
+  "warmup": 10,
+  "record": 10,
+  "repeats": 1,
+  "screenshots": true,
+  "settingSets": {
+    "base": {"scaryContent.enableLightning": false},
+    "vanilla": {"weatherOptions.storms.enableStormSimulation": false}
+  },
+  "scenes": {
+    "rain-light": {
+      "biome": "minecraft:plains",
+      "pitch": -10,
+      "commands": ["time set 6000", "weather rain", "dsweather strength 25"]
+    },
+    "rain-full": {
+      "biome": "minecraft:plains",
+      "pitch": -10,
+      "commands": ["time set 6000", "weather rain", "dsweather strength 100"]
+    },
+    "thunder-light": {
+      "biome": "minecraft:plains",
+      "pitch": -10,
+      "commands": ["time set 6000", "weather thunder", "dsweather strength 25"]
+    },
+    // The world's own level, with no strength held: one held applies with the simulation off too
+    "rain-world": {
+      "biome": "minecraft:plains",
+      "pitch": -10,
+      "commands": ["time set 6000", "weather rain"]
+    },
+    "thunder-world": {
+      "biome": "minecraft:plains",
+      "pitch": -10,
+      "commands": ["time set 6000", "weather thunder"]
+    },
+    "thunder-full": {
+      "biome": "minecraft:plains",
+      "pitch": -10,
+      "commands": ["time set 6000", "weather thunder", "dsweather strength 100"]
+    }
+  },
+  "runs": [
+    {"label": "rain-light", "scene": "rain-light", "use": "base"},
+    {"label": "rain-full", "scene": "rain-full", "use": "base"},
+    {"label": "rain-vanilla", "scene": "rain-world", "use": ["base", "vanilla"]},
+    {"label": "thunder-light", "scene": "thunder-light", "use": "base"},
+    {"label": "thunder-full", "scene": "thunder-full", "use": "base"},
+    {"label": "thunder-vanilla", "scene": "thunder-world", "use": ["base", "vanilla"]}
+  ]
+}
