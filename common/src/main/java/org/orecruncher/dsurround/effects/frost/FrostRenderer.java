@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import org.orecruncher.dsurround.Constants;
+import org.orecruncher.dsurround.config.WindowFrostStyle;
 import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.QuadWriter;
 import org.orecruncher.dsurround.effects.RenderTimer;
@@ -30,7 +31,9 @@ import java.util.List;
  * laid across it in the world's coordinates, so a window of many blocks shows one pattern. Each corner of the grid
  * carries how far the frost has grown there, in its alpha: more near the window's edges, where frost starts, and its
  * bottom, where it gathers, than in its middle. The shader ({@code window_frost}) shows the texels of the
- * {@link FrostTexture} that have frosted by then. Positions are relative to the camera. Render thread only.
+ * {@link FrostTexture} that have frosted by then. That is the overall style; along the frame, with snow on the sill, the
+ * grid is finer and its corners carry more (see {@link FrameFrost}). Positions are relative to the camera. Render
+ * thread only.
  */
 public final class FrostRenderer {
 
@@ -60,8 +63,9 @@ public final class FrostRenderer {
      */
     public static final String DEPTH_SAMPLER = "DepthSampler";
 
-    // The size of a cell of the grid a face is drawn as, in blocks
+    // The size of a cell of the grid a face is drawn as, in blocks; finer along the frame, whose band is narrow
     static final float CELL = 0.25F;
+    static final float FRAME_CELL = 0.125F;
     // How many blocks the texture covers each way
     static final float TEXTURE_BLOCKS = 4F;
     // How far frost grows past what the face has, at a window's edge, and how far short of it at its middle
@@ -71,8 +75,6 @@ public final class FrostRenderer {
     static final float BOTTOM_NEARER = 0.6F;
     // Faces with less frost than this aren't drawn
     static final float MIN_SHOWN = 0.01F;
-    // The frost's colour, before light: a little blue
-    static final float RED = 0.88F, GREEN = 0.94F, BLUE = 1F;
 
     private FrostRenderer() {
     }
@@ -91,6 +93,9 @@ public final class FrostRenderer {
                 .withVertexShader(Constants.asId("core/window_frost"))
                 .withFragmentShader(Constants.asId("core/window_frost"))
                 .withShaderDefine("FADE_DISTANCE", (float) FrostField.RANGE)
+                .withShaderDefine("SNOW_RANGE", FrameFrost.SNOW_RANGE)
+                .withShaderDefine("SNOW_RISE", FrameFrost.SNOW_RISE)
+                .withShaderDefine("SNOW_WOBBLE", FrameFrost.SNOW_WOBBLE)
                 .withBindGroupLayout(BindGroupLayouts.GLOBALS)
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
@@ -104,14 +109,15 @@ public final class FrostRenderer {
 
     /**
      * Writes the frost into {@code quads}, of the {@link QuadWriter.Format#PARTICLE} format, around the camera, to be
-     * drawn with the frost's pipeline and texture
+     * drawn with the frost's pipeline and texture, in a style
      *
      * @return how many faces were written
      */
-    public static int build(FrostField field, QuadWriter quads, Camera camera) {
+    public static int build(FrostField field, QuadWriter quads, Camera camera, WindowFrostStyle style) {
         var cam = camera.position();
         float range = FrostField.RANGE;
         float rangeSq = range * range;
+        boolean frame = style == WindowFrostStyle.FRAME;
         quads.begin(64);
         int[] drawn = {0};
         field.forEachFace(face -> {
@@ -120,18 +126,21 @@ public final class FrostRenderer {
             double dx = face.x + 0.5D - cam.x, dy = face.y + 0.5D - cam.y, dz = face.z + 0.5D - cam.z;
             if (dx * dx + dy * dy + dz * dz > rangeSq)
                 return;
-            drawFace(quads, face, cam.x, cam.y, cam.z);
+            if (frame && FrameFrost.isClear(face))
+                return;
+            drawFace(quads, face, frame, cam.x, cam.y, cam.z);
             drawn[0]++;
         });
         return drawn[0];
     }
 
-    private static void drawFace(QuadWriter quads, FrostFace face, double camX, double camY, double camZ) {
+    private static void drawFace(QuadWriter quads, FrostFace face, boolean frame, double camX, double camY, double camZ) {
         // Fully frosted, the frost is the same all over, so one quad does: a window frosts fully on cold nights, and
-        // the grid's quads were most of drawing it
-        boolean uniform = isUniform(face);
-        int cellsU = uniform ? 1 : Math.max(1, Mth.ceil((float) (face.u1 - face.u0) / CELL));
-        int cellsV = uniform ? 1 : Math.max(1, Mth.ceil((face.v1 - face.v0) / CELL));
+        // the grid's quads were most of drawing it. Along the frame, the middle never frosts
+        boolean uniform = !frame && isUniform(face);
+        float cell = frame ? FRAME_CELL : CELL;
+        int cellsU = uniform ? 1 : Math.max(1, Mth.ceil((float) (face.u1 - face.u0) / cell));
+        int cellsV = uniform ? 1 : Math.max(1, Mth.ceil((face.v1 - face.v0) / cell));
         double stepU = (face.u1 - face.u0) / cellsU;
         float stepV = (face.v1 - face.v0) / cellsV;
         // The texture's origin: on a whole number of its repeats, and moved along by an amount of the window's own, so
@@ -148,22 +157,30 @@ public final class FrostRenderer {
             float va = face.v0 + j * stepV, vb = va + stepV;
             for (int i = 0; i < cellsU; i++) {
                 double ua = face.u0 + i * stepU, ub = ua + stepU;
-                corner(quads, face, alongX, ua, va, originU, originV, offsetU, offsetV, camX, camY, camZ);
-                corner(quads, face, alongX, ub, va, originU, originV, offsetU, offsetV, camX, camY, camZ);
-                corner(quads, face, alongX, ub, vb, originU, originV, offsetU, offsetV, camX, camY, camZ);
-                corner(quads, face, alongX, ua, vb, originU, originV, offsetU, offsetV, camX, camY, camZ);
+                corner(quads, face, frame, alongX, ua, va, originU, originV, offsetU, offsetV, camX, camY, camZ);
+                corner(quads, face, frame, alongX, ub, va, originU, originV, offsetU, offsetV, camX, camY, camZ);
+                corner(quads, face, frame, alongX, ub, vb, originU, originV, offsetU, offsetV, camX, camY, camZ);
+                corner(quads, face, frame, alongX, ua, vb, originU, originV, offsetU, offsetV, camX, camY, camZ);
             }
         }
     }
 
-    private static void corner(QuadWriter quads, FrostFace face, boolean alongX, double u, float v, float originU,
+    private static void corner(QuadWriter quads, FrostFace face, boolean frame, boolean alongX, double u, float v, float originU,
                                float originV, float offsetU, float offsetV, double camX, double camY, double camZ) {
         float x = (float) ((alongX ? u : face.plane) - camX);
         float y = (float) (v - camY);
         float z = (float) ((alongX ? face.plane : u) - camZ);
         float texU = (float) (u - originU) / TEXTURE_BLOCKS + offsetU;
         float texV = (originV - v) / TEXTURE_BLOCKS + offsetV;
-        quads.vertex(x, y, z, texU, texV, QuadWriter.color(RED, GREEN, BLUE, grown(face, u, v)), face.light);
+        quads.vertex(x, y, z, texU, texV, frame ? FrameFrost.color(face, u, v) : overallColor(face, u, v), face.light);
+    }
+
+    /**
+     * A grid corner's color in the overall style: far from the sides, no snow, not packed (see {@link FrameFrost}), and
+     * how far the frost has grown there
+     */
+    static int overallColor(FrostFace face, double u, float v) {
+        return QuadWriter.color(1F, 1F, 0F, grown(face, u, v));
     }
 
     /**

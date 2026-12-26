@@ -17,6 +17,7 @@ import org.orecruncher.dsurround.config.PocketWatchStyle;
 import org.orecruncher.dsurround.config.SkyStyle;
 import org.orecruncher.dsurround.config.PuffStyle;
 import org.orecruncher.dsurround.config.WaterRippleStyle;
+import org.orecruncher.dsurround.config.WindowFrostStyle;
 import org.orecruncher.dsurround.lib.config.Comment;
 import org.orecruncher.dsurround.lib.config.ConfigPlacement;
 import org.orecruncher.dsurround.lib.config.ConfigurationData;
@@ -623,6 +624,10 @@ public class Configuration extends ConfigurationData {
         @Property
         @Comment("Frost forms on the outside of glass windows when it is cold")
         public boolean enableWindowFrost = true;
+
+        @Property
+        @Comment("How frost covers a window: OVERALL, in from the edges until the whole pane is frosted, or FRAME, thick along the window's edges and deepest in its corners, the middle staying clear, with snow banked on the sill")
+        public WindowFrostStyle windowFrostStyle = WindowFrostStyle.OVERALL;
 
         @Property
         @Comment("A strong wind picks up bits of the plants around: petals, leaf litter, blades of grass and twigs of dead bushes, tumbling them along the ground and carrying them through the air. They settle when the wind drops, and float on water")

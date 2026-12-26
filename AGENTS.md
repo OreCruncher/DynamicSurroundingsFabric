@@ -922,7 +922,11 @@ is known of 26.4.
     (`effects/frosted_windows` tag; `effects/windows` is all glass, for rain streaks), independent of particle weather.
     Drawn in `IWorldRender.WINDOW_FROST`, its depth tested in the shader against a copy of what the main pass left.
     "Outside" uses the `MOTION_BLOCKING` heightmap, then sky light on either side (`canSeeSky` is only sky light 15,
-    which a glass roof doesn't reduce).
+    which a glass roof doesn't reduce). Two styles (`weatherOptions.windowFrostStyle`): Overall, grown in from the
+    edges over the whole pane (`FrostRenderer.grown`), and Frame (`FrameFrost`, pure, tested): a band along the window's
+    edges from a soft minimum of their distances (rounded corners), the middle never frosting, and snow on the sill,
+    whose line the shader works out from the vertex color's channels (sides, height over the bottom, packing).
+    `/dsweather frost 0-100` holds an amount to look at either.
   - Heat haze (`effects/heathaze`, run by `processing/HeatHazeHandler`, ported from the 1.12.2 line; the package's
     `package-info.java` has the whole): the scene copied and redrawn over itself bent by rising noise, one screen pass
     drawn last of our effects (`IWorldRender.HEAT_HAZE`), so weather, fog and particles waver too. Everywhere, the

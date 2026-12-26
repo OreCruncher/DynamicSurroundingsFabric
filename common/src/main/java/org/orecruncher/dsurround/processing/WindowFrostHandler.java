@@ -158,7 +158,7 @@ public class WindowFrostHandler extends AbstractClientHandler {
         FrostRenderer.RENDER_TIMER.begin();
         try {
             FrostRenderer.SHADER.run(() -> {
-                drawn[0] = FrostRenderer.build(this.field, this.quads, camera);
+                drawn[0] = FrostRenderer.build(this.field, this.quads, camera, this.config.weatherOptions.windowFrostStyle);
                 this.frostDraw.draw(this.quads, FrostRenderer.SHADER.pipeline(), target, pass -> {
                     pass.setUniform("Sampler0", texture, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR, true));
                     pass.setUniform("Sampler2", lightmap, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));

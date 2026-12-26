@@ -75,6 +75,14 @@ public class FrostRendererTests {
     }
 
     @Test
+    void theOverallStyleHasNoSnowAndNothingPacked() {
+        // What the shader reads as far from the sides, above any snow, and not packed: the frost as it always was
+        int color = FrostRenderer.overallColor(smallWindow(1F), 0F, 65F);
+        int expected = org.orecruncher.dsurround.effects.QuadWriter.color(1F, 1F, 0F, 1F);
+        assertEquals(expected, color);
+    }
+
+    @Test
     void frostGathersAtTheBottom() {
         var face = smallWindow(0.4F);
         assertTrue(FrostRenderer.grown(face, 0.5F, 65.1F) > FrostRenderer.grown(face, 0.5F, 65.9F));
