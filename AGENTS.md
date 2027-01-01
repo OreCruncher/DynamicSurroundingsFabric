@@ -86,6 +86,8 @@ is known of 26.4.
   world it has been in, opened without it, waits on a screen at load that a bench run can't answer (the Fabric
   `bench-ecliptic` world stalled there): give an Ecliptic Seasons scenario a world of its own. `common` compiles against
   its Fabric jar, as the API is the same on both (`lib/seasons/compat/EclipticSeasons`).
+- After touching anything that keeps state across ticks, run the client leak check on its own: `./gradlew
+  :fabric:clientLeakCheck` (or `:neoforge:`; about 3 minutes, a window opens and closes by itself; the `bench` skill).
 - The dev config is `fabric/run/config/dsurround/dsurround.json`. Don't edit the user's dev settings to force a case;
   cover it with a test.
 - `defaultRequire: 1` in `dsurround.mixins.json`: a mixin that doesn't match crashes when its target loads, so a clean
