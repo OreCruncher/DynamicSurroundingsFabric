@@ -118,7 +118,8 @@ public class WindDebrisHandler extends AbstractClientHandler {
         });
         Tumbleweed.drainBreakups(breakup -> this.breakUp(level, breakup, most));
         var particles = GameUtils.getGameSettings().particles().get();
-        boolean enabled = this.config.weatherOptions.enableWindDebris && particles != ParticleStatus.MINIMAL;
+        boolean enabled = this.config.weatherOptions.enableWindDebris && particles != ParticleStatus.MINIMAL
+                && !FeatureConflict.WIND_DEBRIS.isBlocked();
         // Not taken, a scrap falls as it would have
         VortexDebris.drainThrown(scrap -> {
             if (enabled && this.hasRoom(most))
@@ -131,7 +132,7 @@ public class WindDebrisHandler extends AbstractClientHandler {
             return;
 
         double px = player.getX(), pz = player.getZ();
-        float windX = SceneWind.x(px, pz), windZ = SceneWind.z(px, pz);
+        float windX = SceneWind.carriedX(px, pz), windZ = SceneWind.carriedZ(px, pz);
         float speed = Mth.sqrt(windX * windX + windZ * windZ);
         // A gust passing elsewhere in the disc can be stronger than at the player, but not by enough to matter
         if (speed <= 0F || SceneWind.strength(px, pz) < DebrisKind.lowestStart() * 0.8F)
@@ -201,7 +202,7 @@ public class WindDebrisHandler extends AbstractClientHandler {
         float carry = kind.carry() * LEAVE_CARRY * exposure;
         float size = kind.size() * RANDOM.nextFloat(0.8F, 1.2F);
         var piece = new WindDebris(level, sx, sy, sz, look, kind, DebrisMotion.State.AIRBORNE, RANDOM.nextLong(), size,
-                SceneWind.x(sx, sz) * carry, kind.hop() * LEAVE_HOP, SceneWind.z(sx, sz) * carry, exposure, top);
+                SceneWind.carriedX(sx, sz) * carry, kind.hop() * LEAVE_HOP, SceneWind.carriedZ(sx, sz) * carry, exposure, top);
         GameUtils.getParticleManager().add(piece);
         this.pieces.add(piece);
     }
@@ -228,7 +229,7 @@ public class WindDebrisHandler extends AbstractClientHandler {
             return false;
         float carry = TUMBLE_CARRY * exposure;
         var tumbleweed = new Tumbleweed(level, bx, this.pos.getY() + 0.05D, bz, look, state, RANDOM.nextLong(),
-                SceneWind.x(bx, bz) * carry, TUMBLE_HOP, SceneWind.z(bx, bz) * carry, exposure);
+                SceneWind.carriedX(bx, bz) * carry, TUMBLE_HOP, SceneWind.carriedZ(bx, bz) * carry, exposure);
         GameUtils.getParticleManager().add(tumbleweed);
         this.tumbleweeds.add(tumbleweed);
         return true;

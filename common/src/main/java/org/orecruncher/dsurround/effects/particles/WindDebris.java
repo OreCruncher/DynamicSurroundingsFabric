@@ -151,8 +151,8 @@ public class WindDebris extends DebrisParticle implements DebrisCap.Piece {
             this.remove();
             return;
         }
-        float windX = SceneWind.x(this.x, this.z);
-        float windZ = SceneWind.z(this.x, this.z);
+        float windX = SceneWind.carriedX(this.x, this.z);
+        float windZ = SceneWind.carriedZ(this.x, this.z);
         float strength = SceneWind.strength(this.x, this.z);
         this.motion.step(windX, windZ, strength, this.exposure(), (float) (this.y - this.groundY));
         if (this.motion.state() == DebrisMotion.State.FLOATING)

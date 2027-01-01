@@ -37,7 +37,8 @@ public final class BiomeSoundHandler extends AbstractClientHandler {
     private final Scanners scanner;
     private final WindService windService;
 
-    // Scratch map used for calculating what sounds need to be playing
+    // Scratch map used for calculating what sounds need to be playing. Living Wind shadows it by name and type from a
+    // mixin at the head of queueAmbientSounds (dropping our wind loops): renaming or retyping it breaks that mod's launch
     @Lifetime(value = Lifetime.Scope.BOUNDED, note = "cleared at each scan, and on connect and disconnect")
     private final Object2FloatOpenHashMap<ISoundFactory> workMap = new Object2FloatOpenHashMap<>(8, Hash.DEFAULT_LOAD_FACTOR);
     // List of emitters that are managing the currently playing biome-related sounds

@@ -124,6 +124,12 @@ public enum FeatureConflict {
      */
     TUMBLEWEEDS("Tumbleweeds", WILDER_WILD, PARTICULAR),
     /**
+     * Living Wind blows petals, grass and specks off the same plants, the way its own wind goes; tumbleweeds go too, as
+     * its hook leaves them no wind to roll by. Overridden, the debris is carried by the mod's wind
+     * ({@link org.orecruncher.dsurround.runtime.weather.SceneWind#carriedX})
+     */
+    WIND_DEBRIS("Wind blown debris and tumbleweeds", LIVING_WIND),
+    /**
      * Particle Rain has fog of its own in wet biomes, as a pack with it has chosen; ImmersiveVFX its own ground mist in
      * most biomes, ours among them; Living Horizons fog on low ground and water, in hollows at night and over swamps
      */
@@ -253,6 +259,7 @@ public enum FeatureConflict {
             case WEATHER_FOG -> List.of("fogOptions.enableWeatherFog");
             case FOG_EFFECTS -> List.of("fogOptions.enableFogEffects");
             case SIMULATED_SEASONS -> List.of("seasonOptions.simulated.enableSimulatedSeasons");
+            case WIND_DEBRIS -> List.of("weatherOptions.enableWindDebris");
             // Tumbleweeds have no setting of their own: the wind debris one also turns the rest of the debris on. The
             // biome tracks' setting isn't marked off: they still play wherever AmbientSounds is silent
             case RAIN_RIPPLES, DAMP_SPOTS, WAKE_RINGS, BURNING_MOB_LIGHT, SOFT_PARTICLES, TUMBLEWEEDS, BIOME_TRACKS -> List.of();

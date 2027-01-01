@@ -91,7 +91,7 @@ public class Tumbleweed extends DebrisParticle {
             this.remove();
             return;
         }
-        this.motion.step(SceneWind.x(this.x, this.z), SceneWind.z(this.x, this.z), SceneWind.strength(this.x, this.z), this.exposure());
+        this.motion.step(SceneWind.carriedX(this.x, this.z), SceneWind.carriedZ(this.x, this.z), SceneWind.strength(this.x, this.z), this.exposure());
         if (!this.motion.isBroken() && this.motion.state() != TumbleweedMotion.State.STOPPED)
             this.moveThrough();
         if (this.motion.isBroken()) {

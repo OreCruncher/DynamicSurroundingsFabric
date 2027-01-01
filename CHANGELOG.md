@@ -53,7 +53,7 @@ This release brings heat haze, seasons that thin and drop the leaves, and jackal
   * `/dsconflicts` also lists effects an error turned off this session, and errors a feature carried on past, so you don't need the log
   * The diagnostics overlay shows each sound's volume group (Biomes, Animals...) beside its game slider
 * **Mod support**
-  * Effects stand aside when another installed mod draws the same thing, and `/dsconflicts` says which. Mods covered: ImmersiveVFX, Living Horizons, Wavify, Realistic Waves, Weather Glass, Cirrus, Better Clouds, SuperFancyClouds, Fog, Wakes, Wakes Reforged, Rustling Leaves, Falling Leaves, Falling Leaves Plus, Subtle Effects, Wilder Wild and Particular Reforged
+  * Effects stand aside when another installed mod draws the same thing, and `/dsconflicts` says which. Mods covered: ImmersiveVFX, Living Horizons, Wavify, Realistic Waves, Weather Glass, Cirrus, Better Clouds, SuperFancyClouds, Fog, Wakes, Wakes Reforged, Rustling Leaves, Falling Leaves, Falling Leaves Plus, Subtle Effects, Wilder Wild, Particular Reforged and Living Wind (wind blown debris)
   * You can keep ours on anyway, for when the other mod's version is turned off: Compatibility > Use Ours Anyway, or the button in `/dsconflicts`. Modpacks can set it in a preset
   * The config screen marks settings another mod has turned off with [Off: <mod>], and the tooltip says why
   * Biome Tracks (Sound Options) turns the biomes' background loops on or off; animal calls play either way. With AmbientSounds installed, ours stand aside wherever it plays its own, as on 1.12.2

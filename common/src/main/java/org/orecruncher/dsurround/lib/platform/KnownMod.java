@@ -161,6 +161,11 @@ public enum KnownMod {
      */
     PARTICULAR(true, "particular"),
     /**
+     * Living Wind (both its editions): a wind of its own, pushing every particle with it, ours among them (it has our
+     * {@code SceneWind.x} and {@code z} answer 0 for that), and petals, grass and specks of its own blown off plants
+     */
+    LIVING_WIND(true, "livingwind", "livingwind_client"),
+    /**
      * AmbientSounds (CreativeMD's): biome loops of its own, so the mod's biome tracks stand aside where it plays
      */
     AMBIENT_SOUNDS(true, "ambientsounds"),
