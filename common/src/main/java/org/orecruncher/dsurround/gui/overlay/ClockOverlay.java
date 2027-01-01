@@ -21,6 +21,7 @@ import org.orecruncher.dsurround.config.ClockStyle;
 import org.orecruncher.dsurround.runtime.oracle.IDimensionOracle;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.time.DayCycle;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import org.orecruncher.dsurround.lib.gui.ColorGradient;
@@ -106,6 +107,7 @@ public final class ClockOverlay extends AbstractOverlay {
     private final CompassOverlay.CompassWobble wobbler = new CompassOverlay.CompassWobble();
     private boolean spinRandomly;
     private final ColorGradient gradient;
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most two lines, filled anew each tick")
     private final ObjectArray<Component> clockDisplay = new ObjectArray<>(2);
     private boolean textShown;
     private ClockStyle style;

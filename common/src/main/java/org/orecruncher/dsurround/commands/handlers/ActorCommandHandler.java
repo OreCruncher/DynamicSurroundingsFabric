@@ -27,12 +27,13 @@ public class ActorCommandHandler {
     }
 
     /**
-     * @param seed the one to summon, or null for any (the reply names the seed picked, to summon it again)
+     * @param seed    the one to summon, or null for any (the reply names the seed picked, to summon it again)
+     * @param bearing the compass bearing it drifts toward, in degrees, or null for the day's wind
      */
-    public static Component summon(ActorKind kind, @Nullable Long seed) {
+    public static Component summon(ActorKind kind, @Nullable Long seed, @Nullable Float bearing) {
         var handler = ContainerManager.resolve(WorldActorHandler.class);
         long chosen = seed != null ? seed : Randomizer.current().nextLong();
-        var summoned = GameUtils.getPlayer().map(player -> handler.summon(player, kind, chosen)).orElse(WorldActorHandler.Summoned.OFF);
+        var summoned = GameUtils.getPlayer().map(player -> handler.summon(player, kind, chosen, bearing)).orElse(WorldActorHandler.Summoned.OFF);
         var result = switch (summoned) {
             case STARTED -> "summon.success";
             case OFF -> "summon.off";

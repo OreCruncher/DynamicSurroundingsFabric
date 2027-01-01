@@ -9,13 +9,16 @@ import org.orecruncher.dsurround.effects.aurora.RealisticAuroraRenderer;
 import org.orecruncher.dsurround.effects.clouds.CloudRenderer;
 import org.orecruncher.dsurround.effects.frost.FrostRenderer;
 import org.orecruncher.dsurround.effects.groundfog.GroundFogVolume;
+import org.orecruncher.dsurround.effects.heathaze.HeatHazeRenderer;
 import org.orecruncher.dsurround.effects.halo.HaloRenderer;
 import org.orecruncher.dsurround.effects.lightning.LightningRenderer;
 import org.orecruncher.dsurround.effects.particles.ParticleLayerTimers;
 import org.orecruncher.dsurround.effects.particles.PointLights;
+import org.orecruncher.dsurround.effects.particles.SoftParticles;
 import org.orecruncher.dsurround.effects.particles.Streaks;
 import org.orecruncher.dsurround.effects.precipitation.PrecipitationShaders;
 import org.orecruncher.dsurround.effects.rainbow.RainbowRenderer;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 
@@ -28,6 +31,7 @@ public final class RenderTimers {
     /**
      * All of them, in the order shown; a "- " name is part of the one before it
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<RenderTimer> ALL = List.of(
             AuroraRenderer.RENDER_TIMER,
             RealisticAuroraRenderer.RENDER_TIMER,
@@ -45,10 +49,13 @@ public final class RenderTimers {
             GroundFogVolume.MARCH_TIMER,
             GroundFogVolume.SMOOTH_TIMER,
             GroundFogVolume.COMPOSITE_TIMER,
+            HeatHazeRenderer.RENDER_TIMER,
             FrostRenderer.RENDER_TIMER,
             LightningRenderer.RENDER_TIMER,
             CloudRenderer.RENDER_TIMER,
+            CloudRenderer.SECTIONS_TIMER,
             CloudRenderer.FIELD_TIMER,
+            SoftParticles.DEPTH_TIMER,
             PointLights.RENDER_TIMER,
             Streaks.RENDER_TIMER,
             ParticleLayerTimers.MIST,

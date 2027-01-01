@@ -13,6 +13,7 @@ import org.orecruncher.dsurround.effects.RenderTimers;
 import org.orecruncher.dsurround.config.AuroraQuality;
 import org.orecruncher.dsurround.effects.aurora.Aurora;
 import org.orecruncher.dsurround.effects.aurora.RealisticAurora;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -37,8 +38,9 @@ import java.util.Set;
  * ({@link RandomBlockSamplesEvent}), the classic aurora's shape and screen coverage once a second ({@link AuroraEvent}), the realistic
  * aurora's night, quality and pixels marched once a second ({@link RealisticAuroraEvent}), each kind of particle's CPU
  * time once a second ({@link ParticlesEvent}) and what enhanced sound
- * processing did once a second ({@link EnhancedSoundsEvent}), and what the mod's block and biome queries cost once a
- * second ({@link BlockQueriesEvent}). The only class besides those events to use {@code jdk.jfr}, so nothing loads it until a
+ * processing did once a second ({@link EnhancedSoundsEvent}), what the mod's block and biome queries cost once a
+ * second ({@link BlockQueriesEvent}), and what building chunk sections cost once a second, the mod's season work in
+ * them sampled ({@link SectionBuildsEvent}). The only class besides those events to use {@code jdk.jfr}, so nothing loads it until a
  * recording is made.
  * <p>
  * Players may send recordings to the mod's authors, so what is private is kept out three times over: every other
@@ -58,6 +60,7 @@ final class ProfileRecording {
      * mod's events among them, until it has been looked at for what it carries: one that can carry anything private
      * goes in {@link #PRIVATE} instead.
      */
+    @Lifetime(Lifetime.Scope.GAME)
     static final Set<String> ALLOWED = Set.of(
             "minecraft.ClientFps",
             "minecraft.ServerTickTime",
@@ -162,6 +165,7 @@ final class ProfileRecording {
      * destination, the -XX: options launchers set to an instance's folders). What is shared between events, out of reach of leaving events out, is
      * redacted afterwards (see {@link Redaction}).
      */
+    @Lifetime(Lifetime.Scope.GAME)
     static final Set<String> PRIVATE = Set.of(
             "jdk.JVMInformation",
             "jdk.InitialEnvironmentVariable",
@@ -325,11 +329,30 @@ final class ProfileRecording {
      * happen, or once), whether that runs once more when the recording ends, for what was counted since its last
      * second, and the sampler started and stopped with the recording. Each event type is one row in {@link #sources},
      * which registers, enables, hooks, starts, flushes and stops it, so none can be left counting after a recording.
+     * <p>
+     * The write runs one at a time: JFR's periodic thread runs it once a second and the recording's own thread once
+     * more as it ends, and the two could meet. A sampler's take is several counters read one after another, so two
+     * takes at once split a second's counts between them (one had a kind's particles, the other their time or the
+     * ticks), and the event committed after the recording stopped was lost, leaving the recording's sums at odds.
      */
     record Source(Class<? extends Event> type, @Nullable Runnable write, boolean flush, Runnable start, Runnable stop) {
 
         private static final Runnable NOTHING = () -> {
         };
+
+        Source {
+            write = write == null ? null : serial(write);
+        }
+
+        // The same instance is added to and removed from JFR's periodic events, so it is made once, here
+        private static Runnable serial(Runnable write) {
+            var lock = new Object();
+            return () -> {
+                synchronized (lock) {
+                    write.run();
+                }
+            };
+        }
 
         // Written once, as the recording starts
         static Source once(Class<? extends Event> type) {
@@ -368,7 +391,8 @@ final class ProfileRecording {
                 Source.sampled(RealisticAuroraEvent.class, realistic::write, () -> RealisticAuroraSamples.start(realistic::add), RealisticAuroraSamples::stop),
                 Source.sampled(ParticlesEvent.class, ProfileRecording::writeParticles, ParticleSamples::start, ParticleSamples::stop),
                 Source.sampled(EnhancedSoundsEvent.class, ProfileRecording::writeSounds, SoundSamples::start, SoundSamples::stop),
-                Source.sampled(BlockQueriesEvent.class, ProfileRecording::writeBlockQueries, BlockQuerySamples::start, BlockQuerySamples::stop));
+                Source.sampled(BlockQueriesEvent.class, ProfileRecording::writeBlockQueries, BlockQuerySamples::start, BlockQuerySamples::stop),
+                Source.sampled(SectionBuildsEvent.class, ProfileRecording::writeSectionBuilds, SectionBuildSamples::start, SectionBuildSamples::stop));
     }
 
     // Registered before the recording starts, so starting it instruments them with the JDK's, in one pause. Left to
@@ -449,6 +473,10 @@ final class ProfileRecording {
 
     private static void writeBlockQueries() {
         BlockQueriesEvent.write(BlockQuerySamples.take());
+    }
+
+    private static void writeSectionBuilds() {
+        SectionBuildsEvent.write(SectionBuildSamples.take());
     }
 
     /**

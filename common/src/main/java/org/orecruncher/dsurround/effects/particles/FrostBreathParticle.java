@@ -23,8 +23,11 @@ public class FrostBreathParticle extends SingleQuadParticle {
     // The share of its speed it keeps each tick
     private static final float DRAG = 0.96F;
 
-    // How much of the wind reaches it, 0 to 1; below 0 until found, on its first tick
-    private float windExposure = -1F;
+    // How much of the wind reaches it, 0 to 1, found where it is breathed out: in the constructor, on the client thread
+    // (the entity's update), as the other particles find theirs. Shelter's scratch is the client thread's alone, and
+    // the tick may run on others (Particle Core's parallel ticks, Async Particles): found there on its first tick, two
+    // breaths at once could clear each other's level, a crash ("Ticking Particle")
+    private final float windExposure;
 
     private final SpriteSet spriteProvider;
 
@@ -79,17 +82,20 @@ public class FrostBreathParticle extends SingleQuadParticle {
         this.lifetime = (int) Math.max((float) i * 2.5F, 1.0F);
         this.hasPhysics = false;
         this.setSpriteFromAge(this.spriteProvider);
+        this.windExposure = Shelter.exposure(this.level, BlockPos.containing(origin.x, origin.y, origin.z));
     }
 
     /**
-     * Soft, as the mist and steam are (see SoftParticles): fading where it meets a wall, and writing no depth of its
-     * own. A breath is a large faint puff right in front of the face, and with its depth written, whatever is drawn after
-     * the particles and tested against depth took it for something close by and left out what lay behind it: the frost
-     * on a window, or on 1.21.1, with Astral Sorcery's pitch black night sky, the dark itself.
+     * Plain, not soft: vanilla's shader in the mist's layer, depth tested and none written, drawn after the other
+     * particles. A breath is a large faint puff right in front of the face, and with its depth written, whatever is
+     * drawn after the particles and tested against depth took it for something close by and left out what lay behind
+     * it: the frost on a window, or on 1.21.1, with Astral Sorcery's pitch black night sky, the dark itself. Drawn soft,
+     * it had the scene's depth copied every frame for it alone (BENCHMARKS.md, 2026-12-17); plain, it is cut off where it
+     * meets a block, as vanilla's cloud particle is.
      */
     @Override
     public @NotNull Layer getLayer() {
-        return SoftParticles.mistLayer();
+        return SoftParticles.WATERFALL_MIST_FALLBACK;
     }
 
     @Override
@@ -106,9 +112,7 @@ public class FrostBreathParticle extends SingleQuadParticle {
             this.remove();
         } else {
             this.setSpriteFromAge(this.spriteProvider);
-            // Drifts downwind, as far as it is out in the open; found where it is first breathed out
-            if (this.windExposure < 0F)
-                this.windExposure = Shelter.exposure(this.level, BlockPos.containing(this.x, this.y, this.z));
+            // Drifts downwind, as far as it is out in the open where it was breathed out
             this.xd += SceneWind.push(SceneWind.x(this.x, this.z), this.windExposure, DRAG);
             this.zd += SceneWind.push(SceneWind.z(this.x, this.z), this.windExposure, DRAG);
             this.move(this.xd, this.yd, this.zd);

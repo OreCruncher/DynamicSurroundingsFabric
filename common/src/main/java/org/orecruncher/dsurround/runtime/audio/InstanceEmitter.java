@@ -39,8 +39,14 @@ record InstanceEmitter(SoundInstance sound, double hearingRangeSq) implements IS
         return listener.distanceToSqr(this.sound.getX(), this.sound.getY(), this.sound.getZ()) < this.hearingRangeSq;
     }
 
+    /**
+     * What the sound is and where, from what doesn't change as it plays. Not {@link AudioUtilities#debugString}, which
+     * asks its volume and pitch: they draw on the sound's random source, which the client thread draws on each tick,
+     * and a worker describing a failed calculation could collide with it (the game's ThreadingDetector, a crash)
+     */
     @Override
     public String describe() {
-        return AudioUtilities.debugString(this.sound);
+        return String.format("%s{%s, %s, (%.2f,%.2f,%.2f)}", this.sound.getClass().getSimpleName(),
+                this.sound.getIdentifier(), this.sound.getSource(), this.sound.getX(), this.sound.getY(), this.sound.getZ());
     }
 }

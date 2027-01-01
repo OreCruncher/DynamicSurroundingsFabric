@@ -3,7 +3,6 @@
 
 package org.orecruncher.dsurround.effects.particles;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -15,14 +14,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.material.FluidState;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
-import org.joml.Quaternionfc;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 
-import java.lang.ref.WeakReference;
 import java.util.function.Consumer;
 
 /**
@@ -47,6 +42,8 @@ public class WaterFoam extends SingleQuadParticle {
     private static final int MAX_DROP = 2;
     // How quickly it settles to the surface's height as the height changes
     private static final double SETTLE = 0.3D;
+    // How fast it falls once it is off the water over a drop, in blocks per tick per tick (a particle's)
+    private static final double OFF_EDGE_GRAVITY = 0.04D;
     // Fractions of its life spent fading in at the start and out at the end
     private static final float FADE_IN = 0.1F;
     private static final float FADE_OUT = 0.4F;
@@ -80,23 +77,6 @@ public class WaterFoam extends SingleQuadParticle {
     // Kept to be set again each frame, rather than made anew
     private final Quaternionf rotation = new Quaternionf();
 
-    /**
-     * What foam needs to know of a block of water: the current, and the surface's height and slope, as of the tick
-     * they were worked out
-     */
-    private record Surface(double flowX, double flowZ, double center, double slopeX, double slopeZ, long tick) {
-    }
-
-    // Worked out for a block and shared: a waterfall keeps dozens of patches on the same few blocks, for as long as it
-    // runs. Kept for SURFACE_TICKS before being worked out again, so water that starts or stops flowing is followed
-    // within half a second; entries that old are swept out as often. Guarded by itself, along with surfacesLevel and
-    // lastSweep: particles aren't only ticked on the client thread, as Particle Core ticks them on several at once, and
-    // its threads met here (#213). The level is held weakly, so a world left isn't kept in memory.
-    static final int SURFACE_TICKS = 10;
-    private static final Long2ObjectOpenHashMap<Surface> SURFACES = new Long2ObjectOpenHashMap<>();
-    private static WeakReference<Level> surfacesLevel = new WeakReference<>(null);
-    private static long lastSweep = Long.MIN_VALUE;
-
     // How often a patch reads its light, in ticks: it drifts about a block in that time, and light seldom changes.
     // Patches take turns, by when each started, so they don't all read on the same tick.
     static final int LIGHT_TICKS = 8;
@@ -114,7 +94,8 @@ public class WaterFoam extends SingleQuadParticle {
             var side = Direction.Plane.HORIZONTAL.getRandomDirection(random);
             neighbor.setWithOffset(pos, side);
             var fluid = level.getFluidState(neighbor);
-            if (fluid.isEmpty())
+            // Not under more water, which has no surface to lie on
+            if (fluid.isEmpty() || !level.getFluidState(neighbor.above()).isEmpty())
                 continue;
 
             double across = random.nextDouble() * 0.8D - 0.4D;
@@ -167,7 +148,7 @@ public class WaterFoam extends SingleQuadParticle {
         this.friction = 0.96F;
         this.roll = this.oRoll = random.nextFloat() * Mth.TWO_PI;
         this.rollSpeed = (random.nextFloat() - 0.5F) * 0.06F;
-        orientation(this.slopeX, this.slopeZ, this.roll, this.orientation);
+        WaterSurface.orientation(this.slopeX, this.slopeZ, this.roll, this.orientation);
         this.oOrientation.set(this.orientation);
 
         this.light = super.getLightCoords(0F);
@@ -189,7 +170,7 @@ public class WaterFoam extends SingleQuadParticle {
     public void tick() {
         this.oOrientation.set(this.orientation);
         this.tickOnWater();
-        orientation(this.slopeX, this.slopeZ, this.roll, this.orientation);
+        WaterSurface.orientation(this.slopeX, this.slopeZ, this.roll, this.orientation);
     }
 
     private void tickOnWater() {
@@ -213,13 +194,30 @@ public class WaterFoam extends SingleQuadParticle {
             fluid = this.level.getFluidState(pos);
         }
 
-        if (fluid.isEmpty()) {
-            // Drifted off the water, onto the bank or over a drop too deep to follow: fade out over the next few ticks
+        // Under more water (carried into a pool's side where it is deeper, or the water rose over it), where there is
+        // no surface: it goes as it would off the water, without falling
+        if (!fluid.isEmpty() && !this.level.getFluidState(pos.above()).isEmpty()) {
             this.lifetime = Math.min(this.lifetime, this.age + 5);
+            this.xd = 0D;
+            this.zd = 0D;
             return;
         }
 
-        var surface = surfaceAt(this.level, pos, fluid);
+        if (fluid.isEmpty()) {
+            // Drifted off the water, onto the bank or over a drop too deep to follow: fade out over the next few ticks
+            this.lifetime = Math.min(this.lifetime, this.age + 5);
+            // Not carried on meanwhile: at its speed it sailed half a block or more out from the edge, hanging in the
+            // air beside the block as it faded. Over a drop it falls; at a bank it stops.
+            if (this.level.getBlockState(pos).isAir()) {
+                this.yd -= OFF_EDGE_GRAVITY;
+            } else {
+                this.xd = 0D;
+                this.zd = 0D;
+            }
+            return;
+        }
+
+        var surface = WaterSurface.at(this.level, pos, fluid);
 
         // Turn toward the current, which carries it downstream (and pours it off the next step). Still water (a pool)
         // has no current: there it coasts on, slowing by drag alone, so foam thrown out from an impact spreads
@@ -229,98 +227,23 @@ public class WaterFoam extends SingleQuadParticle {
             this.zd += (surface.flowZ() * CURRENT_SPEED - this.zd) * STEER;
         }
 
-        // Settle to the surface, where it is on the slope rather than the block's height at its middle: flowing
-        // water gets shallower as it spreads, and drops away over the edge of a step
-        double height = surface.center() + LIFT
-                + surface.slopeX() * (this.x - (pos.getX() + 0.5D))
-                + surface.slopeZ() * (this.z - (pos.getZ() + 0.5D));
-        this.setPos(this.x, Mth.lerp(SETTLE, this.y, height), this.z);
+        // Settle to the surface as it is drawn, where it is in the block: flowing water gets shallower as it spreads,
+        // and runs down a step
+        double u = Mth.clamp(this.x - pos.getX(), 0D, 1D);
+        double v = Mth.clamp(this.z - pos.getZ(), 0D, 1D);
+        this.yd = 0D;
+        this.setPos(this.x, Mth.lerp(SETTLE, this.y, surface.heightAt(u, v) + LIFT), this.z);
 
-        // And tilt to lie along it, easing round rather than snapping
-        this.slopeX += ((float) surface.slopeX() - this.slopeX) * TILT_EASE;
-        this.slopeZ += ((float) surface.slopeZ() - this.slopeZ) * TILT_EASE;
-    }
-
-    /**
-     * The current and the surface of the water at {@code pos}: worked out when foam first asks, then shared for
-     * {@link #SURFACE_TICKS}
-     */
-    private static Surface surfaceAt(Level level, BlockPos pos, FluidState fluid) {
-        long tick = level.getGameTime();
-        long key = pos.asLong();
-        synchronized (SURFACES) {
-            if (surfacesLevel.get() != level) {
-                SURFACES.clear();
-                surfacesLevel = new WeakReference<>(level);
-                lastSweep = tick;
-            } else if (isStale(lastSweep, tick)) {
-                SURFACES.values().removeIf(s -> isStale(s.tick(), tick));
-                lastSweep = tick;
-            }
-            var surface = SURFACES.get(key);
-            if (surface != null && !isStale(surface.tick(), tick))
-                return surface;
-        }
-        // Worked out outside the lock, as it reads the world: at worst two threads work out the same answer
-        var surface = surface(level, pos, fluid, tick);
-        synchronized (SURFACES) {
-            SURFACES.put(key, surface);
-        }
-        return surface;
-    }
-
-    /**
-     * Whether something worked out at tick {@code then} is too old to use at {@code now}: {@link #SURFACE_TICKS} or
-     * more ago, or from a later tick (the clock went back, as on joining another world)
-     */
-    static boolean isStale(long then, long now) {
-        return now - then >= SURFACE_TICKS || now < then;
-    }
-
-    private static Surface surface(Level level, BlockPos pos, FluidState fluid, long tick) {
-        var flow = fluid.getFlow(level, pos);
-
-        // The slope of the surface here, from the surface heights either side, east-west and north-south
-        double center = pos.getY() + fluid.getHeight(level, pos);
-        double slopeX = slope(surfaceHeight(level, pos, -1, 0), center, surfaceHeight(level, pos, 1, 0));
-        double slopeZ = slope(surfaceHeight(level, pos, 0, -1), center, surfaceHeight(level, pos, 0, 1));
+        // And tilt to lie along it, easing round rather than snapping, no steeper than MAX_SLOPE
+        double slopeX = surface.slopeXAt(v);
+        double slopeZ = surface.slopeZAt(u);
         double steepness = Math.sqrt(slopeX * slopeX + slopeZ * slopeZ);
         if (steepness > MAX_SLOPE) {
             slopeX *= MAX_SLOPE / steepness;
             slopeZ *= MAX_SLOPE / steepness;
         }
-        return new Surface(flow.x, flow.z, center, slopeX, slopeZ, tick);
-    }
-
-    /**
-     * The height of the water's surface in the block {@code dx}, {@code dz} from {@code pos}, or NaN if there is no
-     * water there to follow. Where that block is air with water below it, as past the edge of a step, it is the
-     * surface below: so the slope dips over the edge as the water does.
-     */
-    private static double surfaceHeight(Level level, BlockPos pos, int dx, int dz) {
-        var probe = pos.mutable().move(dx, 0, dz);
-        var fluid = level.getFluidState(probe);
-        if (fluid.isEmpty() && level.getBlockState(probe).isAir()) {
-            probe.move(Direction.DOWN);
-            fluid = level.getFluidState(probe);
-        }
-        return fluid.isEmpty() ? Double.NaN : probe.getY() + fluid.getHeight(level, probe);
-    }
-
-    /**
-     * The rise per block across a block, from the surface heights before it, at it and after it: across both sides
-     * where there is water on both, or toward the one side that has some; level if neither does (a bank both sides).
-     */
-    static double slope(double before, double center, double after) {
-        boolean hasBefore = !Double.isNaN(before);
-        boolean hasAfter = !Double.isNaN(after);
-        if (hasBefore && hasAfter)
-            return (after - before) / 2D;
-        if (hasAfter)
-            return after - center;
-        if (hasBefore)
-            return center - before;
-        return 0D;
+        this.slopeX += ((float) slopeX - this.slopeX) * TILT_EASE;
+        this.slopeZ += ((float) slopeZ - this.slopeZ) * TILT_EASE;
     }
 
     /**
@@ -342,7 +265,7 @@ public class WaterFoam extends SingleQuadParticle {
         float fade = Math.min(life / FADE_IN, (1F - life) / FADE_OUT);
         this.alpha = this.peakAlpha * Mth.clamp(fade, 0F, 1F);
 
-        var rotation = blend(this.oOrientation, this.orientation, partialTick, this.rotation);
+        var rotation = WaterSurface.blend(this.oOrientation, this.orientation, partialTick, this.rotation);
         this.extractRotatedQuad(state, camera, rotation, partialTick);
     }
 
@@ -351,32 +274,4 @@ public class WaterFoam extends SingleQuadParticle {
         return this.light;
     }
 
-    /**
-     * The rotation that lays the quad on a surface with the given slope (rise per block east and south), turned by
-     * {@code spin} about the surface's normal. Read right to left: the quad faces +Z, so tip it back onto its face
-     * (facing up), turn it about the vertical, then tilt it from facing straight up to facing out of the surface.
-     */
-    static Quaternionf orientation(float slopeX, float slopeZ, float spin) {
-        return orientation(slopeX, slopeZ, spin, new Quaternionf());
-    }
-
-    /**
-     * Between two orientations a tick apart, {@code partialTick} of the way, set in {@code into} and returned: a
-     * normalized blend, which for the degree or two foam turns in a tick is as good as working the orientation out
-     * from the blended slope and spin
-     */
-    static Quaternionf blend(Quaternionfc from, Quaternionfc to, float partialTick, Quaternionf into) {
-        return into.set(from).nlerp(to, partialTick);
-    }
-
-    /**
-     * As {@link #orientation(float, float, float)}, set in {@code into} and returned
-     */
-    static Quaternionf orientation(float slopeX, float slopeZ, float spin, Quaternionf into) {
-        float scale = (float) (1D / Math.sqrt(slopeX * slopeX + 1F + slopeZ * slopeZ));
-        return into.identity()
-                .rotateTo(0F, 1F, 0F, -slopeX * scale, scale, -slopeZ * scale)
-                .rotateY(spin)
-                .rotateX(-Mth.HALF_PI);
-    }
 }

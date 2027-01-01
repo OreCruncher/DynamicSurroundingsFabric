@@ -1,0 +1,32 @@
+{
+  "values": [
+    {
+      "id": "dynamictrees:spruce_leaves",
+      "required": false
+    },
+    {
+      "id": "dynamictrees:jungle_leaves",
+      "required": false
+    },
+    {
+      "id": "dynamictrees:jungle_undergrowth_leaves",
+      "required": false
+    },
+    {
+      "id": "dynamictrees:acacia_leaves",
+      "required": false
+    },
+    {
+      "id": "dynamictrees:mangrove_leaves",
+      "required": false
+    },
+    {
+      "id": "dynamictrees:azalea_leaves",
+      "required": false
+    },
+    {
+      "id": "dynamictrees:flowering_azalea_leaves",
+      "required": false
+    }
+  ]
+}

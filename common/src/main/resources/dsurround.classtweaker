@@ -35,6 +35,7 @@ accessible field net/minecraft/client/resources/sounds/AbstractSoundInstance pit
 # MusicManager
 accessible field net/minecraft/client/sounds/MusicManager currentMusic Lnet/minecraft/client/resources/sounds/SoundInstance;
 accessible field net/minecraft/client/sounds/MusicManager nextSongDelay I
+accessible field net/minecraft/client/sounds/MusicManager toastShown Z
 accessible field net/minecraft/client/Minecraft musicManager Lnet/minecraft/client/sounds/MusicManager;
 mutable field net/minecraft/client/Minecraft musicManager Lnet/minecraft/client/sounds/MusicManager;
 

@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.mixins.core;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
@@ -70,5 +71,15 @@ public class MixinSkyRenderer {
     @Inject(method = "extractRenderState(Lnet/minecraft/client/multiplayer/ClientLevel;FLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/SkyRenderState;)V", at = @At("TAIL"), require = 0)
     private void dsurround$tintSunsetColor(ClientLevel level, float partialTick, Camera camera, SkyRenderState state, CallbackInfo ci) {
         state.sunriseAndSunsetColor = MixinHelpers.SUNSET_TINT_GUARD.get(() -> MixinHelpers.fogHandler().tintSunsetColor(state.sunriseAndSunsetColor, partialTick), state.sunriseAndSunsetColor);
+    }
+
+    /**
+     * How much of the sun and moon the rain lets through, by the storm's strength rather than the world's rain level,
+     * as the sky's color is (see StormWeatherAccess)
+     */
+    @ModifyExpressionValue(method = "extractRenderState(Lnet/minecraft/client/multiplayer/ClientLevel;FLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/SkyRenderState;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F"), require = 0)
+    private float dsurround$stormRainBrightness(float vanillaLevel) {
+        return MixinHelpers.fallingRainLevel(vanillaLevel);
     }
 }

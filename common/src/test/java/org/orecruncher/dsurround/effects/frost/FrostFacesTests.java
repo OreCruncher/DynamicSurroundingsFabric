@@ -7,6 +7,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrossCollisionBlock;
@@ -76,7 +77,10 @@ public class FrostFacesTests {
         public boolean seesSky(BlockPos pos) {
             for (var entry : this.blocks.entrySet()) {
                 var at = entry.getKey();
-                if (at.getX() == pos.getX() && at.getZ() == pos.getZ() && at.getY() > pos.getY() && !entry.getValue().isAir())
+                // Leaves aren't a roof, as Shelter.hasRoof says in the game
+                var state = entry.getValue();
+                if (at.getX() == pos.getX() && at.getZ() == pos.getZ() && at.getY() > pos.getY() && !state.isAir()
+                        && !(state.getBlock() instanceof LeavesBlock))
                     return false;
             }
             return true;
@@ -163,6 +167,44 @@ public class FrostFacesTests {
         var faces = world.faces(0, 65, 0);
         assertEquals(1, faces.size());
         assertEquals(Direction.EAST, faces.getFirst().side);
+    }
+
+    /**
+     * A village hut's window, as found in game (2026-12-26): a pane in the east wall of a room three blocks deep,
+     * walled at its west end, under a log roof that runs on two blocks past the window, with a tree's leaves beyond.
+     * Glass doesn't dim sky light, and the hut's other windows lit the room as brightly as the eaves: 10 either side.
+     */
+    private static World villageHut() {
+        var world = new World()
+                .set(0, 64, 0, STONE).set(0, 66, 0, STONE).set(0, 65, -1, STONE).set(0, 65, 1, STONE)
+                .set(0, 65, 0, GLASS)
+                .set(-4, 65, 0, STONE)
+                .set(3, 66, 0, Blocks.SPRUCE_LEAVES.defaultBlockState())
+                .sky(1, 65, 0, 10).sky(-1, 65, 0, 10);
+        for (int x = -3; x <= 2; x++)
+            world.set(x, 67, 0, Blocks.SPRUCE_LOG.defaultBlockState());
+        return world;
+    }
+
+    @Test
+    void underAnOverhangTheSideNearerTheSkyFrostsWhateverTheLight() {
+        var faces = villageHut().faces(0, 65, 0);
+        assertEquals(1, faces.size());
+        assertEquals(Direction.EAST, faces.getFirst().side);
+        assertTrue(faces.getFirst().roofed, "shaded from the sun");
+        assertFalse(houseWall().faces(0, 65, 0).getFirst().roofed);
+    }
+
+    @Test
+    void theSkyIsLookedForOnlyAPorchDeepAndNotThroughAWall() {
+        var hut = villageHut();
+        assertEquals(3, FrostFaces.skyReach(hut, new BlockPos(0, 65, 0), Direction.EAST));
+        assertEquals(0, FrostFaces.skyReach(hut, new BlockPos(0, 65, 0), Direction.WEST), "the hut's west wall");
+        // A deeper porch: the sky is past the reach, so the light decides, and it is even
+        var deep = villageHut().set(3, 67, 0, Blocks.SPRUCE_LOG.defaultBlockState())
+                .set(4, 67, 0, Blocks.SPRUCE_LOG.defaultBlockState());
+        assertEquals(0, FrostFaces.skyReach(deep, new BlockPos(0, 65, 0), Direction.EAST));
+        assertTrue(deep.faces(0, 65, 0).isEmpty());
     }
 
     @Test

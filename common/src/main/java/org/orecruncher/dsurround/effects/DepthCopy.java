@@ -15,19 +15,32 @@ import java.lang.reflect.Field;
 /**
  * A copy of a target's depth, for a shader to read what is behind what it draws: a pass can't read the depth buffer it
  * is drawing to. Made the first time, and again to match the source's size, or whether it has a stencil buffer (a depth
- * copy is only possible between textures of the same format). Render thread only.
+ * copy is only possible between textures of the same format). Depth alone: the full-screen color it was made with was
+ * never read. Let go once unused for a while ({@link IdleRelease}). Render thread only.
  */
 public final class DepthCopy {
 
     private final String label;
     @Nullable
     private TextureTarget copy;
+    private final IdleRelease.Use use;
 
     /**
      * @param label for the GPU's debugging labels
      */
     public DepthCopy(String label) {
         this.label = label;
+        this.use = IdleRelease.register(this::close);
+    }
+
+    /**
+     * Lets the copy go; made again at the next {@link #copyFrom}
+     */
+    public void close() {
+        if (this.copy != null) {
+            this.copy.destroyBuffers();
+            this.copy = null;
+        }
     }
 
     /**
@@ -43,6 +56,7 @@ public final class DepthCopy {
         else if (this.copy.width != source.width || this.copy.height != source.height)
             this.copy.resize(source.width, source.height);
         this.copy.copyDepthFrom(source);
+        this.use.used();
     }
 
     /**
@@ -111,7 +125,7 @@ public final class DepthCopy {
                     // off; but this only happens if reflection breaks
                 }
             }
-            return new TextureTarget(label, width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+            return new TextureTarget(label, width, height, null, GpuFormat.D32_FLOAT);
         }
     }
 }

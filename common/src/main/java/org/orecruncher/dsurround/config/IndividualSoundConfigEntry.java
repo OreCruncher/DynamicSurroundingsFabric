@@ -81,11 +81,6 @@ public class IndividualSoundConfigEntry implements Comparable<IndividualSoundCon
     }
 
     @Override
-    public int hashCode() {
-        return this.soundEventId.hashCode();
-    }
-
-    @Override
     public int compareTo(@NotNull IndividualSoundConfigEntry o) {
         return Comparers.IDENTIFIER_NATURAL_COMPARABLE.compare(this.soundEventId, o.soundEventId);
     }

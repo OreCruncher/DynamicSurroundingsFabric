@@ -7,10 +7,12 @@ import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.config.biome.biometraits.BiomeTraits;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 
 public enum SyntheticBiome {
     // Used to represent a value that is not the others.  Will not show up in
@@ -27,6 +29,7 @@ public enum SyntheticBiome {
     UNDER_OCEAN("under_ocean", BiomeTrait.UNDER_OCEAN, BiomeTrait.OCEAN),
     UNDER_DEEP_OCEAN("under_deep_ocean", BiomeTrait.UNDER_OCEAN, BiomeTrait.DEEP_OCEAN);
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<String, SyntheticBiome> lookup = new HashMap<>();
 
     static {
@@ -49,7 +52,7 @@ public enum SyntheticBiome {
 
     @Nullable
     public static SyntheticBiome getByName(String name) {
-        return lookup.get(name.toLowerCase());
+        return lookup.get(name.toLowerCase(Locale.ROOT));
     }
 
     public String getName() {

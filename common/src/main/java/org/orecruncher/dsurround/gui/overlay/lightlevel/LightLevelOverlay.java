@@ -27,6 +27,8 @@ import org.orecruncher.dsurround.gui.overlay.AbstractOverlay;
 import org.orecruncher.dsurround.gui.overlay.MarginLayout;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
+import org.orecruncher.dsurround.lib.Lifetimes;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
 
 import java.util.Locale;
@@ -70,6 +72,7 @@ public final class LightLevelOverlay extends AbstractOverlay {
     private int labelsDrawn;
 
     // The legend: a title, then a row per color, worked out again when what it says changes
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "a title and four rows, filled anew as the legend changes")
     private final ObjectArray<FormattedCharSequence> legendText = new ObjectArray<>(5);
     private final int[] legendColors = new int[4];
     private boolean legendShown;
@@ -92,6 +95,11 @@ public final class LightLevelOverlay extends AbstractOverlay {
             this.legendStale = true;
         });
         IClientDisconnect.EVENT.register(client -> this.setEnabled(false));
+        // Another dimension: nothing found in the last one applies
+        Lifetimes.onWorldEnd(() -> {
+            this.field.clear();
+            this.level = null;
+        });
         ICollectDiagnostics.EVENT.register(this::onCollect);
     }
 
@@ -172,11 +180,7 @@ public final class LightLevelOverlay extends AbstractOverlay {
             return;
         }
 
-        // Another dimension: nothing found in the last one applies
-        if (current != this.level) {
-            this.field.clear();
-            this.level = current;
-        }
+        this.level = current;
 
         var options = this.config.lightLevelOptions;
         BlockPos pos = player.get().blockPosition();

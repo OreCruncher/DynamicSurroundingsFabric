@@ -82,6 +82,7 @@ public abstract class SoftPuffParticle extends SingleQuadParticle {
     @Override
     public void tick() {
         super.tick();
+        SoftParticles.keepDepth();
         this.oRoll = this.roll;
         this.roll += this.rollSpeed;
         if (this.light != UNREAD && (this.age + this.lightPhase) % LIGHT_TICKS == 0)

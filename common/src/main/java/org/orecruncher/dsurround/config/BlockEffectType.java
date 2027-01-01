@@ -7,6 +7,7 @@ import org.orecruncher.dsurround.Configuration;
 import org.orecruncher.dsurround.effects.blocks.producers.*;
 import org.orecruncher.dsurround.effects.IBlockEffectProducer;
 import org.orecruncher.dsurround.effects.particles.FireflyParticle;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.scripting.Script;
 
@@ -28,6 +29,7 @@ public enum BlockEffectType {
             (chance, conditions) -> new BlockParticleEffectProducer(chance, conditions,
                     (world, state, pos, rand) -> FireflyParticle.create(world, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D)));
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<String, BlockEffectType> BY_NAME = Arrays.stream(values()).collect(Collectors.toMap(BlockEffectType::getName, (category) -> category));
     public static final Codec<BlockEffectType> CODEC = Codec.STRING.comapFlatMap(DataResult.partialGet(BY_NAME::get, () -> "unknown block effect type"), d -> d.name);
 

@@ -81,9 +81,9 @@ public class MixinMinecraftClient {
     }
 
     /**
-     * Times each frame's drawing, the world and the screen over it, for the recording /dsprofile makes (see
-     * {@link FrameTimes}); does nothing while nothing records. Optional: only profiling is lost if another mod changed
-     * the frame.
+     * Times each frame's drawing, the world and the screen over it, for the recording /dsprofile makes and the
+     * performance advisor (see {@link FrameTimes}); does nothing while neither is watching. Optional: only profiling
+     * and the advisor's frame times are lost if another mod changed the frame.
      */
     @WrapOperation(method = "renderFrame(Z)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V"), require = 0)
     private void dsurround$timeFrame(GameRenderer renderer, Operation<Void> original) {

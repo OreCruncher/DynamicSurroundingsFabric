@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.runtime.audio.FixedFilter;
 import org.orecruncher.dsurround.tags.BlockEffectTags;
 
@@ -68,22 +69,27 @@ public enum RainSurface {
     // Lava, magma, a lit campfire: a thin sizzle
     HOT(0.6F, 1.7F, FixedFilter.highPass(0.3F), 0.8F, 1.4F);
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Set<SoundType> METAL_SOUNDS = Set.of(SoundType.METAL, SoundType.IRON, SoundType.ANVIL,
             SoundType.LANTERN, SoundType.NETHERITE_BLOCK, SoundType.CHAIN, SoundType.COPPER, SoundType.COPPER_BULB,
             SoundType.COPPER_GRATE, SoundType.COPPER_GOLEM_STATUE, SoundType.HEAVY_CORE, SoundType.VAULT,
             SoundType.TRIAL_SPAWNER, SoundType.SPAWNER);
     // Checked against /dsdump blocks (2026-11-21): what fell to HARD and shouldn't have (hanging signs, nether stems,
     // amethyst buds, azaleas, nylium...). Plants with no collision don't matter: the rain lands on what is under them.
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Set<SoundType> GLASS_SOUNDS = Set.of(SoundType.GLASS, SoundType.AMETHYST,
             SoundType.AMETHYST_CLUSTER, SoundType.LARGE_AMETHYST_BUD, SoundType.MEDIUM_AMETHYST_BUD,
             SoundType.SMALL_AMETHYST_BUD);
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Set<SoundType> WOOD_SOUNDS = Set.of(SoundType.WOOD, SoundType.NETHER_WOOD,
             SoundType.BAMBOO_WOOD, SoundType.CHERRY_WOOD, SoundType.LADDER, SoundType.SCAFFOLDING, SoundType.SHELF,
             SoundType.CHISELED_BOOKSHELF, SoundType.STEM, SoundType.HANGING_SIGN, SoundType.NETHER_WOOD_HANGING_SIGN,
             SoundType.CHERRY_WOOD_HANGING_SIGN, SoundType.BAMBOO_WOOD_HANGING_SIGN);
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Set<SoundType> LEAVES_SOUNDS = Set.of(SoundType.AZALEA_LEAVES, SoundType.CHERRY_LEAVES,
             SoundType.POPLAR_LEAVES, SoundType.LEAF_LITTER, SoundType.BIG_DRIPLEAF, SoundType.LILY_PAD,
             SoundType.AZALEA, SoundType.FLOWERING_AZALEA);
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Set<SoundType> SOFT_SOUNDS = Set.of(SoundType.GRASS, SoundType.WET_GRASS, SoundType.WOOL,
             SoundType.SNOW, SoundType.POWDER_SNOW, SoundType.SAND, SoundType.SUSPICIOUS_SAND, SoundType.GRAVEL,
             SoundType.SUSPICIOUS_GRAVEL, SoundType.MOSS, SoundType.MOSS_CARPET, SoundType.MUD, SoundType.ROOTED_DIRT,
@@ -240,6 +246,7 @@ public enum RainSurface {
     }
 
     // In the order they are looked up: a tag wins over the sound type
+    @Lifetime(Lifetime.Scope.GAME)
     private static final List<Sorted> TAGS = List.of(
             new Sorted(METAL, BlockEffectTags.RAIN_ON_METAL),
             new Sorted(GLASS, BlockEffectTags.RAIN_ON_GLASS),
@@ -256,7 +263,9 @@ public enum RainSurface {
     // The game's sound types, made on first use (the dump, or a mod's own sound type rained on): each one's field name,
     // and what each step sound is to the rain where every listed game sound type stepping with it agrees
     private static final class GameSoundTypes {
+        @Lifetime(Lifetime.Scope.GAME)
         static final Map<SoundType, String> NAMES = new IdentityHashMap<>();
+        @Lifetime(Lifetime.Scope.GAME)
         static final Map<Identifier, Sorted> BY_STEP = new HashMap<>();
 
         static {

@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests for which biomes the shipped biome rules fill with fog, sky fog ({@code fogDensity}) and ground fog
- * ({@code groundFog}), by running the rules' selectors against sets of traits.
+ * ({@code groundFog}), and give heat haze ({@code heatHaze}), by running the rules' selectors against sets of traits.
  */
 public class BiomeFogRuleTests {
 
@@ -96,6 +96,51 @@ public class BiomeFogRuleTests {
 
     private static List<String> groundFogFor(Set<BiomeTrait> traits) throws Exception {
         return densitiesFor("groundFog", traits);
+    }
+
+    private static List<String> heatHazeFor(BiomeTrait... traits) throws Exception {
+        return densitiesFor("heatHaze", Set.of(traits));
+    }
+
+    @Test
+    void desertsAndBadlandsHazeTheMost() throws Exception {
+        // As VanillaBiomeAnalyzer types them
+        assertEquals(List.of("1.0"), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.DESERT, BiomeTrait.HOT, BiomeTrait.DRY,
+                BiomeTrait.SANDY, BiomeTrait.SPARSE_VEGETATION));
+        assertEquals(List.of("1.0"), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.BADLANDS, BiomeTrait.WASTELAND,
+                BiomeTrait.HOT, BiomeTrait.DRY, BiomeTrait.SPARSE_VEGETATION, BiomeTrait.SANDY));
+        // A mod's hot, dry wasteland typed neither desert nor badlands
+        assertEquals(List.of("1.0"), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.WASTELAND, BiomeTrait.HOT, BiomeTrait.DRY,
+                BiomeTrait.DEAD));
+    }
+
+    @Test
+    void aridLandWithPlantsOnItHazesLess() throws Exception {
+        assertEquals(List.of("0.6"), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.DESERT, BiomeTrait.LUSH, BiomeTrait.HOT,
+                BiomeTrait.DRY));
+    }
+
+    @Test
+    void savannasHazeSome() throws Exception {
+        assertEquals(List.of("0.4"), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.SAVANNA, BiomeTrait.HOT, BiomeTrait.DRY,
+                BiomeTrait.SPARSE_VEGETATION));
+        assertEquals(List.of("0.4"), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.SAVANNA, BiomeTrait.PLATEAU,
+                BiomeTrait.HOT, BiomeTrait.DRY, BiomeTrait.SPARSE_VEGETATION));
+    }
+
+    @Test
+    void wetColdWateryOrOtherworldlyLandDoesnt() throws Exception {
+        assertEquals(List.of(), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.JUNGLE, BiomeTrait.FOREST, BiomeTrait.HOT,
+                BiomeTrait.WET, BiomeTrait.DENSE_VEGETATION));
+        assertEquals(List.of(), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.PLAINS, BiomeTrait.TEMPERATE));
+        assertEquals(List.of(), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.WASTELAND, BiomeTrait.COLD, BiomeTrait.DRY));
+        assertEquals(List.of(), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.BEACH, BiomeTrait.HOT, BiomeTrait.DRY));
+        // The Nether's haze is the dimension's (dimensions.json), not its biomes'
+        assertEquals(List.of(), heatHazeFor(BiomeTrait.NETHER, BiomeTrait.HOT, BiomeTrait.DRY, BiomeTrait.WASTELAND));
+        // Caves under a desert, and being inside or underground
+        assertEquals(List.of(), heatHazeFor(BiomeTrait.OVERWORLD, BiomeTrait.UNDERGROUND, BiomeTrait.CAVE, BiomeTrait.HOT,
+                BiomeTrait.DRY));
+        assertEquals(List.of(), heatHazeFor(BiomeTrait.SYNTHETIC, BiomeTrait.INSIDE));
     }
 
     @Test

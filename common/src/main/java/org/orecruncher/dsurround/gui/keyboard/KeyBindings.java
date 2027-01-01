@@ -15,6 +15,7 @@ import org.orecruncher.dsurround.gui.overlay.lightlevel.LightLevelOverlay;
 import org.orecruncher.dsurround.gui.sound.IndividualSoundControlScreen;
 import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.config.IConfigScreenFactoryProvider;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.platform.KnownMod;
@@ -24,6 +25,7 @@ import java.util.Map;
 
 public final class KeyBindings {
 
+    @Lifetime(value = Lifetime.Scope.GAME, note = "registered as the game starts")
     private static final Map<KeyMapping, Runnable> keyPressHandlers = new IdentityHashMap<>();
 
     public static void register() {

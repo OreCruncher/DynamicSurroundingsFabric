@@ -3,6 +3,8 @@
 
 package org.orecruncher.dsurround.runtime.audio;
 
+import org.orecruncher.dsurround.lib.Lifetime;
+
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -15,6 +17,7 @@ import java.util.function.Consumer;
 public final class SourceProviders {
 
     // Registered from any thread, read by the sound processor's
+    @Lifetime(Lifetime.Scope.GAME)
     private static final List<ISourceProvider> PROVIDERS = new CopyOnWriteArrayList<>();
 
     private SourceProviders() {

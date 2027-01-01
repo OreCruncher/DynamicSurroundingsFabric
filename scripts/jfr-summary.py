@@ -321,12 +321,13 @@ def handler_ticks(jfr, recording, args):
 
 
 # What RandomBlockSampler means each block to get, to set the measured rates against; keep in step with it
-NEAR_RANGE, FAR_RANGE, PAIRS, TAIL_RATE = 16, 32, 667, 1.2e-3
+NEAR_RANGE, FAR_RANGE, PAIRS, TAIL_RATE = 16, 32, 667, 1.0e-3
 
 
 def sampler_spread(offset, reach):
-    weight = reach + 1 - abs(offset)
-    return weight / (reach + 1) ** 2 if weight > 0 else 0.0
+    # Vanilla's nextInt(reach) - nextInt(reach), as RandomBlockSampler.spread
+    weight = reach - abs(offset)
+    return weight / reach ** 2 if weight > 0 else 0.0
 
 
 def sampler_rates(effect_range, shells):
@@ -581,6 +582,46 @@ def block_queries(jfr, recording):
               f"{total('traceNanos') / rays:.0f} ns a ray (a calculation's fixed cost shared out over its rays)")
 
 
+def section_builds(jfr, recording):
+    """Chunk sections built and their time, and in the sampled ones our season work's share of a build"""
+    seconds = [fields for _, fields, _ in events(jfr, recording, ["dsurround.SectionBuilds"], 1)]
+    if not seconds:
+        return
+    total = lambda key: sum(int(number(f.get(key))) for f in seconds)
+    sections, sampled = total("sections"), total("sampledSections")
+    print(f"\n== Section builds ({len(seconds)} seconds; chunk sections built on the builder threads, timed around "
+          f"SectionCompiler.compile; in one section in eight our seasonal colors and leaf thinning timed too, a block "
+          f"at a time, so those builds read a little dear and are kept apart)")
+    if not sections and not sampled:
+        # Every recording builds some sections, if only as the player turns: none means nothing was timed
+        print("  none timed: the game's section builds weren't hooked (another mod building chunks, such as Sodium), "
+              "or nothing was built")
+        return
+    if sections:
+        build = total("buildNanos")
+        print(f"  builds: {sections / len(seconds):.1f} a second, {build / sections / 1000:.0f} us a section, "
+              f"{build / 1e6 / len(seconds):.2f} ms a second over all the builder threads")
+    peak = max(seconds, key=lambda f: int(number(f.get("sections"))) + int(number(f.get("sampledSections"))))
+    print(f"  busiest second: {int(number(peak.get('sections'))) + int(number(peak.get('sampledSections')))} sections")
+    if sampled:
+        sampled_ns = total("sampledBuildNanos")
+        colors, color_ns = total("colorCalls"), total("colorNanos")
+        thins, thin_ns, lists = total("thinningBlocks"), total("thinningNanos"), total("thinningLists")
+        print(f"  sampled: {sampled} sections, {sampled_ns / sampled / 1000:.0f} us a section")
+        if colors:
+            print(f"    seasonal colors: {colors / sampled:.0f} a section, {color_ns / colors:.0f} ns each, "
+                  f"{100 * color_ns / sampled_ns:.1f}% of the sampled builds' time")
+        else:
+            print("    seasonal colors: none (seasons off, or no seasonal tint in view)")
+        if thins:
+            # The stage, once a leaf block, is timed; the quad lists asked for after it, a lookup a face, only counted
+            print(f"    leaf thinning: {thins / sampled:.0f} leaf blocks a section, their stage {thin_ns / thins:.0f} ns each, "
+                  f"{100 * thin_ns / sampled_ns:.1f}% of the sampled builds' time; {lists / sampled:.0f} quad lists a "
+                  f"section looked up, untimed")
+        else:
+            print("    leaf thinning: none (no thinning in this season, Fast leaves, or no leaves)")
+
+
 def callers(jfr, recording, args):
     mods, nearest, ours, total = Counter(), Counter(), Counter(), 0
     for _, fields, frames in events(jfr, recording, ["jdk.ExecutionSample"]):
@@ -631,12 +672,12 @@ def paused_in(pauses, at, peak, window_ms=2000.0):
 def frame_times(jfr, recording):
     """
     Prints the frames (dsurround.Frames, a second's each), and gives the mean time drawing a frame took on the GPU and
-    CPU, for the render timers' shares, and the mean frame's length; zeros for a recording from before frames were
-    recorded
+    CPU, for the render timers' shares, the mean frame's length and how many seconds there were; zeros for a recording
+    from before frames were recorded
     """
     seconds = [f for _, f, _ in events(jfr, recording, ["dsurround.Frames"], 1)]
     if not seconds:
-        return 0.0, 0.0, 0.0
+        return 0.0, 0.0, 0.0, 0
     count = sum(int(number(f.get("frames"))) for f in seconds)
     # Each second's mean weighed by its frames: the recording's mean frame
     mean = sum(number(f.get("mean")) * int(number(f.get("frames"))) for f in seconds) / count
@@ -649,7 +690,7 @@ def frame_times(jfr, recording):
     print(f"  a second's 95th percentile: median {percentile(p95s, 0.5):.2f}, worst {p95s[-1]:.2f}; "
           f"longest frame {max(number(f.get('max')) for f in seconds):.2f}")
     print(f"  drawing a frame (the world and the screen over it), mean: GPU {gpu:.3f}, CPU {cpu:.3f}")
-    return gpu, cpu, mean
+    return gpu, cpu, mean, len(seconds)
 
 
 def main():
@@ -700,7 +741,7 @@ def main():
             for row in unusual:
                 print(f"    {row.get('name', '?').strip(chr(34))}: {row.get('state', '?').strip(chr(34))}")
 
-    frame_gpu, frame_cpu, frame_ms = frame_times(jfr, recording)
+    frame_gpu, frame_cpu, frame_ms, frame_seconds = frame_times(jfr, recording)
 
     timers = defaultdict(list)
     for _, fields, _ in events(jfr, recording, ["dsurround.RenderTimer"], 1):
@@ -709,6 +750,9 @@ def main():
         # Each average is a running one, written once a second. Their mean covers the whole recording, but carries a
         # slow start for a timer that measures rarely (once a second or less), whose average takes minutes to
         # forget it; the last is the running average at the end, the last few seconds for a timer measured every frame
+        # A timer writes only in a second it measured: one drawn for a moment (a few leaves blown off as a recording
+        # began) has a second or two of events, whose mean is its cost while drawn, not a frame's over the recording.
+        # secs says how many it has; the shares, and bench-summary.py, weigh the means by it (the recording's seconds)
         # A CPU peak is the longest of the last second or two, as the clock on the wall has it: a JVM pause landing
         # while it was timed is in it. A peak a pause in its window could make half of or more is left out; one shorter
         # than the pause can't have had it land in it. The GPU's aren't stopped by the JVM
@@ -716,10 +760,10 @@ def main():
         print("\n== Render timers (ms; mean of the periodic averages, the running average at the end, highest peak; "
               "cpu peak leaves out those a JVM pause could make half of, and paused says how many; "
               "count: how many there were to draw a frame, mean, where the effect counts; gpu %, cpu %: the means' share "
-              "of drawing a frame, where the recording has the frames; * timed once a tick, not a frame: its ms are a tick's, "
+              "of drawing a frame over the whole recording, where it has the frames (the means weighed by secs); secs: the seconds it measured in, of the recording's; * timed once a tick, not a frame: its ms are a tick's, "
               "its shares those of its time a frame, 20 ticks a second spread over the frames)")
         print(f"  {'effect':28} {'gpu mean':>8} {'gpu end':>8} {'gpu peak':>9} "
-              f"{'cpu mean':>8} {'cpu end':>8} {'cpu peak':>9} {'paused':>6} {'count':>8} {'gpu %':>6} {'cpu %':>6}")
+              f"{'cpu mean':>8} {'cpu end':>8} {'cpu peak':>9} {'paused':>6} {'count':>8} {'gpu %':>6} {'cpu %':>6} {'secs':>5}")
         share = lambda part, whole: f"{100 * part / whole:6.1f}" if whole else f"{'-':>6}"
         for effect, rows in timers.items():
             rows.sort(key=lambda r: started(r.get("startTime", "")))
@@ -738,9 +782,12 @@ def main():
             counts = [number(r["count"]) for r in rows if r.get("count") and r["count"] not in ("N/A", "NaN")]
             count = f"{sum(counts) / len(counts):8.0f}" if counts else f"{'-':>8}"
             label = effect + " *" if per_tick else effect
+            # Its seconds' share of the recording's, for a frame's cost over the whole of it
+            seen = min(1.0, len(rows) / frame_seconds) if frame_seconds else 1.0
             print(f"  {label:28} {mean('gpuAverage'):8.3f} {last('gpuAverage'):8.3f} {peak('gpuPeak'):9.3f} "
                   f"{mean('cpuAverage'):8.3f} {last('cpuAverage'):8.3f} {max(kept, default=0.0):9.3f} {paused:6} {count} "
-                  f"{frame_share(mean('gpuAverage'), frame_gpu)} {frame_share(mean('cpuAverage'), frame_cpu)}")
+                  f"{frame_share(mean('gpuAverage') * seen, frame_gpu)} {frame_share(mean('cpuAverage') * seen, frame_cpu)} "
+                  f"{len(rows):5}")
 
     aurora_coverage(jfr, recording, timers.get("Aurora"))
     realistic_aurora(jfr, recording, timers.get("Aurora (realistic)"))
@@ -749,6 +796,7 @@ def main():
     random_block_samples(jfr, recording, args)
     enhanced_sounds(jfr, recording)
     block_queries(jfr, recording)
+    section_builds(jfr, recording)
 
     by_thread = Counter()
     methods = defaultdict(Counter)

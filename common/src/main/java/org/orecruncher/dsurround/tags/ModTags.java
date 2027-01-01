@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.tags;
 
 import net.minecraft.tags.TagKey;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -16,6 +17,7 @@ public final class ModTags {
 
     }
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Collection<TagKey<?>> MOD_TAGS = new HashSet<>();
 
     static {

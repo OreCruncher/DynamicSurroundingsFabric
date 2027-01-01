@@ -3,6 +3,7 @@
 
 package org.orecruncher.dsurround.lib.scripting;
 
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.scripting.engine.ScriptHelpers;
 import org.orecruncher.dsurround.lib.scripting.engine.expression.Conditional;
 
@@ -19,6 +20,7 @@ public final class LibraryFunctions {
     // Patterns built at runtime are cached as well. Bounded so that dynamically built patterns cannot grow the
     // cache without limit. (Constant patterns are converted once at compile time and do not use the cache.)
     private static final int MAX_CACHED_PATTERNS = 256;
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most MAX_CACHED_PATTERNS, the rest not kept")
     private static final Map<String, Pattern> PATTERN_CACHE = new ConcurrentHashMap<>();
 
     /**

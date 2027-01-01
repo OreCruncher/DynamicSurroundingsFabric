@@ -1,3 +1,97 @@
+> ### DynamicSurroundings-26.3-5.4.0
+
+Documentation can be found at [ReadTheDocs](https://dynamic-surroundings.readthedocs.io/en/latest/index.html) website.
+
+This release brings heat haze, seasons that thin and drop the leaves, and jackals and fish eagles calling across the savanna.
+
+**All Loaders**
+* JAVA 25+
+* Architectury 22.0.5+
+
+**Fabric**
+* Fabric Loader >= 0.20.1
+* Fabric API >= 0.165.2+26.3
+
+**NeoForge**
+* NeoForge 26.3.0.101+
+
+**AI Disclosure**
+* Ported heat haze from the 1.12.2 line, and brought over fixes found while reviewing that line's code
+* Built the simulated seasons, leaf thinning, seasonal falling leaves and windstorms, and made them work with Serene Seasons and Ecliptic Seasons
+* Made the seasonal colors and leaf thinning work with Sodium, and measured what they cost its chunk building
+* Built wind blown debris, tumbleweeds and settling leaves
+* Measured the season changes, heat haze and ground fog with benchmark runs, and spread the chunk rebuilds of a season change over a few seconds to remove its stutter
+* Audited the biome sound rules for missing and doubled sounds, and cut the savanna's jackal and fish eagle calls from recordings chosen by ear
+
+**What's New**
+* Heat haze: the air shimmers over lava and magma, all through the Nether, and over deserts, badlands and savannas under a high sun in a clear sky. It's in Fog Options, and off in the Low preset and with a shader pack. `/dsweather haze 0-100` shows it anywhere
+* Seasons: trees thin out and drop more leaves through autumn, stand bare in winter and leaf out again in spring (with Fancy leaves). Dry windstorms blow on some autumn and early spring days. **This works with Serene Seasons, Ecliptic Seasons or the new simulated seasons, and with Sodium.** With no seasons mod, a windstorm still blows now and then. Each part can be turned off in Season Options. See [Seasons](https://dynamic-surroundings.readthedocs.io/en/latest/seasons.html)
+* Simulated seasons, for worlds without a seasons mod. Every player in a world shares the same year, with autumn colors, winter snow and season lengths you choose. Off by default; the World preset turns them on. `/dsseason` shows or holds the season
+* Wind blown debris: a strong wind lifts petals, leaf litter, grass and twigs from the plants around you. They tumble along the ground, pile up against walls, float on water, and settle and fade when the wind drops. Dead bushes break off and roll away as tumbleweeds. Plants from Biomes O' Plenty, Promenade and Wilder Wild are included. It's in Weather Options, and off in the Low preset
+* Falling leaves (cherry, pale oak, poplar, tinted and Biomes O' Plenty's) settle and fade where they land instead of vanishing, and float on water. A strong wind picks them up again (Leaves Settle, in Particle Tweaks)
+* More leaves fall in a strong wind, and oak, birch and other tinted leaves drift with it like cherry petals
+* Savannas have calls of their own: black-backed jackals at night and African fish eagles by day
+* Window frost grows along the frame, thickest in the corners, with a clear middle and snow on the sill. Frost over the whole pane, as before, is still a choice (Window Frost Style in Weather Options)
+* Dust storms are drawn as fine motes blowing with the wind, as on 1.12.2. The old large puffs are still a choice (Dust Style in Precipitation Options)
+* Performance advice: `/dsperf` shows how the game ran over the last minute and which of the mod's effects cost the most, with a button to turn each one down (it asks first). When one effect slows the game for a minute, a chat hint says so, once per effect each launch (Performance Hints in General Options). Nothing changes on its own, and nothing is sent anywhere
+
+**Changes**
+* **Visuals**
+  * Beach waves, ground fog and dynamic clouds are no longer experimental
+  * Ground fog defaults to Fast quality, also in the Medium preset, at about half the cost of Fancy on a slower card. A quality you already chose is kept
+  * Window frost lasts longer in the bitter cold, and frost under eaves or a porch no longer melts in the sun
+  * The sky, fog, clouds and daylight darken as much as the storm is strong, so a light rain leaves the sky brighter than a downpour (with Storm Simulation)
+* **Sounds**
+  * Wooden floors squeak half as often (one step in 20)
+* **Performance**
+  * Ground fog's tick costs about a third of what it did. It only rechecks ground that changed or came into view, and ignores block changes far below it (water settling in caves cost up to 2.5 ms)
+  * Random block effects reuse the blocks the game's own display tick already read
+  * The scene's depth is copied only when mist, steam, flames or lights need it, saving up to 0.2 ms of GPU time a frame at 4K. Frost breath no longer needs it
+  * With "Rain, snow and dust on the GPU" off, weather is built on up to three threads and no longer holds up the next frame. Snow at the farthest range went from 1.9 ms a frame to 0.8
+  * Dynamic clouds rebuild only the parts of the sky that changed, a little each frame. In a storm, stutters of 3-8 ms are now under 0.3 ms
+* **Commands and diagnostics**
+  * `/dsconflicts` also lists effects an error turned off this session, and errors a feature carried on past, so you don't need the log
+  * The diagnostics overlay shows each sound's volume group (Biomes, Animals...) beside its game slider
+* **Mod support**
+  * Effects stand aside when another installed mod draws the same thing, and `/dsconflicts` says which. Mods covered: ImmersiveVFX, Living Horizons, Wavify, Realistic Waves, Weather Glass, Cirrus, Better Clouds, SuperFancyClouds, Fog, Wakes, Wakes Reforged, Rustling Leaves, Falling Leaves, Falling Leaves Plus, Subtle Effects, Wilder Wild, Particular Reforged and Living Wind (wind blown debris)
+  * You can keep ours on anyway, for when the other mod's version is turned off: Compatibility > Use Ours Anyway, or the button in `/dsconflicts`. Modpacks can set it in a preset
+  * The config screen marks settings another mod has turned off with [Off: <mod>], and the tooltip says why
+  * Biome Tracks (Sound Options) turns the biomes' background loops on or off; animal calls play either way. With AmbientSounds installed, ours stand aside wherever it plays its own, as on 1.12.2
+* **Resource packs**
+  * A misspelled name in a config script suggests the right one: "Unable to locate variable 'diurnal.isDayy' (did you mean 'diurnal.isDay'?)". An unknown function call names the function
+
+**Fixes**
+* **Sound**
+  * Wasteland wind played in the Nether, the void, sulfur caves and badlands. It now plays only in the Overworld's other wastelands, and more quietly
+  * Swinging a shield made no sound
+  * Wolves howled in jungles (the sparse jungle keeps them), and ravens called on snowy beaches
+  * Savannas, jungles and deep oceans had lost their storm wind and the music packs' music, Windswept Savanna its wind, and Deep Frozen Ocean was silent (it has the arctic wind now). Savannas now have jackals and fish eagles instead of North America's coyotes, hawks and eagles, and birds no longer call over deep oceans
+  * The Extended resource pack's ocean music never played
+  * Windswept Hills, Frozen Peaks, the Orchard and the Bog played two wind or forest loops at once
+  * Crows and owls called on Mushroom Fields, and hawks and eagles over rivers ignored the time of day
+  * Storm wind didn't blow in some modded biomes
+  * The music manager showed its now playing toast for songs muted at volume 0. It now shows once the song can be heard
+  * The volume slider in the individual sound settings jumped to Off when clicked and crept when dragged
+  * The Twilight Forest played day sounds forever under its night sky, and showed a halo for a sun it doesn't have. New `sunAngle` and `halos` settings in `dimensions.json` fix both
+* **Visuals**
+  * Beach waves skipped or doubled up along the shore as a storm built or eased
+  * A world actor (wisp, dust devil...) that failed froze the actors after it. It is now removed
+  * Water froth lay flat down cascades and floated in the air past the water's edge. It now falls over a drop and stops at a bank
+  * Village wells made froth deep under the water
+  * Biome fog colors are back: swamps, bogs, frozen oceans, deserts and badlands are tinted again
+  * Damp spots from rain could hang past the edge of their block
+  * Windows under eaves or a tree often didn't frost
+  * Vampirism's vampires breathed frost in the cold and bubbles under water. Vampires don't breathe
+* **Commands and diagnostics**
+  * A diagnostics plugin or overlay that failed could take down the overlays after it or crash the game. Now it loses only its own lines
+  * The music manager's commands and the overlay's sound titles went wrong under a Turkish locale
+  * `/dsmm reset`, `pause` and `unpause` worked but replied with an error
+* **Profiling**
+  * Recordings and the overlay could show wrong peaks for the render timers
+  * A recording's last second could split its counts between two events, or lose one
+* **Resource packs**
+  * A script comparing a game value with a number could get the wrong answer: a jungle's temperature, 0.95, failed `biome.getTemperature() >= 0.95`. Game values now compare as the numbers they show as
+
 > ### DynamicSurroundings-26.3-5.3.0
 
 Documentation can be found at [ReadTheDocs](https://dynamic-surroundings.readthedocs.io/en/latest/index.html) website.
@@ -70,7 +164,7 @@ This release brings rainbows after the rain, a cinematic aurora, rain that rings
 * **Commands and diagnostics**
   * `/dsdump items [namespace]` gives each item's class, armor family and sounds with the reason for each, and lists modded items needing a look
   * `/dsdump blocks` gives each block's sound type and what rain sounds like on it
-  * `/dsactor <kind> [seed]` summons the same actor every time for the same seed
+  * `/dsactor <kind> [seed] [bearing]` summons the same actor every time for the same seed, drifting toward the bearing if one is given
   * `/dsprofile` recordings add particle costs, the realistic aurora's state, the installed mods and the cost of block and biome queries
 * **Resource packs**
   * `ds_category` in a `sounds.json` is no longer read; `ds_volume_category` puts a sound in a category volume

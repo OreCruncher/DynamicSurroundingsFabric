@@ -1,0 +1,57 @@
+// Heat haze in the Nether, where the dimension gives it everywhere (dimensions.json) and lava is all around, the heat
+// field and its texture at their busiest: off and on at a lava sea's shore in the nether wastes, among the basalt
+// deltas' lava pools and magma, and in a crimson forest, with no lava near (the dimension's haze alone). Scenes found
+// in the Nether ("dimension"), standing on the ground nearest a little above the lava sea, not on the roof, in air (not
+// in fire, which has no collision shape); fire near the player is put out as the scene arrives and as the warm-up
+// starts, or its overlay fills the screen (see README.md for the format).
+{
+  "world": "bench",
+  "seed": 20261208,
+  "setup": [
+    "gamemode creative",
+    "gamerule spawn_mobs false",
+    "gamerule fire_spread_radius_around_player 0"
+  ],
+  "video": {"width": 1920, "height": 1080, "vsync": false, "maxFps": 260},
+  "warmup": 12,
+  "record": 30,
+  "repeats": 2,
+  "scenes": {
+    "nether-wastes": {
+      "biome": "minecraft:nether_wastes",
+      "dimension": "minecraft:the_nether",
+      "pitch": 10,
+      "commands": ["fill ~-15 ~-3 ~-15 ~15 ~8 ~15 air replace fire"],
+      "settledCommands": ["fill ~-15 ~-3 ~-15 ~15 ~8 ~15 air replace fire"],
+      "profile": "general"
+    },
+    "basalt-deltas": {
+      "biome": "minecraft:basalt_deltas",
+      "dimension": "minecraft:the_nether",
+      "pitch": 10,
+      "commands": ["fill ~-15 ~-3 ~-15 ~15 ~8 ~15 air replace fire"],
+      "settledCommands": ["fill ~-15 ~-3 ~-15 ~15 ~8 ~15 air replace fire"],
+      "profile": "general"
+    },
+    "crimson-forest": {
+      "biome": "minecraft:crimson_forest",
+      "dimension": "minecraft:the_nether",
+      "pitch": 5,
+      "commands": ["fill ~-15 ~-3 ~-15 ~15 ~8 ~15 air replace fire"],
+      "settledCommands": ["fill ~-15 ~-3 ~-15 ~15 ~8 ~15 air replace fire"],
+      "profile": "general"
+    }
+  },
+  "settingSets": {
+    "off": {"fogOptions.enableHeatHaze": false},
+    "on": {"fogOptions.enableHeatHaze": true}
+  },
+  "runs": [
+    {"label": "wastes-off", "scene": "nether-wastes", "use": "off"},
+    {"label": "wastes-on", "scene": "nether-wastes", "use": "on"},
+    {"label": "deltas-off", "scene": "basalt-deltas", "use": "off"},
+    {"label": "deltas-on", "scene": "basalt-deltas", "use": "on"},
+    {"label": "crimson-off", "scene": "crimson-forest", "use": "off"},
+    {"label": "crimson-on", "scene": "crimson-forest", "use": "on"}
+  ]
+}

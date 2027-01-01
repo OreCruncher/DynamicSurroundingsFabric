@@ -74,10 +74,37 @@ public class FrostConditionsTests {
     }
 
     @Test
-    void glassUnderCoverFrostsLess() {
-        float open = FrostConditions.target(SNOWY_PLAINS, Direction.NORTH, 1F, BEFORE_SUNRISE, 1F);
-        float covered = FrostConditions.target(SNOWY_PLAINS, Direction.NORTH, 0F, BEFORE_SUNRISE, 1F);
+    void theSunDoesNotMeltGlassUnderARoof() {
+        // Eaves or a porch shade the glass; it frosts as a north window does
+        float roofed = FrostConditions.target(SNOWY_TAIGA, Direction.EAST, 0.6F, true, MORNING, 1F);
+        float north = FrostConditions.target(SNOWY_TAIGA, Direction.NORTH, 0.6F, true, MORNING, 1F);
+        assertEquals(north, roofed, 1.0E-5F);
+        assertTrue(roofed > FrostConditions.target(SNOWY_TAIGA, Direction.EAST, 0.6F, false, MORNING, 1F));
+    }
+
+    @Test
+    void theSunMeltsLessInTheBitterCold() {
+        float sun = FrostConditions.sunOn(Direction.EAST, MORNING);
+        float north = FrostConditions.target(SNOWY_TAIGA, Direction.NORTH, 1F, MORNING, 1F);
+        float east = FrostConditions.target(SNOWY_TAIGA, Direction.EAST, 1F, MORNING, 1F);
+        assertEquals(north * (1F - FrostConditions.SUN_MELT * FrostConditions.BITTER_SUN_SHARE * sun), east, 1.0E-5F);
+        // Where it is only just cold enough for frost by day, all of it
+        float cold = FrostConditions.FULL_FROST_TEMPERATURE + FrostConditions.DAY_COLDNESS
+                * (FrostConditions.NO_FROST_TEMPERATURE - FrostConditions.FULL_FROST_TEMPERATURE);
+        float coldNorth = FrostConditions.target(cold, Direction.NORTH, 1F, MORNING, 1F);
+        float coldEast = FrostConditions.target(cold, Direction.EAST, 1F, MORNING, 1F);
+        assertEquals(coldNorth * (1F - FrostConditions.SUN_MELT * sun), coldEast, 1.0E-5F);
+    }
+
+    @Test
+    void glassUnderCoverFrostsLessAndLessSoInTheBitterCold() {
+        // 0.15 is a coldness of DAY_COLDNESS, where cover takes the most off
+        float open = FrostConditions.target(0.15F, Direction.NORTH, 1F, BEFORE_SUNRISE, 1F);
+        float covered = FrostConditions.target(0.15F, Direction.NORTH, 0F, BEFORE_SUNRISE, 1F);
         assertEquals(open * FrostConditions.SHELTERED_SHARE, covered, 1.0E-5F);
+        float bitterOpen = FrostConditions.target(SNOWY_TAIGA, Direction.NORTH, 1F, BEFORE_SUNRISE, 1F);
+        float bitterCovered = FrostConditions.target(SNOWY_TAIGA, Direction.NORTH, 0F, BEFORE_SUNRISE, 1F);
+        assertEquals(bitterOpen * FrostConditions.BITTER_SHELTERED_SHARE, bitterCovered, 1.0E-5F);
     }
 
     @Test

@@ -85,6 +85,16 @@ public class ShelterTests {
     }
 
     @Test
+    void aWindowUnderATreeHasNoRoof() {
+        // What the window frost asks of the space in front of the glass: the heightmap holds the leaves, a roof doesn't
+        var world = new World();
+        world.put(0, 4, 0, Blocks.SPRUCE_LEAVES);
+        assertFalse(Shelter.isRoofed(world, new BlockPos(0, 1, 0)));
+        world.put(0, 3, 0, Blocks.GLASS);
+        assertTrue(Shelter.isRoofed(world, new BlockPos(0, 1, 0)), "a glass roof under the tree");
+    }
+
+    @Test
     void underAnOverhangItComesInFromTheSide() {
         // A roof over x <= 0, open sky beyond
         var world = new World();

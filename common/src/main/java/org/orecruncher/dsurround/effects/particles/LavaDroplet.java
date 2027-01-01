@@ -21,10 +21,11 @@ import org.jetbrains.annotations.NotNull;
  */
 public class LavaDroplet extends SingleQuadParticle {
 
-    // Its colour as it cools: yellow-orange, then orange, then a dull red
+    // Its color as it cools: yellow-orange, then orange, then a dull red
     private static final float[] HOT = {1F, 0.75F, 0.3F};
     private static final float[] WARM = {1F, 0.38F, 0.05F};
     private static final float[] COOL = {0.55F, 0.09F, 0.02F};
+    private static final FlameTongue.Palette PALETTE = new FlameTongue.Palette(HOT, WARM, COOL);
     private static final float WARM_AT = 0.4F;
     // Heavier than a spark: it falls back rather than drifting
     private static final float WEIGHT = 0.9F;
@@ -117,27 +118,13 @@ public class LavaDroplet extends SingleQuadParticle {
         return Mth.clamp((1F - life) / FADE_OUT, 0F, 1F);
     }
 
-    // Reused for the colour as it is drawn: particles are drawn on the render thread only
+    // Reused for the color as it is drawn: particles are drawn on the render thread only
     private static final float[] COLOR = new float[3];
 
     /**
-     * Its colour at a point in its life, 0 to 1: from yellow-orange through orange to a dull red. The array is reused.
+     * Its color at a point in its life, 0 to 1: from yellow-orange through orange to a dull red. The array is reused.
      */
     static float[] colorAt(float life) {
-        float[] from, to;
-        float t;
-        if (life < WARM_AT) {
-            from = HOT;
-            to = WARM;
-            t = life / WARM_AT;
-        } else {
-            from = WARM;
-            to = COOL;
-            t = (life - WARM_AT) / (1F - WARM_AT);
-        }
-        t = Mth.clamp(t, 0F, 1F);
-        for (int i = 0; i < 3; i++)
-            COLOR[i] = Mth.lerp(t, from[i], to[i]);
-        return COLOR;
+        return PALETTE.colorAt(life, WARM_AT, COLOR);
     }
 }

@@ -22,6 +22,7 @@ import org.orecruncher.dsurround.effects.ModShader;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.effects.ScreenPasses;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +64,7 @@ public final class RainbowRenderer {
     /**
      * All of them, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(SHADER);
 
     public static final RenderTimer RENDER_TIMER = new RenderTimer("Rainbow");

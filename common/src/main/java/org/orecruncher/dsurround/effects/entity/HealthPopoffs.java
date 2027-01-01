@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.ArrayDeque;
 
@@ -48,6 +49,7 @@ public final class HealthPopoffs {
     private static final int MAX = 64;
     private static final float NANOS_PER_TICK = 50_000_000F;
 
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most 64, oldest dropped; each goes when its time is up, all at disconnect")
     private static final ArrayDeque<Popoff> POPOFFS = new ArrayDeque<>();
 
     private HealthPopoffs() {

@@ -4,20 +4,18 @@
 package org.orecruncher.dsurround.effects.frost;
 
 import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import org.orecruncher.dsurround.lib.scanner.SectionWindow;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * The sides of windows around the player that frost ({@link FrostFaces}), kept a section (16 cubed) at a time, as the
- * light level overlay keeps its blocks. A section is looked at again when something in or near it changes (a block,
+ * The sides of windows around the player that frost ({@link FrostFaces}), kept a section (16 cubed) at a time
+ * ({@link SectionWindow}), as the light level overlay keeps its blocks. A section is looked at again when something in or near it changes (a block,
  * its light, its chunk loading), and in turn every few seconds, for the temperature, which a season changes. What
  * each face has frosted carries over a fresh look; a face new to the field starts with the frost it should have, so
  * windows come into range already frosted rather than frosting as the player arrives.
@@ -34,38 +32,25 @@ public final class FrostField {
     // A block change this close to a section's edge can change the faces in the next (see FrostFaces.EDGE_REACH)
     static final int CHANGE_REACH = 3;
 
-    static final class Section {
-        final long key;
-        final int x, y, z;
+    static final class Section extends SectionWindow.Section {
         List<FrostFace> faces = List.of();
-        boolean dirty = true;
 
         Section(int x, int y, int z) {
-            this.key = SectionPos.asLong(x, y, z);
-            this.x = x;
-            this.y = y;
-            this.z = z;
+            super(x, y, z);
         }
     }
 
-    private final Long2ObjectOpenHashMap<Section> sections = new Long2ObjectOpenHashMap<>();
-    private final List<Section> pending = new ArrayList<>();
+    private final SectionWindow<Section> sections = new SectionWindow<>(Section::new);
     private final List<Section> inTurn = new ArrayList<>();
     private final Long2FloatOpenHashMap carried = new Long2FloatOpenHashMap();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private int turn;
     private int faceCount;
 
-    // The sections in range, inclusive; an empty range (min above max) until the first update
-    private int minX = 1, maxX = 0, minY = 1, maxY = 0, minZ = 1, maxZ = 0;
-
     public void clear() {
         this.sections.clear();
-        this.pending.clear();
         this.inTurn.clear();
         this.faceCount = 0;
-        this.minX = this.minY = this.minZ = 1;
-        this.maxX = this.maxY = this.maxZ = 0;
     }
 
     public int sectionCount() {
@@ -78,7 +63,7 @@ public final class FrostField {
 
     public void forEachFace(Consumer<FrostFace> action) {
         // Called every frame: by index, as an iterator for each section's list was most of the mod's garbage
-        for (var section : this.sections.values()) {
+        for (var section : this.sections.sections()) {
             var faces = section.faces;
             for (int i = 0, n = faces.size(); i < n; i++)
                 action.accept(faces.get(i));
@@ -92,30 +77,21 @@ public final class FrostField {
         for (int sx = (x - CHANGE_REACH) >> 4; sx <= (x + CHANGE_REACH) >> 4; sx++)
             for (int sy = (y - CHANGE_REACH) >> 4; sy <= (y + CHANGE_REACH) >> 4; sy++)
                 for (int sz = (z - CHANGE_REACH) >> 4; sz <= (z + CHANGE_REACH) >> 4; sz++)
-                    this.markDirty(sx, sy, sz);
+                    this.sections.markDirty(sx, sy, sz);
     }
 
     /**
      * A section's light changed: a roof put up or taken down over a window changes which side is outside
      */
     public void lightChanged(int sx, int sy, int sz) {
-        this.markDirty(sx, sy, sz);
+        this.sections.markDirty(sx, sy, sz);
     }
 
     /**
      * A chunk arrived: every section of it in range looks again
      */
     public void chunkChanged(int cx, int cz) {
-        if (cx < this.minX || cx > this.maxX || cz < this.minZ || cz > this.maxZ)
-            return;
-        for (int sy = this.minY; sy <= this.maxY; sy++)
-            this.markDirty(cx, sy, cz);
-    }
-
-    private void markDirty(int sx, int sy, int sz) {
-        var section = this.sections.get(SectionPos.asLong(sx, sy, sz));
-        if (section != null)
-            section.dirty = true;
+        this.sections.markChunkDirty(cx, cz);
     }
 
     /**
@@ -132,21 +108,10 @@ public final class FrostField {
             this.inTurn.get(this.turn).dirty = true;
         }
 
-        this.pending.clear();
-        for (var section : this.sections.values())
-            if (section.dirty)
-                this.pending.add(section);
-        if (this.pending.size() > SCANS_PER_TICK) {
-            int cx = px >> 4, cy = py >> 4, cz = pz >> 4;
-            this.pending.sort(Comparator.comparingInt(s -> distanceSq(s, cx, cy, cz)));
-        }
-        int scans = Math.min(this.pending.size(), SCANS_PER_TICK);
-        for (int i = 0; i < scans; i++)
-            this.scan(level, world, this.pending.get(i), target);
-        this.pending.clear();
+        this.sections.scanNearest(SCANS_PER_TICK, px >> 4, py >> 4, pz >> 4, section -> this.scan(level, world, section, target));
 
         int count = 0;
-        for (var section : this.sections.values()) {
+        for (var section : this.sections.sections()) {
             for (var face : section.faces) {
                 face.target = target.of(face);
                 face.shown = FrostConditions.ease(face.shown, face.target);
@@ -161,35 +126,12 @@ public final class FrostField {
      * be looked at. Nothing changes while the player stays within the same sections.
      */
     void setRange(int levelMinY, int levelMaxY, int px, int py, int pz) {
-        int minX = (px - RANGE) >> 4, maxX = (px + RANGE) >> 4;
-        int minZ = (pz - RANGE) >> 4, maxZ = (pz + RANGE) >> 4;
         int minY = Math.max(levelMinY, (py - RANGE_VERTICAL) >> 4), maxY = Math.min(levelMaxY, (py + RANGE_VERTICAL) >> 4);
-        if (minX == this.minX && maxX == this.maxX && minY == this.minY && maxY == this.maxY && minZ == this.minZ && maxZ == this.maxZ)
-            return;
-
-        this.minX = minX;
-        this.maxX = maxX;
-        this.minY = minY;
-        this.maxY = maxY;
-        this.minZ = minZ;
-        this.maxZ = maxZ;
-
-        this.sections.values().removeIf(s -> s.x < minX || s.x > maxX || s.y < minY || s.y > maxY || s.z < minZ || s.z > maxZ);
-        for (int sx = minX; sx <= maxX; sx++)
-            for (int sy = minY; sy <= maxY; sy++)
-                for (int sz = minZ; sz <= maxZ; sz++) {
-                    long key = SectionPos.asLong(sx, sy, sz);
-                    if (!this.sections.containsKey(key))
-                        this.sections.put(key, new Section(sx, sy, sz));
-                }
-        this.inTurn.clear();
-        this.inTurn.addAll(this.sections.values());
-        this.turn = 0;
-    }
-
-    private static int distanceSq(Section s, int cx, int cy, int cz) {
-        int dx = s.x - cx, dy = s.y - cy, dz = s.z - cz;
-        return dx * dx + dy * dy + dz * dz;
+        if (this.sections.setRange((px - RANGE) >> 4, (px + RANGE) >> 4, minY, maxY, (pz - RANGE) >> 4, (pz + RANGE) >> 4)) {
+            this.inTurn.clear();
+            this.inTurn.addAll(this.sections.sections());
+            this.turn = 0;
+        }
     }
 
     private void scan(ClientLevel level, IFrostWorld world, Section section, FrostTarget target) {

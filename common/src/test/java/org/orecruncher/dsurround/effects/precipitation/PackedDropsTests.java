@@ -56,7 +56,12 @@ public class PackedDropsTests {
     }
 
     private static PrecipitationField field(double cameraX, double cameraZ) {
+        return field(cameraX, cameraZ, false);
+    }
+
+    private static PrecipitationField field(double cameraX, double cameraZ, boolean motes) {
         var field = new PrecipitationField(4000);
+        field.setDustMotes(motes);
         var random = Randomizer.create(17);
         for (int t = 0; t < 40; t++)
             field.tick(new Columns(), cameraX, CAMERA_Y, cameraZ, 1F, 1F, new Wind(), random);
@@ -66,13 +71,17 @@ public class PackedDropsTests {
     private static void checkRecords(PrecipitationField field, double cameraX, double cameraZ) {
         var d = field.drops();
         var packed = field.packed(cameraX + 0.3, CAMERA_Y, cameraZ - 0.7);
-        assertEquals(d.count - d.dustCount, packed.solid);
+        assertEquals(d.count - d.dustCount - d.moteCount, packed.solid);
+        assertEquals(d.moteCount, packed.motes);
         assertEquals(d.dustCount, packed.dust);
 
-        // The drops' order, rain and snow first, then the dust
+        // The drops' order, rain and snow first, then the motes, then the puffs
         var order = new ArrayList<Integer>();
         for (int i = 0; i < d.count; i++)
-            if (d.kind[i] != PrecipitationField.DUST)
+            if (!PrecipitationField.isDust(d.kind[i]))
+                order.add(i);
+        for (int i = 0; i < d.count; i++)
+            if (d.kind[i] == PrecipitationField.MOTE)
                 order.add(i);
         for (int i = 0; i < d.count; i++)
             if (d.kind[i] == PrecipitationField.DUST)
@@ -90,7 +99,8 @@ public class PackedDropsTests {
             assertEquals(Mth.lerp(partialTick, d.prevX[i], d.x[i]), x, 1e-4);
             assertEquals(Mth.lerp(partialTick, d.prevY[i], d.y[i]), y, 1e-4);
             assertEquals(Mth.lerp(partialTick, d.prevZ[i], d.z[i]), z, 1e-4);
-            assertEquals(d.light[i], (int) r[at + PackedDrops.LIGHT]);
+            int light = kind == PrecipitationField.MOTE ? DustMotes.brightened(d.light[i]) : d.light[i];
+            assertEquals(light, (int) r[at + PackedDrops.LIGHT]);
             assertEquals(d.thinning[i], r[at + PackedDrops.THINNING]);
             assertEquals(PrecipitationField.fade(kind, d.age[i], d.lifetime[i], d.covered[i], partialTick),
                     PrecipitationField.fade(kind, r[at + PackedDrops.AGE], r[at + PackedDrops.LIFETIME], r[at + PackedDrops.COVERED], partialTick));
@@ -107,6 +117,10 @@ public class PackedDropsTests {
                     assertEquals(d.spinCos[i], r[at + PackedDrops.A]);
                     assertEquals(d.spinSin[i], r[at + PackedDrops.B]);
                 }
+                case PrecipitationField.MOTE -> {
+                    assertEquals(PrecipitationField.dustSize(d, i), r[at + PackedDrops.SIZE]);
+                    assertEquals(d.color[i], (int) r[at + PackedDrops.D]);
+                }
                 default -> {
                     assertEquals(PrecipitationField.dustSize(d, i), r[at + PackedDrops.SIZE]);
                     assertEquals(d.color[i], (int) r[at + PackedDrops.C]);
@@ -121,6 +135,19 @@ public class PackedDropsTests {
         var d = field.drops();
         assertTrue(d.dustCount > 0 && d.dustCount < d.count, "rain or snow, and dust");
         checkRecords(field, 0.5, 0.5);
+    }
+
+    @Test
+    void motesArePackedApart() {
+        var field = field(0.5, 0.5, true);
+        var d = field.drops();
+        assertTrue(d.moteCount > 0, "motes");
+        assertEquals(0, d.dustCount, "no puffs");
+        checkRecords(field, 0.5, 0.5);
+        var packed = field.packed(0.5, CAMERA_Y, 0.5);
+        assertEquals(d.count - d.moteCount, packed.solid, "rain and snow");
+        assertEquals(d.moteCount, packed.motes, "a part of their own");
+        assertEquals(0, packed.dust);
     }
 
     @Test

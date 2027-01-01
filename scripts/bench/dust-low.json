@@ -1,7 +1,8 @@
-// A dust storm at the defaults against the draft Low preset's values (see README.md for the format)
+// A dust storm at the defaults against the draft Low preset's values (see README.md for the format). Drawn as puffs
+// (dustStyle) in both, set as the bench folders' configs differ, so the numbers follow on from the earlier runs.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",
@@ -16,16 +17,21 @@
   "scenes": {
     "dust": {
       "biome": "minecraft:desert",
+      // Facing south with the wind held across the view, so every repeat sees the same storm: a wind left to wander
+      // once put twice the motes in view in one repeat as in the other, before dust blown out came back in upwind
+      "yaw": 0,
+      "pitch": 5,
       // Serene Seasons (in the dev run) gives hot biomes wet and dry seasons: a new world starts in the wet, when the
       // desert rains instead of raising dust. Its summer is the dry season.
-      "commands": ["time set 6000", "season set mid_summer"],
+      "commands": ["dsweather wind direction E", "dsweather wind speed 100", "time set 6000", "season set mid_summer"],
       // Holds a full storm (and sends "weather thunder")
       "profile": "weather"
     }
   },
   "runs": [
-    {"label": "default", "scene": "dust"},
+    {"label": "default", "scene": "dust", "settings": {"weatherOptions.precipitation.dustStyle": "PUFFS"}},
     {"label": "low", "scene": "dust", "settings": {
+      "weatherOptions.precipitation.dustStyle": "PUFFS",
       "weatherOptions.precipitation.precipitationDensity": 50,
       "weatherOptions.precipitation.precipitationRange": 10,
       "weatherOptions.sky.enableDynamicClouds": false

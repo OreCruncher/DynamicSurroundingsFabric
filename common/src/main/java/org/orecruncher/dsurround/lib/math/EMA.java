@@ -11,7 +11,8 @@ public class EMA {
 
     private final String name;
     private final double factor;
-    private double ema;
+    // Volatile: read from other threads (a recording's), and a 64-bit value can be read half written otherwise
+    private volatile double ema;
 
     public EMA() {
         this("UNNAMED");

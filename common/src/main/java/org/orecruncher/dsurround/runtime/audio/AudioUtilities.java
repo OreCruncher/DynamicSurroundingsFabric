@@ -17,6 +17,7 @@ import org.orecruncher.dsurround.lib.GameUtils;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.lib.platform.FeatureConflict;
+import org.orecruncher.dsurround.sound.VolumeCategories;
 
 import java.util.function.Supplier;
 
@@ -59,7 +60,7 @@ public final class AudioUtilities {
 
             sb.append(sound.getClass().getSimpleName()).append("{");
             sb.append(sound.getIdentifier());
-            sb.append(", ").append(sound.getSource().getName());
+            sb.append(", ").append(VolumeCategories.sourceName(sound));
             sb.append(", ").append(sound.getAttenuation());
             sb.append(String.format(", (%.2f,%.2f,%.2f)", sound.getX(), sound.getY(), sound.getZ()));
 

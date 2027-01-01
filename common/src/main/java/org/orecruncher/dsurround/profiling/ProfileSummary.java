@@ -47,6 +47,8 @@ final class ProfileSummary {
     private final List<FrameSecond> frames = new ArrayList<>();
     // Each effect's averages, as written once a second
     private final Map<String, List<double[]>> timers = new LinkedHashMap<>();
+    // The order the effects were added in, which their parts follow; empty for the order read
+    private final List<String> order = new ArrayList<>();
     // The effects timed once a tick rather than once a frame
     private final Set<String> perTick = new HashSet<>();
     // Each tick's handlers' time, ns
@@ -62,11 +64,25 @@ final class ProfileSummary {
     record FrameSecond(int frames, double mean, double p95, double max, double gpu, double cpu) {
     }
 
+    ProfileSummary() {
+        this(List.of());
+    }
+
     /**
-     * Reads a finished recording
+     * @param order the effects' names in the order their render timers were added (see {@link #of})
      */
-    static ProfileSummary of(Path recording) throws IOException {
-        var summary = new ProfileSummary();
+    ProfileSummary(List<String> order) {
+        this.order.addAll(order);
+    }
+
+    /**
+     * Reads a finished recording, its effects in {@code order} (the render timers', as they were added): a part
+     * ("- " name) is its effect's, the one before it, and the recording can't say which that was. Its events of one
+     * second share a timestamp, and a recording file hands those back in any order (a weather run's part came out
+     * before the weather, and was named for no effect). Effects not in the order come after, as read.
+     */
+    static ProfileSummary of(Path recording, List<String> order) throws IOException {
+        var summary = new ProfileSummary(order);
         try (var file = new RecordingFile(recording)) {
             while (file.hasMoreEvents())
                 summary.add(file.readEvent());
@@ -193,7 +209,7 @@ final class ProfileSummary {
         String effect = "";
         double[] effectMeans = {0D, 0D};
         int fps = this.fps();
-        for (var entry : this.timers.entrySet()) {
+        for (var entry : this.ordered()) {
             double gpu = 0D, cpu = 0D;
             for (var row : entry.getValue()) {
                 gpu += row[0];
@@ -219,6 +235,19 @@ final class ProfileSummary {
         }
         effects.sort(Comparator.comparingDouble((Map.Entry<String, double[]> e) -> e.getValue()[0] + e.getValue()[1]).reversed());
         return effects;
+    }
+
+    /**
+     * The effects' timers in {@link #order}, those not in it after, as read
+     */
+    private List<Map.Entry<String, List<double[]>>> ordered() {
+        var entries = new ArrayList<>(this.timers.entrySet());
+        // Stable: those not in the order keep theirs
+        entries.sort(Comparator.comparingInt(e -> {
+            int at = this.order.indexOf(e.getKey());
+            return at < 0 ? Integer.MAX_VALUE : at;
+        }));
+        return entries;
     }
 
     /**

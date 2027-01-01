@@ -36,17 +36,21 @@ import org.orecruncher.dsurround.effects.actors.WispPath;
 import org.orecruncher.dsurround.eventing.CollectDiagnosticsEvent;
 import org.orecruncher.dsurround.eventing.IWorldRender;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.collections.ObjectArray;
+import org.orecruncher.dsurround.lib.logging.FailSafes;
 import org.orecruncher.dsurround.lib.logging.IModLog;
 import org.orecruncher.dsurround.runtime.oracle.IDimensionOracle;
 import org.orecruncher.dsurround.runtime.weather.DustStorms;
 import org.orecruncher.dsurround.runtime.weather.UpperWind;
+import org.orecruncher.dsurround.runtime.weather.Wind;
 import org.orecruncher.dsurround.sound.IAudioPlayer;
 import org.orecruncher.dsurround.sound.ISoundFactory;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +80,7 @@ public class WorldActorHandler extends AbstractClientHandler {
     static final int APPARITION_RANGE = 48;
     private static final int APPARITION_KEEP_RANGE = 64;
     // Up to three in a cell, the second and third less likely, as a share of the biome's chance; three at most at once
+    @Lifetime(Lifetime.Scope.GAME)
     static final List<Float> APPARITION_SHARES = List.of(1F, 0.5F, 0.25F);
     static final int APPARITION_MOST = 3;
     // Under a roof (the Nether's) wisps are met nearer: past this its cliffs and pillars hide them, and their ground is
@@ -172,16 +177,24 @@ public class WorldActorHandler extends AbstractClientHandler {
     private final IDimensionOracle dimension;
     private final ISoundLibrary soundLibrary;
     private final IAudioPlayer audioPlayer;
+    @Lifetime(Lifetime.Scope.GAME)
     private final Map<ActorKind, Type<?>> types = new EnumMap<>(ActorKind.class);
     // The longest any actor lives, in slots, so chances from slots before it can still be running
     private final int lifetimeSlots;
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "cleared in onWorldEnd and on disconnect")
     private final ObjectArray<IActor> actors = new ObjectArray<>();
+    // The kinds whose actor has thrown ticking, said once each
+    @Lifetime(value = Lifetime.Scope.BOUNDED, note = "at most one entry per actor kind, never cleared")
+    private final EnumSet<ActorKind> failedKinds = EnumSet.noneOf(ActorKind.class);
     // The chance each running actor started from, by actor; summoned ones have none
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "removed with its actor; cleared in onWorldEnd and on disconnect")
     private final Map<IActor, Long> chances = new IdentityHashMap<>();
     // The chances looked at, by key, with the slot they were in, to forget them once past
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "past slots pruned at each check; cleared in onWorldEnd and on disconnect")
     private final Long2LongOpenHashMap seen = new Long2LongOpenHashMap();
     // The paths of chances begun but not yet looked at (out of reach, or their kind full), by key, so each check
     // doesn't work them out again; forgotten with their slot, as seen ones are
+    @Lifetime(value = Lifetime.Scope.WORLD, note = "past slots pruned at each check; cleared in onWorldEnd and on disconnect")
     private final Long2ObjectOpenHashMap<Pending> pending = new Long2ObjectOpenHashMap<>();
     // How many of each kind are running, kept as they start and are dropped
     private final int[] counts = new int[ActorKind.values().length];
@@ -255,7 +268,7 @@ public class WorldActorHandler extends AbstractClientHandler {
 
         var particles = particleShare(GameUtils.getGameSettings().particles().get());
         this.actors.removeIf(actor -> {
-            boolean over = !actor.tick(clientLevel, particles);
+            boolean over = !this.ticked(actor, clientLevel, particles);
             if (!over && this.inRange(player, actor.x(), actor.z(), this.types.get(actor.kind()).keepRange(clientLevel)) && this.kindEnabled(actor.kind()))
                 return false;
             var chance = this.chances.remove(actor);
@@ -272,6 +285,27 @@ public class WorldActorHandler extends AbstractClientHandler {
         long time = clientLevel.getGameTime();
         if (time % CHECK_TICKS == 0)
             this.lookForNew(clientLevel, player, time);
+    }
+
+    /**
+     * Ticks an actor. One that throws (a mod's block under a vortex, an apparition's route over one) is taken as over,
+     * so it is dropped and its chance isn't started again, logged once a kind. Left in, it threw again each tick, and the
+     * actors not yet ticked that tick stood still.
+     *
+     * @return whether it goes on
+     */
+    private boolean ticked(IActor actor, ClientLevel level, float particles) {
+        try {
+            return actor.tick(level, particles);
+        } catch (VirtualMachineError fatal) {
+            throw fatal;
+        } catch (Throwable t) {
+            if (this.failedKinds.add(actor.kind())) {
+                this.logger.error(t, "A world actor (%s) failed and was dropped (logged once a kind)", actor.kind());
+                FailSafes.logged("A world actor (%s) failed and was dropped: %s".formatted(actor.kind(), t));
+            }
+            return false;
+        }
     }
 
     // Apparitions don't stand in one another: two that meet are nudged apart
@@ -345,10 +379,13 @@ public class WorldActorHandler extends AbstractClientHandler {
     /**
      * Starts one ahead of the player, whatever the biome and weather, for testing
      *
-     * @param seed its path's seed (size, course, life), so the same seed summons the same one again
+     * @param seed    its path's seed (size, course, life), so the same seed summons the same one again
+     * @param bearing the compass bearing it drifts toward, in degrees clockwise from north, or null for the day's wind.
+     *                The day is the level's game time's, which goes on while the time of day is held: a bench scene
+     *                gives a bearing, or each launch's ones drift another way
      * @return how it went
      */
-    public Summoned summon(Player player, ActorKind kind, long seed) {
+    public Summoned summon(Player player, ActorKind kind, long seed, @Nullable Float bearing) {
         if (!(player.level() instanceof ClientLevel clientLevel) || !this.enabled() || !this.kindEnabled(kind))
             return Summoned.OFF;
         this.follow(clientLevel);
@@ -367,13 +404,14 @@ public class WorldActorHandler extends AbstractClientHandler {
         var length = Math.max(1e-3D, Math.sqrt(look.x * look.x + look.z * look.z));
         double x = player.getX() + look.x / length * SUMMON_AHEAD;
         double z = player.getZ() + look.z / length * SUMMON_AHEAD;
-        return this.summon(this.types.get(kind), clientLevel, x, z, seed);
+        var heading = bearing != null ? Wind.angleFor(bearing) : windHeading(clientLevel.getGameTime());
+        return this.summon(this.types.get(kind), clientLevel, x, z, seed, heading);
     }
 
-    private <P extends ActorPath> Summoned summon(Type<P> type, ClientLevel level, double x, double z, long seed) {
+    private <P extends ActorPath> Summoned summon(Type<P> type, ClientLevel level, double x, double z, long seed, float heading) {
         if (!level.hasChunkAt(BlockPos.containing(x, 0, z)) || (!type.summonsAnywhere() && !type.placement().canStart(level, x, z)))
             return Summoned.NO_PLACE;
-        var path = type.path().make(x, z, seed, windHeading(level.getGameTime()));
+        var path = type.path().make(x, z, seed, heading);
         return this.start(type, level, path, 0, biomeAt(type, level, x, z), null) ? Summoned.STARTED : Summoned.NO_PLACE;
     }
 
@@ -453,12 +491,9 @@ public class WorldActorHandler extends AbstractClientHandler {
         };
     }
 
-    // A new level is a fresh start
+    // The level the actors are in; a new one is a fresh start (onWorldEnd)
     private void follow(ClientLevel level) {
-        if (level != this.level) {
-            this.clear();
-            this.level = level;
-        }
+        this.level = level;
     }
 
     private void markSeen(long key, long slot) {
@@ -477,6 +512,11 @@ public class WorldActorHandler extends AbstractClientHandler {
         this.pending.clear();
         Arrays.fill(this.counts, 0);
         this.level = null;
+    }
+
+    @Override
+    public void onWorldEnd() {
+        this.clear();
     }
 
     @Override

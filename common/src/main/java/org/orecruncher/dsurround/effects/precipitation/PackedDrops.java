@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * changed, and read by every frame's build until they change again.
  * <p>
  * Positions are relative to an anchor near the camera as it was packed, as floats: where the drop was last tick, and
- * how far it moved since. Rain and snow come first, then the dust, each in the order the drops are in, so each is
+ * how far it moved since. Rain and snow come first, then motes, then puffs of dust, each in the order the drops are in, so each is
  * built from its own part. What only changes with the drop is worked out here: sizes, which look it takes, the way a
  * rain drop falls.
  * <p>
@@ -39,7 +39,9 @@ final class PackedDrops {
     // Rain: the way it falls, a unit vector. Snow and dust: the cos and sin of its turn; dust: its color, as a whole
     // number (see whole).
     static final int A = 14, B = 15, C = 16;
-    // 17 values, padded to 20: five texels of four floats each, as the GPU reads them (see GpuDrops)
+    // Motes only: its color, as a whole number
+    static final int D = 17;
+    // 18 values, padded to 20: five texels of four floats each, as the GPU reads them (see GpuDrops)
     static final int STRIDE = 20;
     // Each pack's number, from one count across both sets of drops, so the GPU's copy is replaced when it changes
     private static final AtomicLong PACKS = new AtomicLong();
@@ -54,8 +56,9 @@ final class PackedDrops {
     }
 
     float[] data = new float[0];
-    // Rain and snow are records [0, solid), dust [solid, solid + dust)
+    // Rain and snow are records [0, solid), motes [solid, solid + motes), puffs of dust after them
     int solid;
+    int motes;
     int dust;
     double anchorX, anchorY, anchorZ;
     // Which pack this is (see PACKS)
@@ -83,15 +86,20 @@ final class PackedDrops {
         this.anchorZ = Mth.floor(cameraZ);
         int at = 0;
         for (int i = 0; i < d.count; i++) {
-            if (d.kind[i] != PrecipitationField.DUST)
+            if (!PrecipitationField.isDust(d.kind[i]))
                 at = this.pack(d, i, at);
         }
         this.solid = at / STRIDE;
         for (int i = 0; i < d.count; i++) {
+            if (d.kind[i] == PrecipitationField.MOTE)
+                at = this.pack(d, i, at);
+        }
+        this.motes = at / STRIDE - this.solid;
+        for (int i = 0; i < d.count; i++) {
             if (d.kind[i] == PrecipitationField.DUST)
                 at = this.pack(d, i, at);
         }
-        this.dust = at / STRIDE - this.solid;
+        this.dust = at / STRIDE - this.solid - this.motes;
         this.version = PACKS.incrementAndGet();
         this.stale = false;
     }
@@ -120,6 +128,15 @@ final class PackedDrops {
                 r[at + A] = vx * inverse;
                 r[at + B] = vy * inverse;
                 r[at + C] = vz * inverse;
+            }
+            case PrecipitationField.MOTE -> {
+                r[at + SIZE] = PrecipitationField.dustSize(d, i);
+                r[at + A] = 0F;
+                r[at + B] = 0F;
+                r[at + C] = 0F;
+                r[at + D] = whole(d.color[i]);
+                // Lit as the 1.12.2 line lit its dust
+                r[at + LIGHT] = whole(DustMotes.brightened(d.light[i]));
             }
             case PrecipitationField.SNOW -> {
                 r[at + SIZE] = PrecipitationField.snowSize(d, i);

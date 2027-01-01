@@ -46,7 +46,7 @@ public final class GpuDrops implements AutoCloseable {
     static final int INFO_SIZE;
 
     static {
-        var size = new Std140SizeCalculator().putVec4().putVec4().putVec4().putVec4().putVec4();
+        var size = new Std140SizeCalculator().putVec4().putVec4().putVec4().putVec4().putVec4().putVec4();
         // The looks' rectangles, then the snowflakes' sizes four to a vec4
         for (int i = 0; i < MAX_LOOKS + MAX_LOOKS / 4; i++)
             size.putVec4();
@@ -54,16 +54,52 @@ public final class GpuDrops implements AutoCloseable {
     }
 
     /**
-     * Which drops one draws: the rain and snow, or the dust
+     * Which drops one draws: the rain and snow, the dust's motes (with the rain's pipeline, a cluster of grains each), or
+     * the puffs of dust
      */
     public enum Part {
-        DROPS("rain and snow"),
-        DUST("dust");
+        DROPS("rain and snow", 1),
+        MOTES("dust motes", DustMotes.GRAINS),
+        DUST("dust", 1);
 
         final String description;
+        // The quads each record is drawn as
+        final int quadsPerRecord;
 
-        Part(String description) {
+        Part(String description, int quadsPerRecord) {
             this.description = description;
+            this.quadsPerRecord = quadsPerRecord;
+        }
+
+        /**
+         * Its records among the packed drops: the first, and how many
+         */
+        int first(PackedDrops packed) {
+            return switch (this) {
+                case DROPS -> 0;
+                case MOTES -> packed.solid;
+                case DUST -> packed.solid + packed.motes;
+            };
+        }
+
+        int count(PackedDrops packed) {
+            return switch (this) {
+                case DROPS -> packed.solid;
+                case MOTES -> packed.motes;
+                case DUST -> packed.dust;
+            };
+        }
+
+        /**
+         * Whether the field has any of these to draw
+         */
+        boolean hasAny(PrecipitationField field) {
+            var d = field.drops();
+            return switch (this) {
+                case DROPS -> d.count - d.dustCount - d.moteCount > 0;
+                case MOTES -> d.moteCount > 0;
+                case DUST -> d.dustCount > 0;
+            };
         }
     }
 
@@ -87,8 +123,7 @@ public final class GpuDrops implements AutoCloseable {
      */
     public int draw(PrecipitationField field, RenderPipeline pipeline, RenderTarget target, Camera camera, float partialTick,
                     DropMeshes.Style style, Consumer<RenderPass> bind) {
-        boolean dust = this.part == Part.DUST;
-        if (!PrecipitationRenderer.hasAny(field, dust))
+        if (!this.part.hasAny(field))
             return 0;
         var cam = camera.position();
         var packed = field.packed(cam.x, cam.y, cam.z);
@@ -96,18 +131,18 @@ public final class GpuDrops implements AutoCloseable {
         double anchorX, anchorY, anchorZ;
         // A late build on the quads' thread may be packing the same drops
         synchronized (packed) {
-            drops = dust ? packed.dust : packed.solid;
+            drops = this.part.count(packed);
             anchorX = packed.anchorX;
             anchorY = packed.anchorY;
             anchorZ = packed.anchorZ;
             if (drops == 0)
                 return 0;
-            this.records.uploadIfChanged(packed.version, packed.data, dust ? packed.solid : 0, drops);
+            this.records.uploadIfChanged(packed.version, packed.data, this.part.first(packed), drops);
         }
         var info = this.pack((float) (anchorX - cam.x), (float) (anchorY - cam.y), (float) (anchorZ - cam.z), partialTick,
                 PrecipitationRenderer.View.of(camera), field.radius(), style);
         this.records.draw("Dynamic Surroundings " + this.part.description + " (GPU)", pipeline, target,
-                bind.andThen(pass -> pass.setUniform(PrecipitationShaders.DROP_INFO, info)), PrecipitationShaders.DROP_RECORDS, drops, 1);
+                bind.andThen(pass -> pass.setUniform(PrecipitationShaders.DROP_INFO, info)), PrecipitationShaders.DROP_RECORDS, drops, this.part.quadsPerRecord);
         return drops;
     }
 
@@ -134,7 +169,8 @@ public final class GpuDrops implements AutoCloseable {
                     .putVec4(left.x, left.y, left.z, radius)
                     .putVec4(up.x, up.y, up.z, style.scales().snow())
                     .putVec4(rain.red(), rain.green(), rain.blue(), style.scales().rain())
-                    .putVec4(Mth.cos(turn), Mth.sin(turn), count, Math.max(1, style.largest()));
+                    .putVec4(Mth.cos(turn), Mth.sin(turn), count, Math.max(1, style.largest()))
+                    .putVec4(this.part.quadsPerRecord, 0F, 0F, 0F);
             if (dust) {
                 for (int i = 0; i < MAX_LOOKS; i++) {
                     if (i < count) {

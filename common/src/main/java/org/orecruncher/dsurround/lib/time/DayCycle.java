@@ -8,7 +8,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.MoonPhase;
 import net.minecraft.world.phys.Vec3;
 import org.orecruncher.dsurround.Constants;
+import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.lib.text.Localization;
+
+import java.util.function.Function;
 
 public enum DayCycle {
 
@@ -23,6 +26,12 @@ public enum DayCycle {
     private static final float SUNRISE_THRESHOLD = DAYTIME_THRESHOLD - 15F;
     private static final float NIGHTTIME_THRESHOLD = 94F;
     private static final float SUNSET_THRESHOLD = NIGHTTIME_THRESHOLD - 15F;
+
+    /**
+     * Where a dimension holds the sun for the mod's effects, in degrees, or null for the game's sun angle: the dimension
+     * oracle's sunAngle (dimensions.json), set when it is made
+     */
+    public static Function<Level, @Nullable Float> fixedSunAngle = level -> null;
 
     private final String localizeString;
 
@@ -62,6 +71,9 @@ public enum DayCycle {
     }
 
     public static float getCelestialAngle(final Level world, final Vec3 position) {
+        var fixed = fixedSunAngle.apply(world);
+        if (fixed != null)
+            return fixed;
         return world.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, position);
     }
 

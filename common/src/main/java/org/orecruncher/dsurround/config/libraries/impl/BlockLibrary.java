@@ -21,6 +21,7 @@ import org.orecruncher.dsurround.config.libraries.IBlockLibrary;
 import org.orecruncher.dsurround.config.libraries.ISoundLibrary;
 import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.LogThrottle;
 import org.orecruncher.dsurround.lib.logging.ModLog;
 import org.orecruncher.dsurround.lib.registry.RegistryUtils;
@@ -87,6 +88,7 @@ public class BlockLibrary implements IBlockLibrary {
      * Tags are only bound once in a world, so on the title screen only the listed blocks are seeded; the tag sync
      * when joining seeds the rest.
      */
+    @Lifetime(Lifetime.Scope.GAME)
     private static final List<TagKey<Block>> SEED_TAGS = List.of(
             BlockTags.BASE_STONE_OVERWORLD,
             BlockTags.BASE_STONE_NETHER,
@@ -103,6 +105,7 @@ public class BlockLibrary implements IBlockLibrary {
             conventionTag("glass_blocks"),
             conventionTag("glass_panes"));
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final List<Block> SEED_BLOCKS = List.of(
             Blocks.GRAVEL,
             Blocks.CLAY,
@@ -119,6 +122,7 @@ public class BlockLibrary implements IBlockLibrary {
         return TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("c", path));
     }
 
+    @Lifetime(value = Lifetime.Scope.GAME, note = "refilled on each resource reload")
     private final Collection<BlockConfigRule> blockConfigs = new ObjectArray<>();
     // A broken rule fails for every block it is checked against, so each is reported once per reload
     private final LogThrottle<Object> ruleFailures;

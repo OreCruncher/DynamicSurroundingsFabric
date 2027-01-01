@@ -16,6 +16,7 @@ import org.orecruncher.dsurround.Constants;
 import org.orecruncher.dsurround.config.DimensionInfo;
 import org.orecruncher.dsurround.gui.overlay.OverlayManager;
 import org.orecruncher.dsurround.lib.di.ContainerManager;
+import org.orecruncher.dsurround.lib.platform.FluidTemperature;
 import org.orecruncher.dsurround.lib.platform.KnownMod;
 import org.orecruncher.dsurround.lib.resources.IModFiles;
 import net.minecraft.world.phys.Vec3;
@@ -32,6 +33,9 @@ public final class NeoForgeMod {
         // where the player is as the weather is drawn would catch it)
         DimensionInfo.drawsOwnWeather = level -> CustomEnvironmentEffectsRendererManager.getCustomWeatherEffectRenderer(level, Vec3.ZERO) != null;
         DimensionInfo.drawsOwnClouds = level -> CustomEnvironmentEffectsRendererManager.getCustomCloudsRenderer(level, Vec3.ZERO) != null;
+
+        // A fluid's temperature from its fluid type: a mod's molten metal is hot without being tagged lava
+        FluidTemperature.setLookup(fluid -> fluid.getFluidType().getTemperature());
 
         Client.initialize();
         // Mods' files read through the jars NeoForge has open, not opened again (see ModFiles). After initialize, which

@@ -27,6 +27,7 @@ import org.orecruncher.dsurround.eventing.ICollectDiagnostics;
 import org.orecruncher.dsurround.gui.overlay.IDiagnosticPlugin;
 import org.orecruncher.dsurround.lib.registry.Comparers;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.gui.ColorPalette;
 import org.orecruncher.dsurround.lib.registry.RegistryUtils;
 
@@ -36,6 +37,7 @@ public final class ViewerPlugin implements IDiagnosticPlugin {
 
     // Mod packs have a lot of tags. We are only interested in
     // tags for the various frameworks and ourselves.
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Object2ObjectOpenHashMap<String, Style> TAG_STYLES = new Object2ObjectOpenHashMap<>();
 
     static {

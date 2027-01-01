@@ -12,7 +12,6 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -27,8 +26,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class WaterfallColumnTests {
 
-    @BeforeAll
-    static void bootstrap() {
+    // Before the block states below, which need the game bootstrapped: @BeforeAll came after them, and the class
+    // only loaded when another test had bootstrapped the game first
+    static {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
@@ -178,6 +178,15 @@ public class WaterfallColumnTests {
         assertFalse(WaterfallColumn.isStep(new Column(FLOWING, FALLING, FLOWING), ONE_UP), "lands on more moving water");
         assertFalse(WaterfallColumn.isStep(new Column(STONE, FLOWING, FLOWING), ONE_UP), "not falling");
         assertFalse(WaterfallColumn.isStep(new Column(STONE, SOURCE, SOURCE), ONE_UP), "still water");
+    }
+
+    @Test
+    void notAStepWhereItCantSpread() {
+        // A village well: still water over flowing water in a shaft walled in stone, or in more full water
+        assertFalse(WaterfallColumn.isStep(new Column(STONE, FALLING, SOURCE).around(1, STONE), ONE_UP), "walled in");
+        assertFalse(WaterfallColumn.isStep(new Column(STONE, FALLING, SOURCE).around(1, SOURCE), ONE_UP), "under a pool");
+        assertTrue(WaterfallColumn.isStep(new Column(STONE, FALLING, SOURCE).around(1, STONE).with(new BlockPos(1, 1, 0), FLOWING), ONE_UP),
+                "spreading out one side");
     }
 
     @Test

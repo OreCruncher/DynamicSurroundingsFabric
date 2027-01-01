@@ -66,7 +66,7 @@ public final class Environment {
             function = this.defined.functions().get(token.lexeme());
         if (function != null)
             return function;
-        ScriptException.throwException(token, "Unable to locate function '%s'".formatted(token.lexeme()));
+        ScriptException.throwException(token, "Unable to locate function '%s'%s".formatted(token.lexeme(), this.functionHint(token.lexeme())));
         return null;
     }
 
@@ -76,8 +76,46 @@ public final class Environment {
             variableHandler = this.defined.variables().get(token.lexeme());
         if (variableHandler != null)
             return variableHandler.handler;
-        ScriptException.throwException(token, "Unable to locate variable '%s'".formatted(token.lexeme()));
+        ScriptException.throwException(token, "Unable to locate variable '%s'%s".formatted(token.lexeme(), this.variableHint(token.lexeme())));
         return null;
+    }
+
+    /**
+     * " (did you mean 'x'?)" for the known name nearest a misspelled one, or nothing if none is close
+     */
+    String suggestion(String name) {
+        return NameSuggestions.suggestion(name, this.allNames());
+    }
+
+    /**
+     * What to add to "Unable to locate variable 'x'": that it is a function, where it is one (a property named without
+     * its parentheses was "did you mean 'x'?", itself), else the nearest known name
+     */
+    String variableHint(String name) {
+        if (this.functions.containsKey(name) || this.defined.functions().containsKey(name))
+            return ": it is a function, called as '%s()'".formatted(name);
+        return this.suggestion(name);
+    }
+
+    /**
+     * What to add to "Unable to locate function 'x'": that it is a variable, where it is one, else the nearest known
+     * name
+     */
+    String functionHint(String name) {
+        if (this.variables.containsKey(name) || this.defined.variables().containsKey(name))
+            return ": it is a variable, used without '()'";
+        return this.suggestion(name);
+    }
+
+    /**
+     * Every name known: variables' and functions', defined in code and by the config files, for suggesting one
+     */
+    private List<String> allNames() {
+        var names = new ArrayList<String>(this.variables.keySet());
+        names.addAll(this.functions.keySet());
+        names.addAll(this.defined.variables().keySet());
+        names.addAll(this.defined.functions().keySet());
+        return names;
     }
 
     void defineFunction(ScriptFunction function) {

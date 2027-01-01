@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.bench;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -11,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Finds a place for a scene in a biome, on the server's thread. The nearest of the biome, as /locate biome finds it, is
@@ -60,10 +62,11 @@ final class SceneFinder {
 
         // Generates the chunk if it must: the height is then the real ground's
         var dry = dryGround(level, key, fine.x(), fine.z());
-        int x = dry[0], z = dry[1];
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-        // Minecraft's yaw: 0 looks south (+z), 90 west (-x)
-        float yaw = fine.lookX() == 0 && fine.lookZ() == 0 ? 0F : (float) Math.toDegrees(Math.atan2(-fine.lookX(), fine.lookZ()));
+        int x = dry.x(), z = dry.z();
+        int y = groundOrTop(level, x, z);
+        // Minecraft's yaw: 0 looks south (+z), 90 west (-x). Under a roof, the way with the longest clear view
+        float yaw = !Float.isNaN(dry.yaw()) ? dry.yaw()
+                : fine.lookX() == 0 && fine.lookZ() == 0 ? 0F : (float) Math.toDegrees(Math.atan2(-fine.lookX(), fine.lookZ()));
         return new SceneLocations.Location(biome, level.dimension().identifier().toString(), x + 0.5, y, z + 0.5,
                 yaw, PITCH, fine.share(), false);
     }
@@ -76,16 +79,81 @@ final class SceneFinder {
         double x = location.x() + dx, z = location.z() + dz;
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
         level.getChunk(bx >> 4, bz >> 4);
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+        int y = groundOrTop(level, bx, bz);
         return new SceneLocations.Location(location.biome(), location.dimension(), x, y, z, location.yaw(), location.pitch(),
                 location.biomeShare(), location.marked());
     }
 
+    // Under a roof, the ground looked for is the nearest this far above the sea level (the Nether's lava sea's shores)
+    private static final int ROOFED_ABOVE_SEA = 4;
+
     /**
-     * Whether a remembered place is still in its biome
+     * The height to stand at in a column: the top of what blocks motion, or under a roof (the Nether's), where that is
+     * the roof, the place to stand nearest a little above the sea level; null under a roof if the column has none (the
+     * Nether is mostly solid: a column often has no room from the lava sea to the roof). The chunk must be loaded.
+     */
+    static @Nullable Integer groundY(ServerLevel level, int x, int z) {
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        if (!level.dimensionType().hasCeiling())
+            return top;
+        int lowest = level.getMinY() + 1;
+        int highest = Math.min(level.getMinY() + level.dimensionType().logicalHeight(), top) - ROOFED_ROOM - 1;
+        int near = level.getSeaLevel() + ROOFED_ABOVE_SEA;
+        for (int d = 0; near - d >= lowest || near + d <= highest; d++) {
+            if (near + d <= highest && standable(level, x, near + d, z))
+                return near + d;
+            if (d > 0 && near - d >= lowest && near - d <= highest && standable(level, x, near - d, z))
+                return near - d;
+        }
+        return null;
+    }
+
+    /**
+     * The ground's height in a column, or the top of what blocks motion where there is none (on the roof)
+     */
+    private static int groundOrTop(ServerLevel level, int x, int z) {
+        var y = groundY(level, x, z);
+        return y != null ? y : level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+    }
+
+    // Under a roof: the clear view at eye height a place needs (taken at once), the ways looked, how far, and how far
+    // from the biome's best place to look for one
+    private static final int ROOFED_VIEW = 40;
+    private static final int VIEW_DIRECTIONS = 16;
+    private static final int VIEW_REACH = 64;
+    private static final int ROOFED_DRY_RADIUS = 96;
+
+    // Clear blocks over a roofed place to stand: more than a player needs, so it is a cavern, not a pocket in the rock
+    private static final int ROOFED_ROOM = 4;
+
+    /**
+     * Room to stand at a height: a sturdy top under the feet, then {@link #ROOFED_ROOM} blocks of air. Air, not only
+     * nothing to collide with: the Nether's fire has no collision shape, and a scene found standing in it had the
+     * player burning, the fire filling the screen
+     */
+    private static boolean standable(ServerLevel level, int x, int y, int z) {
+        var feet = new BlockPos(x, y, z);
+        var below = feet.below();
+        var floor = level.getBlockState(below);
+        if (!floor.isFaceSturdy(level, below, Direction.UP) || !floor.getFluidState().isEmpty())
+            return false;
+        for (int i = 0; i < ROOFED_ROOM; i++) {
+            var pos = feet.above(i);
+            if (!level.getBlockState(pos).isAir())
+                return false;
+        }
+        return true;
+    }
+
+    /**
+     * Whether a remembered place is still in its biome, and under a roof still somewhere to stand, looking along a clear
+     * view (earlier finders put the Nether's scenes on the roof, in fire, and facing a wall)
      */
     static boolean stillThere(ServerLevel level, SceneLocations.Location location) {
         var pos = BlockPos.containing(location.x(), location.y(), location.z());
+        if (level.dimensionType().hasCeiling() && (pos.getY() >= level.getMinY() + level.dimensionType().logicalHeight()
+                || !standable(level, pos.getX(), pos.getY(), pos.getZ()) || clearLength(level, pos, location.yaw()) < ROOFED_VIEW))
+            return false;
         return level.getBiome(pos).unwrapKey().map(k -> k.identifier().toString().equals(location.biome())).orElse(false);
     }
 
@@ -152,21 +220,82 @@ final class SceneFinder {
      * itself if there is none (the player then swims). The biome is read where the player's feet would be, as the
      * client reads it for the weather.
      */
-    private static int[] dryGround(ServerLevel level, ResourceKey<Biome> key, int x, int z) {
-        for (int r = 0; r <= DRY_RADIUS; r += DRY_STEP) {
+    private static Spot dryGround(ServerLevel level, ResourceKey<Biome> key, int x, int z) {
+        boolean roofed = level.dimensionType().hasCeiling();
+        Spot best = null;
+        int bestView = -1;
+        for (int r = 0; r <= (roofed ? ROOFED_DRY_RADIUS : DRY_RADIUS); r += DRY_STEP) {
             for (int dx = -r; dx <= r; dx += DRY_STEP) {
                 for (int dz = -r; dz <= r; dz += DRY_STEP) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r)
                         continue;
                     int px = x + dx, pz = z + dz;
                     level.getChunk(px >> 4, pz >> 4);
-                    int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, px, pz);
-                    var feet = new BlockPos(px, top, pz);
-                    if (level.getFluidState(feet.below()).isEmpty() && level.getBiome(feet).is(key))
-                        return new int[]{px, pz};
+                    // Under a roof, a column with no room to stand is passed over
+                    var ground = groundY(level, px, pz);
+                    if (ground == null)
+                        continue;
+                    var feet = new BlockPos(px, ground, pz);
+                    if (!level.getFluidState(feet.below()).isEmpty() || !level.getBiome(feet).is(key))
+                        continue;
+                    if (!roofed)
+                        return new Spot(px, pz, Float.NaN);
+                    // Under a roof, a wall in front would fill the screen: the spot with the longest clear view, the
+                    // first with a long enough one
+                    var view = openView(level, feet);
+                    if (view.length() > bestView) {
+                        best = new Spot(px, pz, view.yaw());
+                        bestView = view.length();
+                        if (bestView >= ROOFED_VIEW)
+                            return best;
+                    }
                 }
             }
         }
-        return new int[]{x, z};
+        return best != null ? best : new Spot(x, z, Float.NaN);
+    }
+
+    /**
+     * A place to stand, and under a roof the way to look (NaN where the biome says)
+     */
+    private record Spot(int x, int z, float yaw) {
+    }
+
+    /**
+     * The longest clear view at eye height from a place, of {@link #VIEW_DIRECTIONS} ways, in blocks up to
+     * {@link #VIEW_REACH}, and its yaw
+     */
+    private record View(int length, float yaw) {
+    }
+
+    private static View openView(ServerLevel level, BlockPos feet) {
+        int best = -1;
+        float bestYaw = 0F;
+        for (int i = 0; i < VIEW_DIRECTIONS; i++) {
+            float yaw = i * 360F / VIEW_DIRECTIONS;
+            int length = clearLength(level, feet, yaw);
+            if (length > best) {
+                best = length;
+                bestYaw = yaw;
+            }
+        }
+        return new View(best, bestYaw);
+    }
+
+    /**
+     * How far the view at eye height is clear of anything but air from a place, looking along a yaw, up to
+     * {@link #VIEW_REACH}
+     */
+    private static int clearLength(ServerLevel level, BlockPos feet, float yaw) {
+        double rad = Math.toRadians(yaw);
+        double dx = -Math.sin(rad), dz = Math.cos(rad);
+        double ex = feet.getX() + 0.5, ey = feet.getY() + 1.62, ez = feet.getZ() + 0.5;
+        var pos = new BlockPos.MutableBlockPos();
+        for (double d = 0.5; d <= VIEW_REACH; d += 0.5) {
+            pos.set(ex + dx * d, ey, ez + dz * d);
+            if (!level.getBlockState(pos).isAir())
+                return (int) d;
+        }
+        return VIEW_REACH;
     }
 }

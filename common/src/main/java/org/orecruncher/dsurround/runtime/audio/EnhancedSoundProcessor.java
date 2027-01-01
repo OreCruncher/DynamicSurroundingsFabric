@@ -61,18 +61,21 @@ public final class EnhancedSoundProcessor {
 
     // Use our own thread pool avoiding the common pool.  Thread allocation is better controlled, and we won't run
     // into/cause any problems with other tasks in the common pool.
+    private static final int DEFAULT_THREADS = 1;
     private static final SingletonSupplier<ExecutorService> threadPool = SingletonSupplier.from(() -> {
         var config = ContainerManager.resolve(Configuration.EnhancedSounds.class);
         int threads = config.backgroundThreadWorkers;
+        // One is plenty: the heaviest bench scene (sound.json's burst) handed the workers 17.5 ms a second on 2026-12-13,
+        // and a pass's updates done one after another take about 1 ms of its 50
         if (threads == 0)
-            threads = 2;
+            threads = DEFAULT_THREADS;
         LOGGER.info("Threads allocated to enhanced sound processor: %d", threads);
         // Named daemon threads: identifiable in thread dumps and profilers, and they can't keep the game's process
         // alive after it exits. The pool lives as long as the game.
         return Executors.newFixedThreadPool(threads, Worker.threadFactory("Enhanced Sound Task"));
     });
 
-    private static WorldContext worldContext = new WorldContext();
+    private static WorldContext worldContext = WorldContext.NONE;
 
     static {
         ICollectDiagnostics.EVENT.register(EnhancedSoundProcessor::onGatherText);
@@ -102,9 +105,12 @@ public final class EnhancedSoundProcessor {
      * @param auxSends the auxiliary sends each source has
      */
     public static void initialize(int auxSends) {
+        updateReverbShape();
         efx = Efx.create(auxSends);
 
         sources = new AtomicReferenceArray<>(AudioUtilities.getMaxSounds());
+        // Here rather than as the first sound starts and waits for it
+        LOGGER.debug("Enhanced sounds: the first calculation's classes loaded (%d named)", SourceAcoustics.preload());
 
         if (soundProcessor == null) {
             soundProcessor = new Worker(
@@ -131,6 +137,7 @@ public final class EnhancedSoundProcessor {
             }
             sources = null;
             efx = null;
+            worldContext = WorldContext.NONE;
         }
     }
 
@@ -267,6 +274,8 @@ public final class EnhancedSoundProcessor {
         final boolean timed = SoundSamples.isRecording();
         final long began = timed ? System.nanoTime() : 0;
         try {
+            updateReverbShape();
+
             final ExecutorService pool = threadPool.get();
             assert pool != null;
 
@@ -285,6 +294,16 @@ public final class EnhancedSoundProcessor {
         } catch (final Throwable t) {
             LOGGER.error(t, "Error in the enhanced sound processor");
         }
+    }
+
+    /**
+     * Passes the player's Reverb Tail Length and Reverb Level to the effects, every context's taking them up on its next
+     * upload. Asked each pass rather than on a config event, so every way an option changes reaches the reverbs.
+     */
+    private static void updateReverbShape() {
+        // Resolved as the pool's is, not as the class loads
+        var config = ContainerManager.resolve(Configuration.EnhancedSounds.class);
+        Efx.setShape(config.reverbTailLength / 100F, config.reverbLevel / 100F);
     }
 
     /**

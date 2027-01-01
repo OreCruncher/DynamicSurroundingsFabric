@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Set;
 
@@ -24,6 +25,7 @@ public final class Constants {
      * Blocks that will be ignored by the system during configuration
      * and processing.
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final Set<Block> BLOCKS_TO_IGNORE = new ReferenceOpenHashSet<>(5);
 
     static {

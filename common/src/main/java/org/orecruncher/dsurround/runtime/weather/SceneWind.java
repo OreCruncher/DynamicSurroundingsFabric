@@ -53,6 +53,40 @@ public final class SceneWind {
         return current == null ? 0F : current.z() * gustAt(current, x, z);
     }
 
+    /**
+     * The wind at a place for what the mod carries along the ground itself, wind debris and tumbleweeds: {@link #x} and
+     * {@link #z}, unless they read still air while the wind blows. Living Wind has them answer 0 so that it alone
+     * pushes particles, which for debris lifted and rolled by {@link #strength} left nothing moving; the debris stands
+     * aside for it ({@code FeatureConflict.WIND_DEBRIS}), and kept anyway, it goes with the mod's wind.
+     */
+    public static float carriedX(double x, double z) {
+        float answer = x(x, z);
+        if (answer != 0F || z(x, z) != 0F)
+            return answer;
+        var current = wind;
+        return current == null ? 0F : current.x() * gustAt(current, x, z);
+    }
+
+    /**
+     * See {@link #carriedX}
+     */
+    public static float carriedZ(double x, double z) {
+        float answer = z(x, z);
+        if (answer != 0F || x(x, z) != 0F)
+            return answer;
+        var current = wind;
+        return current == null ? 0F : current.z() * gustAt(current, x, z);
+    }
+
+    /**
+     * How strong the wind is at a place, a passing gust included, as a share of a full storm's steady wind: 0 in still
+     * air, about 0.1 in a breeze, 1 in a full storm and more in a gust
+     */
+    public static float strength(double x, double z) {
+        var current = wind;
+        return current == null ? 0F : current.speed() * gustAt(current, x, z) / Wind.MAX_SPEED;
+    }
+
     private static float gustAt(Wind current, double x, double z) {
         var along = (float) ((x - originX) * current.directionX() + (z - originZ) * current.directionZ());
         return current.gustFactor(along, 0F);

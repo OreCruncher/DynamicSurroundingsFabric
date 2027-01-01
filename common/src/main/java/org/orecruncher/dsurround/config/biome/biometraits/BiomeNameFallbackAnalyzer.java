@@ -5,6 +5,7 @@ package org.orecruncher.dsurround.config.biome.biometraits;
 
 import org.jetbrains.annotations.NotNull;
 import org.orecruncher.dsurround.config.BiomeTrait;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +26,7 @@ import static org.orecruncher.dsurround.config.BiomeTrait.*;
 public final class BiomeNameFallbackAnalyzer implements IBiomeTraitAnalyzer {
 
     // Endings a word may have past the one looked for: plurals, -y (snowy), -ed (iced), -lands (pinelands)...
+    @Lifetime(Lifetime.Scope.GAME)
     static final List<String> ENDINGS = List.of("", "s", "es", "y", "ies", "ed", "ing", "ous", "land", "lands", "wood", "woods");
 
     @Override

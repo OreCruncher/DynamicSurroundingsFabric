@@ -4,7 +4,7 @@
 // place ([0, 160]: the snowspouts' platform is east of it). See README.md.
 {
   "world": "bench",
-  "seed": 20261030,
+  "seed": 20261208,
   "setup": [
     "gamemode creative",
     "gamerule advance_time false",

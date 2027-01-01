@@ -7,12 +7,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.material.Fluid;
 import org.orecruncher.dsurround.Constants;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collection;
 import java.util.HashSet;
 
 public class FluidTags {
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final Collection<TagKey<Fluid>> TAGS = new HashSet<>();
 
     public static final TagKey<Fluid> WATER_RIPPLES = of("water_ripples");

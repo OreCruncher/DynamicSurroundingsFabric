@@ -196,6 +196,20 @@ class LogThrottleTests {
         assertEquals("100% broken (further occurrences are not logged)", log.errors.get(0));
     }
 
+    @Test
+    void firstNMessageSupplierOnlyRunsWhenLogged() {
+        var log = new RecordingLog();
+        var throttle = LogThrottle.firstN(log, "sound errors", null, 2);
+        var calls = new AtomicInteger();
+
+        for (int i = 0; i < 6; i++)
+            throttle.error(FAILURE, () -> "failed " + calls.incrementAndGet());
+
+        assertEquals(2, calls.get());
+        assertEquals("failed 1", log.errors.get(0));
+        assertEquals(4, throttle.suppressedCount());
+    }
+
     // ---- Threads ---------------------------------------------------------------------------------------------
 
     @Test

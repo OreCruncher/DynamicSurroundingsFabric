@@ -9,7 +9,9 @@ import org.orecruncher.dsurround.lib.collections.ObjectArray;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -116,6 +118,8 @@ public final class ConfigProcessor {
 
             if (f.isAnnotationPresent(Slider.class) && type != int.class && type != Integer.class)
                 throw new IllegalStateException(String.format("Configuration property '%s' in %s has @Slider, which is only supported on int properties; use @DoubleSlider for a double", f.getName(), this.clazz.getName()));
+            if (f.isAnnotationPresent(ToggleList.class) && type != List.class)
+                throw new IllegalStateException(String.format("Configuration property '%s' in %s has @ToggleList, which is only supported on List<String> properties", f.getName(), this.clazz.getName()));
             if (f.isAnnotationPresent(DoubleSlider.class) && type != double.class && type != Double.class)
                 throw new IllegalStateException(String.format("Configuration property '%s' in %s has @DoubleSlider, which is only supported on double properties", f.getName(), this.clazz.getName()));
 
@@ -129,10 +133,13 @@ public final class ConfigProcessor {
                 return new ConfigElement.StringValue(prototype, key, f);
             if (type.isEnum())
                 return new ConfigElement.EnumValue(prototype, key, f);
+            if (type == List.class && f.getGenericType() instanceof ParameterizedType list
+                    && list.getActualTypeArguments()[0] == String.class)
+                return new ConfigElement.StringListValue(prototype, key, f);
             if (!type.isPrimitive() && !type.isArray() && !type.getName().startsWith("java."))
                 return this.processGroup(prototype, key, f);
 
-            // float, long, arrays, collections and the like aren't supported by the config screen
+            // float, long, arrays, collections other than List<String> and the like aren't supported by the config screen
             Library.LOGGER.warn("Configuration property '%s' in %s has unsupported type %s; it is ignored", f.getName(), this.clazz.getName(), type.getName());
             return null;
         }

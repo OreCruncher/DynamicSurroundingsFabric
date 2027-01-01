@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.effects.particles;
 
 import org.orecruncher.dsurround.config.WaterRippleStyle;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.List;
 
@@ -38,6 +39,7 @@ public final class DSurroundParticleSprites {
     public static final AtlasSpriteSet VANILLA_MIST = AtlasSpriteSet.ofVanilla(
             "geyser_poof_03", "geyser_poof_04", "geyser_base_02", "geyser_base_03", "geyser_base_04");
 
+    @Lifetime(Lifetime.Scope.GAME)
     static final List<AtlasSpriteSet> ALL = List.of(WATER_RIPPLE, WATER_RIPPLE_PIXELATED, WATERFALL_MIST, WATER_FOAM, FIREFLY_GLOW, DAMP_SPOT, DUST);
 
     private DSurroundParticleSprites() {

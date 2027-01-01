@@ -3,6 +3,8 @@
 
 package org.orecruncher.dsurround.runtime.audio;
 
+import java.lang.ref.WeakReference;
+
 /**
  * Decides whether a sound's ray traced results can be reused: they can if the sound and the player's eyes are in
  * the same blocks as when they were traced, in the same world, and nothing in the world has changed since (see
@@ -12,7 +14,9 @@ package org.orecruncher.dsurround.runtime.audio;
  */
 final class TraceCache {
 
-    private Object world;
+    // Held weakly: a sound playing on (music, a sound made global) kept the level it was traced in after a dimension
+    // change or leaving, until it ended
+    private WeakReference<Object> world = new WeakReference<>(null);
     private long soundBlock;
     private long eyeBlock;
     private long generation;
@@ -23,7 +27,7 @@ final class TraceCache {
      */
     boolean matches(Object world, long soundBlock, long eyeBlock, long generation) {
         return this.valid
-                && this.world == world
+                && this.world.get() == world
                 && this.soundBlock == soundBlock
                 && this.eyeBlock == eyeBlock
                 && this.generation == generation;
@@ -34,7 +38,8 @@ final class TraceCache {
      * a change while tracing makes the next check fail.
      */
     void update(Object world, long soundBlock, long eyeBlock, long generation) {
-        this.world = world;
+        if (this.world.get() != world)
+            this.world = new WeakReference<>(world);
         this.soundBlock = soundBlock;
         this.eyeBlock = eyeBlock;
         this.generation = generation;
@@ -43,6 +48,6 @@ final class TraceCache {
 
     void invalidate() {
         this.valid = false;
-        this.world = null;
+        this.world.clear();
     }
 }

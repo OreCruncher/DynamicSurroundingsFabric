@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.mixinutils;
 
 import org.objectweb.asm.tree.ClassNode;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.MixinService;
@@ -27,9 +28,24 @@ public final class DSurroundMixinPlugin implements IMixinConfigPlugin {
     /**
      * Mixins whose target belongs to an optional mod: applied only when the target is present.
      */
+    @Lifetime(Lifetime.Scope.GAME)
     static final Map<String, String> OPTIONAL = Map.of(
             "org.orecruncher.dsurround.mixins.core.MixinClothAbstractConfigEntry", "me.shedaniel.clothconfig2.api.AbstractConfigEntry",
-            "org.orecruncher.dsurround.mixins.core.MixinClothCategoryLabelWidget", "me.shedaniel.clothconfig2.gui.entries.SubCategoryListEntry$CategoryLabelWidget");
+            "org.orecruncher.dsurround.mixins.core.MixinClothCategoryLabelWidget", "me.shedaniel.clothconfig2.gui.entries.SubCategoryListEntry$CategoryLabelWidget",
+            "org.orecruncher.dsurround.mixins.sodium.MixinSodiumBlendedColorProvider", "net.caffeinemc.mods.sodium.client.model.quad.blender.BlendedColorProvider",
+            "org.orecruncher.dsurround.mixins.sodium.MixinSodiumBlockRenderer", "net.caffeinemc.mods.sodium.client.render.chunk.compile.pipeline.BlockRenderer",
+            "org.orecruncher.dsurround.mixins.sodium.MixinSodiumColorProviders", "net.caffeinemc.mods.sodium.client.model.color.DefaultColorProviders",
+            "org.orecruncher.dsurround.mixins.sodium.MixinSodiumLevelSlice", "net.caffeinemc.mods.sodium.client.world.LevelSlice",
+            "org.orecruncher.dsurround.mixins.sodium.MixinSodiumLightDataAccess", "net.caffeinemc.mods.sodium.client.model.light.data.LightDataAccess",
+            "org.orecruncher.dsurround.mixins.sodium.MixinSodiumMeshingTask", "net.caffeinemc.mods.sodium.client.render.chunk.compile.tasks.ChunkBuilderMeshingTask");
+
+    /**
+     * The classes of an optional mod our mixins hook, by the start of their package (a mod's): for loading them, if the
+     * mod is installed, before the optional hooks are checked (see OptionalHook)
+     */
+    public static List<String> targetsIn(String packagePrefix) {
+        return OPTIONAL.values().stream().filter(name -> name.startsWith(packagePrefix)).sorted().toList();
+    }
 
     /**
      * Whether to apply a mixin.

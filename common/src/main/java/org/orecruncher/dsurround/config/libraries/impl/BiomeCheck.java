@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.config.BiomeTrait;
 import org.orecruncher.dsurround.config.biome.biometraits.BiomeTraits;
 import org.orecruncher.dsurround.config.biome.biometraits.TraitGroup;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.*;
 
@@ -19,6 +20,7 @@ import java.util.*;
  */
 final class BiomeCheck {
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<Identifier, BiomeTrait> DIMENSION_TRAITS = Map.of(
             LevelStem.OVERWORLD.identifier(), BiomeTrait.OVERWORLD,
             LevelStem.NETHER.identifier(), BiomeTrait.NETHER,

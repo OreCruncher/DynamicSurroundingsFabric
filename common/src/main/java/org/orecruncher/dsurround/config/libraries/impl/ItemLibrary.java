@@ -23,6 +23,7 @@ import org.orecruncher.dsurround.config.libraries.ITagLibrary;
 import org.orecruncher.dsurround.config.libraries.impl.ItemBehavior.Classification;
 import org.orecruncher.dsurround.eventing.IConfigChangedEvent;
 import org.orecruncher.dsurround.eventing.IReloadEvent;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.lib.logging.ModLog;
 import org.orecruncher.dsurround.lib.registry.RegistryUtils;
 import org.orecruncher.dsurround.lib.logging.IModLog;
@@ -40,6 +41,7 @@ import java.util.stream.Stream;
 public class ItemLibrary implements IItemLibrary {
 
     // Our class tags, in the order they are tried: the first an item is in says what it is
+    @Lifetime(Lifetime.Scope.GAME)
     private static final List<Map.Entry<TagKey<Item>, ItemClassType>> CLASS_TAGS = List.of(
             Map.entry(ItemEffectTags.AXES, ItemClassType.AXE),
             Map.entry(ItemEffectTags.PICKAXES, ItemClassType.PICKAXE),
@@ -78,8 +80,11 @@ public class ItemLibrary implements IItemLibrary {
     // PORTING: these caches are keyed by Item, which assumes an item's sounds don't depend on the individual stack.
     // That holds in 1.21.1, but see getEquipableSoundEvent(): once equippability is a per-stack component, two stacks
     // of the same item can have different equip sounds.
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one per item, cleared on each reload")
     private final Reference2ObjectOpenHashMap<Item, Optional<ISoundFactory>> itemEquipFactories = new Reference2ObjectOpenHashMap<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one per item, cleared on each reload")
     private final Reference2ObjectOpenHashMap<Item, Optional<ISoundFactory>> itemSwingFactories = new Reference2ObjectOpenHashMap<>();
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one per item, cleared on each reload")
     private final Reference2ObjectOpenHashMap<Item, Optional<ISoundFactory>> itemArmorStepFactories = new Reference2ObjectOpenHashMap<>();
     private int version;
 

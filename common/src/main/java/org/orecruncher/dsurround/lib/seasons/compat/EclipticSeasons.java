@@ -5,6 +5,7 @@ package org.orecruncher.dsurround.lib.seasons.compat;
 
 import com.teamtea.eclipticseasons.api.EclipticSeasonsApi;
 import com.teamtea.eclipticseasons.api.constant.solar.Season;
+import com.teamtea.eclipticseasons.api.constant.solar.SolarTerm;
 import com.teamtea.eclipticseasons.api.util.EclipticUtil;
 import com.teamtea.eclipticseasons.api.util.WeatherUtil;
 import com.teamtea.eclipticseasons.config.ClientConfig;
@@ -16,6 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.orecruncher.dsurround.eventing.IClientTickStart;
 import org.orecruncher.dsurround.lib.Library;
 import org.orecruncher.dsurround.lib.function.CachingSupplier;
+import org.orecruncher.dsurround.lib.seasons.SeasonCalendar;
 import org.orecruncher.dsurround.runtime.oracle.ILevelOracle;
 
 import java.util.Optional;
@@ -76,6 +78,24 @@ public class EclipticSeasons extends AbstractSeasonProvider {
         // The part of the season and its solar term, in Ecliptic Seasons' own words
         var solarTerm = api().getSolarTerm(this.level());
         return Optional.of(Component.translatable("%s (%s)", subSeason.getTranslation(), solarTerm.getTranslation()));
+    }
+
+    /**
+     * From its solar term, 24 a year from the Beginning of Spring (two a sub-season), and the day within it, at the
+     * middle of the day
+     */
+    @Override
+    public Optional<SeasonCalendar.Place> yearPlace() {
+        var level = this.level();
+        if (level == null || !this.hasSeasons())
+            return Optional.empty();
+        var term = api().getSolarTerm(level);
+        if (term == null || term == SolarTerm.NONE)
+            return Optional.empty();
+        int lasting = api().getLastingDaysOfEachTerm(level);
+        if (lasting <= 0)
+            return Optional.empty();
+        return Optional.of(SeasonCalendar.Place.at(SeasonCalendar.fromSolarTerm(term.ordinal(), api().getDayInTerm(level), lasting)));
     }
 
     private boolean isSeason(Season season) {

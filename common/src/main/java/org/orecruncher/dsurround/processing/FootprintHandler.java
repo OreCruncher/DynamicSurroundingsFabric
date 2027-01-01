@@ -27,6 +27,14 @@ public class FootprintHandler extends AbstractClientHandler {
         this.footprints.tick(player.level());
     }
 
+    /**
+     * The prints were on the level's ground
+     */
+    @Override
+    public void onWorldEnd() {
+        this.footprints.clear();
+    }
+
     @Override
     public void onDisconnect() {
         this.footprints.clear();

@@ -6,6 +6,7 @@ package org.orecruncher.dsurround.effects.particles;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import org.jetbrains.annotations.Nullable;
 import org.orecruncher.dsurround.effects.RenderTimer;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -24,6 +25,7 @@ public final class ParticleLayerTimers {
     public static final RenderTimer EYE_FLAMES = new RenderTimer("Particles: Eye Flames");
     public static final RenderTimer FIREFLIES = new RenderTimer("Particles: Fireflies");
 
+    @Lifetime(value = Lifetime.Scope.GAME, note = "filled as the particle classes load")
     private static final Map<RenderPipeline, RenderTimer> BY_PIPELINE = new IdentityHashMap<>();
     @Nullable
     private static RenderTimer active;

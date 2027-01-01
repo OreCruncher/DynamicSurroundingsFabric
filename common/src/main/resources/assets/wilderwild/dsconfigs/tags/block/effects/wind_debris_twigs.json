@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "wilderwild:shrub",
+      "required": false
+    },
+    {
+      "id": "wilderwild:frozen_bush",
+      "required": false
+    }
+  ]
+}

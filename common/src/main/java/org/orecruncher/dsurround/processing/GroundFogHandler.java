@@ -99,7 +99,7 @@ public class GroundFogHandler extends AbstractClientHandler {
         var it = blockPositions.iterator();
         while (it.hasNext()) {
             long pos = it.nextLong();
-            this.field.columnChanged(BlockPos.getX(pos), BlockPos.getZ(pos));
+            this.field.columnChanged(BlockPos.getX(pos), BlockPos.getY(pos), BlockPos.getZ(pos));
         }
     }
 
@@ -200,6 +200,16 @@ public class GroundFogHandler extends AbstractClientHandler {
 
     public Optional<Float> forced() {
         return Float.isNaN(this.forced) ? Optional.empty() : Optional.of(this.forced);
+    }
+
+    /**
+     * Another dimension: the field's columns were the last level's, and between two with ground fog near the same
+     * places they stayed until the refresh came round to them
+     */
+    @Override
+    public void onWorldEnd() {
+        this.field.clear();
+        this.source.level = null;
     }
 
     @Override

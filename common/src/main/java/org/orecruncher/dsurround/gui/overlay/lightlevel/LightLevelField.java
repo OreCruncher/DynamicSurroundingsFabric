@@ -4,11 +4,9 @@
 package org.orecruncher.dsurround.gui.overlay.lightlevel;
 
 import net.minecraft.world.entity.EntityTypes;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.LightLayer;
@@ -18,14 +16,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.AABB;
+import org.orecruncher.dsurround.lib.scanner.SectionWindow;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * The blocks around the player a monster could stand on, with their light, kept a section (16 cubed) at a time.
+ * The blocks around the player a monster could stand on, with their light, kept a section (16 cubed) at a time
+ * ({@link SectionWindow}).
  * A section is looked at again only when something says it changed: a block in it or next to it (block updates),
  * its light, or its chunk loading. Moving only adds the sections coming into range. Light changes only re-read the
  * light of the blocks already found, which is cheap; anything else scans the section again, nearest first, a few
@@ -45,22 +42,14 @@ final class LightLevelField {
      */
     static final int RANGE_UP = 3;
 
-    static final class Section {
-        final long key;
-        final int x;
-        final int y;
-        final int z;
+    static final class Section extends SectionWindow.Section {
         final AABB bounds;
         int[] entries = new int[32];
         int count;
-        boolean dirty = true;
         boolean lightDirty;
 
         Section(int x, int y, int z) {
-            this.key = SectionPos.asLong(x, y, z);
-            this.x = x;
-            this.y = y;
-            this.z = z;
+            super(x, y, z);
             this.bounds = new AABB(x << 4, y << 4, z << 4, (x + 1) << 4, (y + 1) << 4, (z + 1) << 4);
         }
 
@@ -74,20 +63,14 @@ final class LightLevelField {
         }
     }
 
-    private final Long2ObjectOpenHashMap<Section> sections = new Long2ObjectOpenHashMap<>();
-    private final List<Section> pending = new ArrayList<>();
+    private final SectionWindow<Section> sections = new SectionWindow<>(Section::new);
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private final BlockPos.MutableBlockPos below = new BlockPos.MutableBlockPos();
 
-    // The sections in range, inclusive; an empty range (min above max) until the first update
-    private int minX = 1, maxX = 0, minY = 1, maxY = 0, minZ = 1, maxZ = 0;
     private int scansLastTick;
 
     void clear() {
         this.sections.clear();
-        this.pending.clear();
-        this.minX = this.minY = this.minZ = 1;
-        this.maxX = this.maxY = this.maxZ = 0;
         this.scansLastTick = 0;
     }
 
@@ -100,7 +83,7 @@ final class LightLevelField {
     }
 
     void forEachSection(Consumer<Section> action) {
-        for (var section : this.sections.values())
+        for (var section : this.sections.sections())
             action.accept(section);
     }
 
@@ -112,18 +95,18 @@ final class LightLevelField {
         int sx = x >> 4;
         int sy = y >> 4;
         int sz = z >> 4;
-        this.markDirty(sx, sy, sz);
+        this.sections.markDirty(sx, sy, sz);
         if (((y + 1) >> 4) != sy)
-            this.markDirty(sx, sy + 1, sz);
+            this.sections.markDirty(sx, sy + 1, sz);
         if (((y - 1) >> 4) != sy)
-            this.markDirty(sx, sy - 1, sz);
+            this.sections.markDirty(sx, sy - 1, sz);
     }
 
     /**
      * A section's light changed: its blocks read their light again
      */
     void lightChanged(int sx, int sy, int sz) {
-        var section = this.sections.get(SectionPos.asLong(sx, sy, sz));
+        var section = this.sections.get(sx, sy, sz);
         if (section != null)
             section.lightDirty = true;
     }
@@ -132,47 +115,24 @@ final class LightLevelField {
      * A chunk arrived: every section of it in range scans again
      */
     void chunkChanged(int cx, int cz) {
-        if (cx < this.minX || cx > this.maxX || cz < this.minZ || cz > this.maxZ)
-            return;
-        for (int sy = this.minY; sy <= this.maxY; sy++)
-            this.markDirty(cx, sy, cz);
+        this.sections.markChunkDirty(cx, cz);
     }
 
     boolean isDirty(int sx, int sy, int sz) {
-        var section = this.sections.get(SectionPos.asLong(sx, sy, sz));
-        return section != null && section.dirty;
-    }
-
-    private void markDirty(int sx, int sy, int sz) {
-        var section = this.sections.get(SectionPos.asLong(sx, sy, sz));
-        if (section != null)
-            section.dirty = true;
+        return this.sections.isDirty(sx, sy, sz);
     }
 
     /**
      * Brings the sections in range up to date for a player at a block position: drops those now out of range,
-     * adds those come into it, and scans the nearest of those that need it.
+     * adds those come into it, and scans the nearest of those that need it; those only the light changed in read it
+     * again.
      */
     void update(ClientLevel level, int px, int py, int pz, int range) {
         this.setRange(level.getMinSectionY(), level.getMaxSectionY(), px, py, pz, range);
-
-        this.pending.clear();
-        for (var section : this.sections.values()) {
-            if (section.dirty)
-                this.pending.add(section);
-            else if (section.lightDirty)
+        for (var section : this.sections.sections())
+            if (!section.dirty && section.lightDirty)
                 this.refreshLight(level, section);
-        }
-
-        int scans = Math.min(this.pending.size(), SCANS_PER_TICK);
-        if (this.pending.size() > SCANS_PER_TICK) {
-            int cx = px >> 4, cy = py >> 4, cz = pz >> 4;
-            this.pending.sort(Comparator.comparingInt(s -> distanceSq(s, cx, cy, cz)));
-        }
-        for (int i = 0; i < scans; i++)
-            this.scan(level, this.pending.get(i));
-        this.pending.clear();
-        this.scansLastTick = scans;
+        this.scansLastTick = this.sections.scanNearest(SCANS_PER_TICK, px >> 4, py >> 4, pz >> 4, section -> this.scan(level, section));
     }
 
     /**
@@ -180,32 +140,8 @@ final class LightLevelField {
      * to be scanned. Nothing changes while the player stays within the same sections.
      */
     void setRange(int levelMinY, int levelMaxY, int px, int py, int pz, int range) {
-        int minX = (px - range) >> 4, maxX = (px + range) >> 4;
-        int minZ = (pz - range) >> 4, maxZ = (pz + range) >> 4;
         int minY = Math.max(levelMinY, (py - range) >> 4), maxY = Math.min(levelMaxY, (py + RANGE_UP) >> 4);
-        if (minX == this.minX && maxX == this.maxX && minY == this.minY && maxY == this.maxY && minZ == this.minZ && maxZ == this.maxZ)
-            return;
-
-        this.minX = minX;
-        this.maxX = maxX;
-        this.minY = minY;
-        this.maxY = maxY;
-        this.minZ = minZ;
-        this.maxZ = maxZ;
-
-        this.sections.values().removeIf(s -> s.x < minX || s.x > maxX || s.y < minY || s.y > maxY || s.z < minZ || s.z > maxZ);
-        for (int sx = minX; sx <= maxX; sx++)
-            for (int sy = minY; sy <= maxY; sy++)
-                for (int sz = minZ; sz <= maxZ; sz++) {
-                    long key = SectionPos.asLong(sx, sy, sz);
-                    if (!this.sections.containsKey(key))
-                        this.sections.put(key, new Section(sx, sy, sz));
-                }
-    }
-
-    private static int distanceSq(Section s, int cx, int cy, int cz) {
-        int dx = s.x - cx, dy = s.y - cy, dz = s.z - cz;
-        return dx * dx + dy * dy + dz * dz;
+        this.sections.setRange((px - range) >> 4, (px + range) >> 4, minY, maxY, (pz - range) >> 4, (pz + range) >> 4);
     }
 
     private void refreshLight(ClientLevel level, Section section) {

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.orecruncher.dsurround.effects.aurora.CinematicAuroraFrame;
 import org.orecruncher.dsurround.effects.aurora.RealisticAuroraFrame;
 import org.orecruncher.dsurround.effects.groundfog.GroundFogFrame;
+import org.orecruncher.dsurround.effects.heathaze.HeatHazeFrame;
 import org.orecruncher.dsurround.effects.halo.HaloFrame;
 import org.orecruncher.dsurround.effects.precipitation.PrecipitationShaders;
 import org.orecruncher.dsurround.effects.rainbow.RainbowFrame;
@@ -161,6 +162,7 @@ public class ShaderRulesTests {
                 "halo.glsl HaloInfo", HaloFrame.VECTORS,
                 "rainbow.glsl RainbowInfo", RainbowFrame.VECTORS,
                 "ground_fog.glsl GroundFogInfo", GroundFogFrame.VECTORS,
+                "heat_haze.glsl HeatHazeInfo", HeatHazeFrame.VECTORS,
                 "aurora_realistic.glsl RealisticAuroraInfo", RealisticAuroraFrame.VECTORS,
                 "aurora_cinematic.glsl CinematicAuroraInfo", CinematicAuroraFrame.VECTORS);
         for (var entry : blocks.entrySet()) {

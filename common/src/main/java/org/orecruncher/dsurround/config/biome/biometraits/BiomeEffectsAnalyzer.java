@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.biome.BiomeSpecialEffects;
 import org.jetbrains.annotations.NotNull;
 import org.orecruncher.dsurround.config.BiomeTrait;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Collections;
 import java.util.EnumSet;
@@ -33,6 +34,7 @@ public final class BiomeEffectsAnalyzer implements IBiomeTraitAnalyzer {
     // Unexplored plays the forest's in its grasslands and fields, and the grove's and the peaks' in cold forests and
     // tundra, so those give only the Overworld. The Nether's music and loops give its kinds but not the Nether
     // itself: Allthemodium plays them in its own dimensions, and Bumblezone in its hive
+    @Lifetime(Lifetime.Scope.GAME)
     static final Map<Identifier, Set<BiomeTrait>> SOUNDS = Map.<Identifier, Set<BiomeTrait>>ofEntries(
             music("overworld.badlands", OVERWORLD, BADLANDS, WASTELAND, SANDY, SPARSE_VEGETATION),
             music("overworld.bamboo_jungle", OVERWORLD, JUNGLE, FOREST, DENSE_VEGETATION),

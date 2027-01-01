@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "biomesoplenty:white_petals",
+      "required": false
+    },
+    {
+      "id": "biomesoplenty:purple_wildflowers",
+      "required": false
+    }
+  ]
+}

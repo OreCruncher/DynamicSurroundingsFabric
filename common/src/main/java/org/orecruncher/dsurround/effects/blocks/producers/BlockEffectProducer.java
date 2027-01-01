@@ -33,9 +33,10 @@ public abstract class BlockEffectProducer implements IBlockEffectProducer {
     }
 
     protected boolean canTrigger(Level world, BlockState state, BlockPos pos, IRandomizer rand) {
-        if (this.conditionEvaluator.check(this.conditions))
-            return rollChance(this.conditionEvaluator.eval(this.chance), rand);
-        return false;
+        // The chance first: shipped chances are small (lava's 0.0005, a flower's fireflies 0.045), so the conditions,
+        // a script each, were worked out and thrown away for nearly every sample. As 1.12.2's BlockEffect.canTrigger
+        return rollChance(this.conditionEvaluator.eval(this.chance), rand)
+                && (this.conditions == Script.TRUE || this.conditionEvaluator.check(this.conditions));
     }
 
     /**

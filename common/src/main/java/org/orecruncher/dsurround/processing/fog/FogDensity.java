@@ -5,6 +5,7 @@ package org.orecruncher.dsurround.processing.fog;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.Arrays;
 import java.util.Map;
@@ -32,6 +33,7 @@ public enum FogDensity {
         this.reserve = reserve;
     }
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<String, FogDensity> BY_NAME = Arrays.stream(values()).collect(Collectors.toMap(FogDensity::getName, (category) -> category));
     public static final Codec<FogDensity> CODEC = Codec.STRING.comapFlatMap(DataResult.partialGet(BY_NAME::get, () -> "unknown fog density"), FogDensity::getName);
 

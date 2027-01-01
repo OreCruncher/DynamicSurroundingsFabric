@@ -1,0 +1,41 @@
+{
+  "name": "jackal",
+  "source": {
+    "title": "Lupulella mesomelas & Corvus albus, 2022-09-24 18h25, Dinokeng, a",
+    "url": "https://commons.wikimedia.org/wiki/File:Lupulella_mesomelas_%26_Corvus_albus,_2022-09-24_18h25,_Dinokeng,_a.mp3",
+    "author": "JMK",
+    "license": "CC BY-SA 4.0",
+    "file": "Lupulella_mesomelas_&_Corvus_albus,_2022-09-24_18h25,_Dinokeng,_a.mp3",
+    "notes": "44.1 kHz stereo MP3, 34.5 s: black-backed jackals howling just after sunset in Dinokeng Game Reserve, South Africa, by a roost of pied crows. The howls fall from about 1.4 to 1 kHz with harmonics to 3 kHz, 18-26 dB over the floor; under them a murmur at 1-2 kHz (the crows, it seems), an insect band at 3.6-3.9 kHz and a hum below 400 Hz. No clicks in the clips (one at 31.9 s, left out). The high-pass and low-pass take the hum and the insects; the murmur shares the howls' band, so only a gentle denoise could lower it. ShareAlike: the clips are CC BY-SA 4.0 too. Chosen by ear (2026-12-09): the denoised cut (B), three clips of seven; the long howls and the duet were left out.",
+    "prepare": "python scripts/sound-clean.py <file> jackal_clean.wav --highpass 600 --lowpass 3300 --denoise -12, then --source jackal_clean.wav"
+  },
+  "settings": {
+    "highpass": 600,
+    "lowpass": 3300,
+    "pad_before": 0.0,
+    "pad_after": 0.0,
+    "fade_in": 0.05,
+    "fade_out": 0.3,
+    "target_rms_peak": -12.0
+  },
+  "clips": [
+    {
+      "file": "ambient/jackal/jackal1",
+      "start": 7.35,
+      "end": 9.2,
+      "notes": "a falling howl"
+    },
+    {
+      "file": "ambient/jackal/jackal2",
+      "start": 9.76,
+      "end": 11.3,
+      "notes": "wavering yelps"
+    },
+    {
+      "file": "ambient/jackal/jackal3",
+      "start": 12.3,
+      "end": 14.3,
+      "notes": "yelps"
+    }
+  ]
+}

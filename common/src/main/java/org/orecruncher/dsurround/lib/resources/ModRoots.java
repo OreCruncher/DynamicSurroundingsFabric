@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.lib.resources;
 
 import dev.architectury.platform.Mod;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.io.IOException;
 import java.nio.file.FileSystems;
@@ -28,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ModRoots {
 
     // Jars opened, kept open while the game runs, as the loader keeps them
+    @Lifetime(value = Lifetime.Scope.GAME, note = "one a mod jar, kept open while the game runs")
     private static final Map<Path, Optional<Path>> JARS = new ConcurrentHashMap<>();
 
     private ModRoots() {

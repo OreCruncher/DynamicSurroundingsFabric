@@ -64,6 +64,19 @@ public final class Shelter {
     }
 
     /**
+     * Whether a roof is over a place (see {@link Roofs}): leaves, fences and the like aren't one, glass is. The window
+     * frost asks it of the space in front of the glass
+     */
+    public static boolean hasRoof(Level level, BlockPos pos) {
+        LEVEL_COLUMNS.level = level;
+        try {
+            return isRoofed(LEVEL_COLUMNS, pos);
+        } finally {
+            LEVEL_COLUMNS.level = null;
+        }
+    }
+
+    /**
      * How open a place with the given sky light is, before what is overhead is looked at
      */
     static float exposure(int skyLight) {
@@ -78,7 +91,7 @@ public final class Shelter {
     }
 
     // A roof above the place, below the top of its column
-    private static boolean isRoofed(Columns columns, BlockPos pos) {
+    static boolean isRoofed(Columns columns, BlockPos pos) {
         int top = columns.top(pos.getX(), pos.getZ());
         if (top - 1 - pos.getY() > MAX_COVER_DEPTH)
             return true;

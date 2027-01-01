@@ -4,6 +4,7 @@
 package org.orecruncher.dsurround.config;
 
 import net.minecraft.resources.Identifier;
+import org.orecruncher.dsurround.lib.Lifetime;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +27,7 @@ public final class SoundConfigDefaults {
         public static final Policy NONE = new Policy(100, SoundAction.DEFAULT);
     }
 
+    @Lifetime(Lifetime.Scope.GAME)
     private static final Map<Identifier, Policy> POLICIES = new LinkedHashMap<>();
 
     static {

@@ -39,7 +39,8 @@ public final class MinecraftClock implements IMinecraftClock, ITickable {
             return;
         var time = this.levelOracle.worldTime();
         this.day = (int) (time / 24000);
-        time -= this.day * 24000L;
+        var fixed = GameUtils.getWorld().map(DayCycle.fixedSunAngle).orElse(null);
+        time = fixed == null ? time - this.day * 24000L : timeOfDay(fixed);
         this.day++; // It's day 1, not 0 :)
         this.hour = (int) (time / 1000);
         time -= this.hour * 1000L;
@@ -54,6 +55,16 @@ public final class MinecraftClock implements IMinecraftClock, ITickable {
         this.isAM = this.hour < 12;
 
         this.cycle = this.levelOracle.currentDiurnalState();
+    }
+
+    /**
+     * The time of day, in ticks from sunrise as the game counts them, a dimension's sunAngle stands for (dimensions.json,
+     * in degrees: noon 0, sunset 90, midnight 180, sunrise 270). The clock follows it as every effect of ours does, so
+     * the Twilight Forest's reads midnight with its night sounds; the days still go by.
+     */
+    static long timeOfDay(float sunAngle) {
+        long ticks = 6000L + Math.round(sunAngle / 360D * 24000D);
+        return Math.floorMod(ticks, 24000L);
     }
 
     @Override

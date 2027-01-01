@@ -36,6 +36,19 @@ public class SceneWindTests {
     }
 
     @Test
+    void theCarriedWindIsTheWindWhenNothingHooksIt() {
+        // Living Wind's hook, which has x and z answer 0, needs the game: here they answer, and carried is the same
+        var wind = new Wind();
+        WindAccess.set(wind, 0.1F, 0.2F);
+        SceneWind.update(wind, 0, 0);
+        assertEquals(SceneWind.x(7, -3), SceneWind.carriedX(7, -3));
+        assertEquals(SceneWind.z(7, -3), SceneWind.carriedZ(7, -3));
+        SceneWind.clear();
+        assertEquals(0F, SceneWind.carriedX(7, -3));
+        assertEquals(0F, SceneWind.carriedZ(7, -3));
+    }
+
+    @Test
     void theWindHasItsOwnDiagnosticsLine() {
         var wind = new Wind();
         WindAccess.set(wind, 0F, 0.2F);

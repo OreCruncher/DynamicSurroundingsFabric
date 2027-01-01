@@ -25,6 +25,7 @@ import org.orecruncher.dsurround.effects.NoiseTexture;
 import org.orecruncher.dsurround.effects.RenderTimer;
 import org.orecruncher.dsurround.effects.ScreenPasses;
 import org.orecruncher.dsurround.lib.Library;
+import org.orecruncher.dsurround.lib.Lifetime;
 import org.orecruncher.dsurround.profiling.RealisticAuroraSamples;
 
 import java.util.List;
@@ -88,6 +89,7 @@ public final class RealisticAuroraRenderer {
     /**
      * All of them, for {@code ModShaders}
      */
+    @Lifetime(Lifetime.Scope.GAME)
     public static final List<ModShader> SHADERS = List.of(SHADER, COMPOSITE);
 
     public static final RenderTimer RENDER_TIMER = new RenderTimer("Aurora (realistic)");

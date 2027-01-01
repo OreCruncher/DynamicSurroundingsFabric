@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import org.orecruncher.dsurround.effects.particles.FrostBreathParticle;
 import org.orecruncher.dsurround.effects.particles.ParticleUtils;
 import org.orecruncher.dsurround.lib.GameUtils;
+import org.orecruncher.dsurround.lib.compat.VampirismCompat;
 import org.orecruncher.dsurround.lib.random.IRandomizer;
 import org.orecruncher.dsurround.lib.random.Mixers;
 import org.orecruncher.dsurround.lib.random.Randomizer;
@@ -45,7 +46,8 @@ public class BreathEffect extends EntityEffectBase {
     @Override
     public void tick(final EntityEffectInfo info) {
         var entity = info.getEntity();
-        if (!this.canBreathe(entity))
+        // Vampirism's vampires don't breathe (it keeps their air topped up under water)
+        if (!this.canBreathe(entity) || VampirismCompat.isVampire(entity))
             return;
         final int c = (int) (this.tickCount.getTickCount() + this.seed);
         final Vec3 mouth = this.getMouth(entity);

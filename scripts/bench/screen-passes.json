@@ -1,0 +1,51 @@
+// Screen passes at 1080p and 4K, where their cost grows with the pixels: heat haze held at full strength in a desert
+// at noon, off and on; then the worst case, everything over the whole screen at once in a swamp, a full storm's rain,
+// ground fog held at full thickness and heat haze held over it, with the haze off and on. Run it with
+// -PgraphicsBackend=vulkan too: new screen passes are what broke on Vulkan before (AGENTS.md). Whether a 4K run got
+// its size: the recording's width and height (jfr-summary.py's "Recorded on"); a smaller screen may hold the window
+// back (see README.md for the format).
+{
+  "world": "bench",
+  "seed": 20261208,
+  "setup": [
+    "gamemode creative",
+    "gamerule advance_time false",
+    "gamerule advance_weather false",
+    "gamerule spawn_mobs false"
+  ],
+  "video": {"width": 1920, "height": 1080, "vsync": false, "maxFps": 260},
+  "warmup": 10,
+  "record": 30,
+  "repeats": 2,
+  "scenes": {
+    "desert-haze": {
+      "biome": "minecraft:desert",
+      "pitch": 2,
+      "commands": ["time set 6000", "weather clear 999999"],
+      "settledCommands": ["dsweather haze 100"],
+      "profile": "general"
+    },
+    "swamp-stack": {
+      "biome": "minecraft:swamp",
+      "pitch": 2,
+      // Down on the swamp floor, in the mist, as swamp-fog.json is
+      "commands": ["time set 6000", "weather rain 999999", "execute positioned over motion_blocking_no_leaves run tp @s ~ ~0.1 ~"],
+      "settledCommands": ["dsweather strength 100", "dsweather groundfog 100", "dsweather haze 100"],
+      "profile": "general"
+    }
+  },
+  "settingSets": {
+    "haze-off": {"fogOptions.enableHeatHaze": false},
+    "haze-on": {"fogOptions.enableHeatHaze": true}
+  },
+  "runs": [
+    {"label": "desert-off", "scene": "desert-haze", "use": "haze-off"},
+    {"label": "desert-on", "scene": "desert-haze", "use": "haze-on"},
+    {"label": "desert-off-4k", "scene": "desert-haze", "use": "haze-off", "video": {"width": 3840, "height": 2160}},
+    {"label": "desert-on-4k", "scene": "desert-haze", "use": "haze-on", "video": {"width": 3840, "height": 2160}},
+    {"label": "stack-off", "scene": "swamp-stack", "use": "haze-off"},
+    {"label": "stack-on", "scene": "swamp-stack", "use": "haze-on"},
+    {"label": "stack-off-4k", "scene": "swamp-stack", "use": "haze-off", "video": {"width": 3840, "height": 2160}},
+    {"label": "stack-on-4k", "scene": "swamp-stack", "use": "haze-on", "video": {"width": 3840, "height": 2160}}
+  ]
+}
