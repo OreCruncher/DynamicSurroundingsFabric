@@ -9,7 +9,7 @@ version. The merge diary this file used to hold (0.4.6 through 0.4.8 onto 26.2) 
 - `python scripts/version-compat.py BASE.jar OTHER.jar` lists what no longer links. It says nothing of behavior, game
   data or how a frame is drawn, and 26.2 → 26.3 looked like renames until the weather pass was found gone. Read
   `LevelRenderer` in the decompiled sources (`AGENTS.md`, "Build and test") before believing the list.
-- Bring the biome traits and the `dsconfigs/tags` files up to date (`AGENTS.md`, "Biome traits").
+- Bring the biome traits and the `dsconfigs/tags` files up to date (`.claude/rules/configs-and-biomes.md`, "Biome traits").
 - A mixin that doesn't match crashes when its target loads, and some load only in a world, so join one on both
   platforms, then with Improved Transparency on, then on Vulkan.
 - Wait for Fabric API, NeoForge and Architectury builds. `-PgraphicsBackend=vulkan` and the bench (`compat.json`) show
@@ -73,7 +73,7 @@ link. Everything above still holds; new since snapshot 7:
 - **Vulkan is the default** (from the jar): `PreferredGraphicsApi.getBackendsToTry` tries Vulkan then OpenGL for
   `DEFAULT` and `VULKAN`, OpenGL first only for `OPENGL` (26.3: OpenGL first for `DEFAULT`), and Vulkan's option is no
   longer labeled experimental (`options.graphicsApi.vulkanNonExperimental`). So most players will be on Vulkan: the
-  Vulkan buffer-write item above comes first, and every Vulkan rule in `AGENTS.md` matters for everyone. Open Vulkan
+  Vulkan buffer-write item above comes first, and every Vulkan rule in `.claude/rules/rendering.md` matters for everyone. Open Vulkan
   bugs: resizing the window crashes (MC-312444), windowed mode distorts (MC-312375).
 - **Improved Fog** (snapshot 9), a setting apart from Improved Transparency, on by default (off on Fast): with it on and
   Improved Transparency off, the sky blends into the render distance fog; with Improved Transparency on, the sky and
